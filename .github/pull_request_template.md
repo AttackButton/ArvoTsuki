@@ -1,9 +1,15 @@
-<!-- For a potential security issue, follow SECURITY.md before opening a public pull request. -->
+<!-- For a potential vulnerability, follow SECURITY.md and keep the details private. -->
 
-## What changes for the person using ArvoTsuki?
+## What changed and why?
+
+<!-- Link the issue if there is one. For new dependencies, explain why they’re needed.
+Give the source, license, and notices for third-party work. See CONTRIBUTING.md. -->
 
 ## How can someone try it?
 
+<!-- Give a short example and the expected result. Use fictional data in examples and screenshots. -->
+
 ## What did you check?
 
-<!-- Mention the commands and platforms you tried. If the change affects existing notes, describe what happened after saving and reopening a test copy. Use fictional data in examples and screenshots. If you added third-party work, include its origin, license and notices. See CONTRIBUTING.md for the terms that apply to your contribution. -->
+<!-- Mention platforms, commands, results, and anything you couldn’t verify.
+If storage changed, describe what happened after saving and reopening a test copy. -->
