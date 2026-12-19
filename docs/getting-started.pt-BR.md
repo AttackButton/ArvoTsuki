@@ -1,6 +1,6 @@
 # Sua primeira nota
 
-[English](getting-started.md) · [Como compilar](../README.pt-BR.md#como-compilar) · [Biblioteca de teste](#usar-uma-biblioteca-de-teste)
+[English](getting-started.md) · [Como compilar](../README.pt-BR.md#como-compilar) · [Biblioteca de teste](#usar-uma-biblioteca-de-teste) · [Manual do usuário](manual.pt-BR.md)
 
 Vamos anotar uma pergunta para o clube do livro e encontrá-la de novo depois de fechar o aplicativo.
 

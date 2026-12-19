@@ -1,98 +1,100 @@
-# Nome, data de criação, caminho e tags da nota
+# Note names, creation dates, paths, and tags
 
-Para ocultar tudo acima do texto, abra **Cabeçalho** na barra de ferramentas e marque **Ocultar cabeçalho em todas as notas**. A opção inclui a faixa de adicionar e editar propriedades. Funciona também em modo somente leitura e continua ativa depois de fechar o aplicativo.
+[Português (Brasil)](page-date.pt-BR.md) · [User manual](manual.md) · [All guides](README.md)
 
-Desmarque a opção para restaurar os campos que estavam visíveis. Cada nota conserva seus valores e a ordem dos campos. Enquanto o cabeçalho estiver oculto, você ainda pode pesquisar pelos campos e, em modo de edição, usar **Cabeçalho → Editar cabeçalho…**. Na paleta (**Ctrl+P**), procure **Mostrar cabeçalho em todas as notas** para voltar a exibi-lo.
+To hide everything above the text, open **Header** on the toolbar and check **Hide header in all notes**. This hides the property controls too. It also works in read-only mode and stays on after you close the app.
 
-## Escolher os campos visíveis
+Uncheck it to bring back the fields you had on display. Each note keeps its values and field order. While the header is hidden, you can still search by field and, in edit mode, use **Header → Edit header…**. In the command palette (**Ctrl+P**), search for **Show header in all notes** to bring it back.
 
-Com o cabeçalho visível, use o mesmo menu para escolher os campos individualmente. **Nome da nota**, **Data de criação** e **Tags da nota** começam marcados. Ative também **Caminho da nota** para exibir a localização da nota na biblioteca. A ordem padrão é nome, data, caminho e tags. O ArvoTsuki lembra as escolhas ao trocar de nota e ao reabrir a biblioteca.
+## Choose which fields to show
 
-A linha **Tags da nota** só aparece quando a nota tem pelo menos uma tag. Clique em uma tag para consultar as notas que a usam. Ocultar a linha mantém os vínculos e o botão **Adicionar tag** ao lado das abas. A preferência **Mostrar contagem de notas nas tags** controla apenas os números em cada tag.
+With the header visible, use the same menu to toggle individual fields. **Note name**, **Creation date**, and **Note tags** start checked. Turn on **Note path** to see where the note lives in your library. The default order is name, date, path, and tags. ArvoTsuki remembers your choices when you switch notes or reopen the library.
 
-Em **Ferramentas → Preferências → Aparência → Estilo das tags**, compare as três prévias. **Fundo neutro** é o padrão e deixa a cor no ícone. Para colorir o botão inteiro, escolha **Fundo colorido** ou **Fundo colorido com contorno**. Clique em **Salvar**. A escolha vale para o cabeçalho e a janela **Adicionar tag** nos dois temas. As tags dentro do texto mantêm a aparência original.
+**Note tags** appears only on notes with at least one tag. Click a tag to see the notes that use it. Hiding the row keeps the assignments and the **Add tag** button beside the tabs. **Show note counts on tags** controls just the numbers.
 
-Ao [digitar uma tag](manual.pt-BR.md#tags-nas-notas) como `#"Direito Civil"` e confirmar com espaço, ela aparece uma vez no cabeçalho, mesmo que se repita no texto. Clique com o botão direito na tag e escolha **Localizar no texto** para percorrer as ocorrências. Para que a tag continue no cabeçalho depois de apagar a última, escolha **Manter no cabeçalho**. As tags adicionadas pelo botão ou por **Ctrl+Shift+G** já ficam vinculadas dessa forma.
+Under **Tools → Preferences → Appearance → Tag style**, compare the three previews. **Neutral background** is the default and uses color on the icon. To color the whole button, choose **Colored background** or **Colored background with outline**. Click **Save**. The setting applies to the header and **Add tag** dialog in both themes. Inline tags keep their original appearance.
 
-Para [criar um link por nome e tags](links-por-tags.md), pressione **Ctrl+K** e procure, por exemplo, por `artigo #"Direito Civil"`. O filtro usa as tags da nota de destino mesmo quando o cabeçalho está oculto.
+When you [type a tag](manual.md#tags-in-notes) such as `#"Civil Law"` and press **Space**, it appears once in the header, even if it occurs several times in the body. Right-click the tag and choose **Find in text** to step through occurrences. Choose **Keep in header** to keep the tag after removing its last occurrence. Tags added with the button or **Ctrl+Shift+G** already work this way.
 
-O caminho começa na raiz da biblioteca e termina no nome da nota, como em `Projetos › Direito › Direito Administrativo`. Você pode selecioná-lo e copiá-lo. Ao renomear ou mover a nota ou um de seus cadernos, o caminho acompanha a mudança. A opção afeta somente a exibição no aplicativo. Na aba aparece o nome da nota, e a dica ao passar o ponteiro mostra os cadernos que a contêm.
+To [create a link by name and tags](tag-links.md), press **Ctrl+K** and try `article #"Civil Law"`. The filter uses the destination note’s tags even when its header is hidden.
 
-Dê dois cliques no nome para editá-lo. Pelo teclado, leve o foco ao nome e pressione **Enter** ou **Espaço**. No campo de edição, **Enter** confirma a renomeação e **Esc** cancela. A árvore, a aba e o cabeçalho mostram o mesmo nome, inclusive quando você renomeia pela árvore com **F2**. O nome fica nos metadados da biblioteca. Um título como `# Direitos fundamentais`, escrito no corpo do Markdown, pode ser diferente do nome da nota.
+The path runs from the library root to the note name, for example `Projects › Law › Administrative Law`. You can select and copy it. It updates when you move or rename the note or any parent notebook. Showing the path only changes the app display. The tab shows the note name. Hover over it to see the parent notebooks.
 
-A data identifica o instante em que a nota foi criada. A hora aparece no fuso horário atual do computador.
+Double-click the name to edit it, or focus it and press **Enter** or **Space**. Press **Enter** to confirm or **Esc** to cancel. The tree, tab, and header show the same name, including after renaming with **F2** in the tree. The name is library metadata. A Markdown heading such as `# Fundamental rights` in the body can be different.
 
-## Propriedades e modelos
+The creation date records when the note was created. The time is shown in your computer’s current time zone.
 
-O plugin [Propriedades](plugins.md#propriedades) está ativo por padrão. Clique em **+ Adicionar propriedade** e informe o nome, o tipo e o valor. Nomes usados em outros cabeçalhos e modelos aparecem como sugestões. Clique no nome para editar o campo. O valor abre a edição de texto, número e data, alterna uma caixa ou [abre o material](propriedades-midia.md). Antes de remover uma propriedade ou trocar seu nome, confira a confirmação.
+## Properties and templates
 
-Arraste uma linha pela alça à esquerda para mudar a ordem nesta nota. Uma linha colorida indica onde o campo será inserido. Para levá-lo ao topo, solte sobre o primeiro campo ou na faixa vazia acima dele. Também é possível usar as setas em **Cabeçalho → Editar cabeçalho…**. O botão ao lado de **+ Adicionar propriedade** abre o mesmo editor.
+The [Properties plugin](plugins.md#properties) is on by default. Click **+ Add property** and enter a name, type, and value. Names used in other headers and templates appear as suggestions. Click the name to edit the field. Click the value to edit text, numbers, or dates, toggle a checkbox, or [open a resource](header-media.md). Review the confirmation before removing or renaming a property.
 
-- **Campos** permite mover pelas setas, acrescentar campos e retirar linhas. Retirar um campo automático preserva os dados da nota. Para recolocá-lo, use o botão com o nome do campo abaixo da lista.
-- **Texto** mostra o mesmo cabeçalho em linhas editáveis. Use **Salvar cabeçalho** para gravar as mudanças na nota. O botão **Cancelar** descarta o rascunho.
-- **Modelos** permite reutilizar uma estrutura entre notas. Também é possível ir direto a **Cabeçalho → Modelos de cabeçalho…**.
+Drag a row by the handle on the left to reorder it in this note. A colored line marks the insertion point. Drop it on the first field or the gap above to move it to the top. You can also use the arrows in **Header → Edit header…**. The button next to **+ Add property** opens the same editor.
 
-### Glifos e busca pelo menu da propriedade
+- **Fields** lets you move rows with the arrows, add fields, and remove rows. Removing an automatic field keeps the underlying note data. Click the field’s name below the list to put it back.
+- **Text** shows the same header as editable lines. **Save header** applies changes to the note. **Cancel** discards the draft.
+- **Templates** lets you reuse a layout across notes. You can also open **Header → Header templates…** directly.
 
-Clique no glifo de um campo personalizado ou use o botão direito em qualquer parte da linha. Pelo teclado, use **Shift+F10** com o foco no campo. As setas percorrem o menu e **Esc** o fecha.
+### Choose a glyph or search from a property
 
-- **Ver notas com esta propriedade** procura na biblioteca inteira, inclusive nas notas que têm o campo oculto ou sem valor.
-- **Ver notas com este valor** procura o valor inteiro no mesmo campo, ignorando maiúsculas e acentos. Por exemplo, **José** encontra **JOSE**. Para incluir também **José Silva**, desmarque **Valor exato** na busca.
-- **Ver notas com esta propriedade vazia** aparece nos campos sem valor. Uma nota que nunca recebeu esse campo fica fora do resultado. Uma caixa desmarcada tem o valor **Não**.
+Click a custom field’s glyph, right-click anywhere on the row, or focus the field and press **Shift+F10**. Use the arrow keys to navigate and **Esc** to close the menu.
 
-Você pode refinar os resultados por período, pasta ou tags. A busca iniciada pelo menu substitui os filtros da pesquisa anterior.
+- **View notes with this property** searches the entire library, including notes with hidden or empty fields.
+- **View notes with this value** matches the whole value in the same field, ignoring case and accents. **José** matches **JOSE**. Uncheck **Exact value** to include **José Silva** too.
+- **View notes where this property is empty** appears for fields without a value. Notes that never had the field are excluded. An unchecked box has the value **No**.
 
-Em **Escolher glifo…**, selecione um dos 24 símbolos e clique em **Aplicar**. A escolha acompanha o nome do campo em todas as notas e prévias de modelos da biblioteca. **Matéria** e **MATERIA** compartilham o glifo. Se renomear o campo para **Disciplina**, ele passa a usar a escolha de **Disciplina**. A opção **Automático por tipo** devolve a cada campo o símbolo do seu tipo. O texto dos modelos e os valores das notas permanecem iguais.
+Refine the results by date, folder, or tag. Starting a search from the menu replaces the previous filters.
 
-### Exemplo de ficha de leitura
+Under **Choose glyph…**, select one of 24 symbols and click **Apply**. The choice follows the field name throughout the library, including template previews. **Café** and **CAFE** share a glyph. If you rename the field to **Location**, it uses the glyph for **Location**. **Automatic by type** restores the default symbol for each type. Template text and note values stay intact.
+
+### A reading log example
 
 ```text
 @nome
 @data
 @caminho
 @tags
-Autor: Machado de Assis
-Ano [número]: 1881
-Revisão [data]: 2026-12-20
-Lido [caixa]: não
+Author: Machado de Assis
+Year [número]: 1881
+Review [data]: 2026-12-20
+Read [caixa]: não
 ```
 
-As quatro linhas com `@` mostram os dados atuais da nota e respeitam as opções de exibição da barra de ferramentas. Cada propriedade ocupa uma linha. O primeiro `:` separa o nome do valor. O tipo padrão é texto. Use datas no formato `AAAA-MM-DD` e `sim` ou `não` para caixas. A prévia mostra os valores e indica problemas antes de salvar.
+Keep the directives, bracketed types, and checkbox values in Portuguese, even in the English interface. The four `@` lines display current note data and respect the toolbar’s visibility settings. Each property takes one line. The first `:` separates its name and value. The default type is text. Use `YYYY-MM-DD` for dates and `sim` (yes) or `não` (no) for checkboxes. Check the preview for values and errors before saving.
 
-### Reutilizar um modelo
+### Reuse a template
 
-Em **Modelos**, escolha um modelo salvo ou comece com o cabeçalho atual. Dê um nome e edite as linhas. Para incluir texto simples, experimente escrever `Resumo de {{@nome}} por {{Autor}}` em **Texto do modelo**. A prévia mostra a substituição dos campos. Variáveis desconhecidas permanecem visíveis.
+In **Templates**, choose a saved template or start from the current header. Name it and edit the lines. To include plain text, try `Summary of {{@nome}} by {{Author}}` under **Template text (optional)**. The preview fills in the fields. Unknown variables stay visible.
 
-**Salvar modelo** grava a definição na biblioteca. Para guardar uma variação, use **Duplicar modelo** e escolha outro nome. Ao editar ou excluir um modelo, as notas que já o usaram conservam suas cópias.
+**Save template** stores the definition in the library. To save a variation, choose **Duplicate template** and give it another name. Editing or deleting a template leaves existing notes with their own copies.
 
-**Aplicar à nota** adota a ordem e os campos automáticos do modelo. As propriedades que já existem na nota têm precedência, inclusive se estiverem vazias. As propriedades extras da nota ficam no fim. Para acrescentar o texto da prévia ao corpo, posicione o cursor sem selecionar um trecho antes de abrir o editor e marque **Inserir o texto no cursor ao aplicar**. **Ctrl+Z** desfaz a inserção do texto. A organização do cabeçalho é salva separadamente.
+**Apply to note** uses the template’s order and automatic fields. Existing note properties take precedence, even empty ones. Extra properties go at the end. To add the preview text to the body, place the cursor without selecting text before opening the editor and check **Insert text at the cursor when applying**. **Ctrl+Z** undoes the text insertion. The header layout is saved separately.
 
-### Visibilidade, busca e backup
+### Visibility, search, and backups
 
-Clique com o botão direito no cabeçalho ou abra o menu **Cabeçalho** e alterne **Mostrar seletores de miniatura ou link**. A escolha vale para todas as notas. Mesmo com os seletores ocultos, o botão direito sobre um material permite escolher **Miniatura** ou **Link** só para ele.
+Right-click the header or open **Header** and toggle **Show thumbnail/link selectors**. This applies to every note. Even with selectors hidden, you can right-click one resource and choose **Thumbnail** or **Link** just for that item.
 
-Para esconder as propriedades de uma nota, marque **Ocultar propriedades só nesta nota** no editor. A opção **Cabeçalho → Mostrar propriedades** controla a exibição geral. Mesmo ocultos, os campos podem ser usados em **Ctrl+Shift+F → Buscar em → Cabeçalho** e nos [filtros de links](links-por-tags.md#encontrar-notas-pelos-campos-do-cabeçalho).
+To hide properties in one note, check **Hide properties for this note only** in the editor. **Header → Show properties** controls visibility across notes. Hidden fields still work in **Ctrl+Shift+F → Search in → Header** and [link filters](tag-links.md#find-notes-by-header-field).
 
-A biblioteca guarda os campos e os modelos no banco local e os inclui no backup. Copiar apenas o arquivo Markdown não leva os campos personalizados nem os modelos. A opção de gravar a data de criação no Markdown continua independente.
+The local library database stores fields and templates. Library backups include both. Copying only the Markdown file leaves custom fields and templates behind. You can set creation date storage separately.
 
-## Escolher o formato
+## Choose a date format
 
-Abra **Ferramentas → Preferências → Formato da data da nota**. **Formato regional** define o idioma dos nomes e a ordem da data. A escolha é independente do [idioma da interface](idiomas.md). **Relógio** permite escolher 12 ou 24 horas em qualquer região.
+Open **Tools → Preferences → Note date format**. **Regional format** sets the date order and the language of month and weekday names independently of the [interface language](languages.md). **Clock** lets you choose 12 or 24 hours in any region.
 
-| Região | Data completa | Relógio de 24 horas |
+| Region | Full date | 24-hour clock |
 | --- | --- | --- |
-| Brasil | Terça-feira, 30 de julho de 2024 | 16:28 |
-| Estados Unidos | Tuesday, July 30, 2024 | 16:28 |
-| Reino Unido | Tuesday, 30 July 2024 | 16:28 |
-| Espanha | Martes, 30 de julio de 2024 | 16:28 |
+| Brazil | Terça-feira, 30 de julho de 2024 | 16:28 |
+| United States | Tuesday, July 30, 2024 | 16:28 |
+| United Kingdom | Tuesday, 30 July 2024 | 16:28 |
+| Spain | Martes, 30 de julio de 2024 | 16:28 |
 | China | 2024年7月30日 星期二 | 16:28 |
-| Índia | मंगलवार, 30 जुलाई 2024 | 16:28 |
-| Japão | 2024年7月30日（火曜日） | 16:28 |
+| India | मंगलवार, 30 जुलाई 2024 | 16:28 |
+| Japan | 2024年7月30日（火曜日） | 16:28 |
 
-Marque as partes desejadas entre **Dia da semana**, **Dia do mês**, **Mês**, **Ano** e **Hora**. A prévia muda a cada escolha. Por exemplo, com **Mês** e **Ano** no formato brasileiro, aparece **Julho de 2024**. Com apenas **Hora**, aparece **16:28**. A primeira palavra da linha ganha inicial maiúscula. Para ocultar a linha inteira, desmarque **Data de criação** no menu **Cabeçalho**.
+Choose any combination of **Day of week**, **Day of month**, **Month**, **Year**, and **Time**. Watch the preview as you select each part. In the Brazilian format, **Month** and **Year** give **Julho de 2024**. **Time** alone gives **16:28**. The first word is capitalized. To hide the row, uncheck **Creation date** under **Header**.
 
-## Gravar a data no Markdown
+## Write the date to Markdown
 
-**Incluir a data de criação no arquivo Markdown** começa desmarcada. Ao ativá-la, novas notas e o próximo salvamento de cada nota existente recebem uma linha com o formato escolhido. Você pode usar **Ctrl+S** para aplicá-la a uma nota aberta, mesmo sem alterar o texto. A opção de exibição na barra funciona independentemente da gravação no arquivo.
+**Include the creation date in the Markdown file** starts unchecked. Turn it on to add a line in your chosen format to new notes and to existing notes the next time you save them. To apply it to the open note without editing, press **Ctrl+S**. The toolbar setting for displaying the date works independently.
 
-O ArvoTsuki grava a linha após os metadados YAML ou TOML iniciais, quando existirem. Um comentário HTML ao final identifica a linha gerada. Ao desmarcar a inclusão, o próximo salvamento retira essa linha. Uma data digitada pelo usuário ou uma linha gerada cujo texto tenha sido alterado externamente permanece no documento.
+ArvoTsuki writes the line after any initial YAML or TOML metadata. An HTML comment at the end identifies the generated line. Turn the option off and save again to remove it. Dates you typed yourself and generated lines whose text you changed outside the app stay in the document.

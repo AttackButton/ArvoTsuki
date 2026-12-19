@@ -1,6 +1,6 @@
 # Your first note
 
-[Português (Brasil)](getting-started.pt-BR.md) · [Build and run](../README.md#build-and-run) · [Use a test library](#use-a-test-library)
+[Português (Brasil)](getting-started.pt-BR.md) · [Build and run](../README.md#build-and-run) · [Use a test library](#use-a-test-library) · [User manual](manual.md)
 
 Let’s save a question for your book club and find it again after you close the app.
 

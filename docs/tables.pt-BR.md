@@ -1,6 +1,6 @@
 # Tabelas e células no ArvoTsuki
 
-[Consultar o formato salvo](markdown.md) · [Manual](manual.pt-BR.md)
+[English](tables.md) · [Todos os guias](README.pt-BR.md) · [Consultar o formato salvo](markdown.pt-BR.md) · [Manual](manual.pt-BR.md)
 
 ## Mostrar ou ocultar divisórias
 
@@ -253,7 +253,7 @@ Para mudar o atalho da inversão, abra **Ferramentas → Atalhos de teclado** e 
 - Arraste a borda direita de uma célula para mudar a largura da coluna ou a borda inferior para mudar a altura mínima da linha. Se a divisória pertence ao grupo selecionado, o mesmo deslocamento é aplicado a cada medida. Fora do grupo, o arraste ajusta apenas a medida daquela divisória.
 - Em três colunas de 80, 120 e 200 px, selecionar a primeira e a terceira e arrastar 20 px resulta em 100, 120 e 220 px. O grupo para quando uma medida alcança seu limite. Para definir a mesma medida para todas ou voltar ao automático, escolha **Mais ações da tabela → Redimensionar…**. O ajuste manual usa no mínimo 36 px por coluna e 20 px por linha, com máximo de 4.096 px. O conteúdo pode exigir mais altura.
 - Para selecionar a tabela como objeto, clique no canto superior esquerdo, na borda inferior ou na direita, ou use **Selecionar tabela**. Nesse caso, **Tab** e **Shift+Tab** mudam o recuo e **Alt+↑/↓** move a tabela na nota. Clique em uma célula para voltar à edição.
-- Para [mover a tabela pelo mouse](lists.md#movimentação-pelo-mouse), passe o ponteiro sobre a grade e arraste a alça de quatro setas ao lado de **Copiar tabela inteira**. Um arraste curto permite descer uma linha mesmo em uma tabela alta. O recuo respeita o espaço das colunas. Ao soltar, o contorno de seleção acompanha a grade. A seleção parcial de células oculta a alça.
+- Para [mover a tabela pelo mouse](lists.pt-BR.md#movimentação-pelo-mouse), passe o ponteiro sobre a grade e arraste a alça de quatro setas ao lado de **Copiar tabela inteira**. Um arraste curto permite descer uma linha mesmo em uma tabela alta. O recuo respeita o espaço das colunas. Ao soltar, o contorno de seleção acompanha a grade. A seleção parcial de células oculta a alça.
 
 ### Igualar medidas e restaurar o tamanho automático
 

@@ -1,6 +1,6 @@
 # Seus arquivos, backups e recuperação
 
-[English](your-files.md) · [Sua primeira nota](getting-started.pt-BR.md) · [ArvoTsuki](../README.pt-BR.md)
+[English](your-files.md) · [Sua primeira nota](getting-started.pt-BR.md) · [ArvoTsuki](../README.pt-BR.md) · [Manual do usuário](manual.pt-BR.md)
 
 **Para ler as notas em outro aplicativo**, use **Arquivo → Exportar notas…**. Mantenha os arquivos Markdown e a pasta `_resources` juntos para preservar os links dos anexos. Se a nota tiver um PDF, a exportação inclui o arquivo original. Seus destaques e comentários ficam no ArvoTsuki.
 
@@ -114,4 +114,4 @@ Antes de editar, confira se as notas correspondem à data do backup. Abra alguns
 
 As edições dessa sessão ficam na duplicata. Feche o aplicativo e esse terminal. Depois, abra o ArvoTsuki como de costume ou [volte ao perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
 
-Consulte também o [manual completo](manual.pt-BR.md#backup-automático-da-biblioteca) e a [descrição do armazenamento](storage.md#localização).
+Consulte também o [manual completo](manual.pt-BR.md#backup-automático-da-biblioteca) e a [descrição do armazenamento](storage.pt-BR.md#localização).

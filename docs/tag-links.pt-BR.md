@@ -1,5 +1,7 @@
 # Escolher o destino de um link por nome, tags e cabeçalho
 
+[English](tag-links.md) · [Manual do usuário](manual.pt-BR.md) · [Todos os guias](README.pt-BR.md)
+
 Digite `[[` no texto, pressione **Ctrl+K** ou clique com o botão direito no texto e escolha **Inserir link…**. Quando há notas com tags na biblioteca, as opções **Nome** e **Tags** permitem buscar nos dois campos ou em apenas um. **Nome** inclui os nomes alternativos. As buscas ignoram acentos, maiúsculas e minúsculas.
 
 | Busca | Resultados |

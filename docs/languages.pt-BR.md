@@ -1,5 +1,7 @@
 # Idiomas do ArvoTsuki
 
+[English](languages.md) · [Manual do usuário](manual.pt-BR.md) · [Todos os guias](README.pt-BR.md)
+
 ## Mudar o idioma
 
 Em **Ferramentas → Preferências**, escolha **Idioma da interface**, clique em **Salvar** e reabra o ArvoTsuki. O seletor fica no início da tela e mostra o nome de cada idioma na própria língua. Para localizar essa opção na paleta de comandos, procure por `idioma`, `language`, `语言`, `भाषा`, `言語` ou `日本語` em qualquer versão. A mudança só entra em vigor ao reabrir o aplicativo, permitindo que você conclua a edição em andamento.
@@ -23,7 +25,7 @@ Em japonês e chinês, o contador de palavras reconhece limites entre palavras m
 
 Só a biblioteca original do perfil recebe as notas de exemplo. As criadas pelo seletor começam vazias. Mudar o idioma mantém os textos, as edições, os nomes, os vínculos e as exclusões. Os modelos incluídos no aplicativo seguem o idioma atual. O conteúdo já inserido nas notas e os modelos pessoais permanecem como foram gravados.
 
-O [formato da data](page-date.md) começa com uma região correspondente em bibliotecas novas. Depois, pode ser escolhido independentemente do idioma da interface. Os modelos do Tesseract, as teclas configuradas, as fórmulas, a sintaxe Markdown, os nomes de campos personalizados e as diretivas textuais dos modelos permanecem independentes da tradução. Plugins externos podem fornecer seus próprios textos.
+O [formato da data](page-date.pt-BR.md) começa com uma região correspondente em bibliotecas novas. Depois, pode ser escolhido independentemente do idioma da interface. Os modelos do Tesseract, as teclas configuradas, as fórmulas, a sintaxe Markdown, os nomes de campos personalizados e as diretivas textuais dos modelos permanecem independentes da tradução. Plugins externos podem fornecer seus próprios textos.
 
 ## Acrescentar um idioma
 
@@ -37,7 +39,7 @@ O código de idioma é uma etiqueta BCP 47. A tradução funciona no núcleo par
 
 ### Escrever uma mensagem
 
-- Use `{app}` para inserir o [nome público](identidade.md), como em `t('Continuar no {app}')`. Mantenha o campo nas traduções. O aplicativo expande esse campo nos textos da interface e nos exemplos iniciais. O conteúdo escrito pelo usuário permanece literal.
+- Use `{app}` para inserir o [nome público](branding.pt-BR.md), como em `t('Continuar no {app}')`. Mantenha o campo nas traduções. O aplicativo expande esse campo nos textos da interface e nos exemplos iniciais. O conteúdo escrito pelo usuário permanece literal.
 - Use `t('Nova nota')` para texto fixo. Use uma frase inteira com campos numerados, como `t('Abrir {0} novas abas?', quantidade)`, quando a ordem das palavras depender do idioma. Os valores são inseridos como texto, uma única vez.
 - Para distinguir sentidos, use uma chave com contexto como `pdf::Remover marcador`. A ausência de tradução mostra o original em português, sem o prefixo.
 - Para a contagem, `plural(n, '{0} minuto', '{0} minutos')` seleciona a forma com `Intl.PluralRules`. As versões atuais usam duas formas. Antes de incluir um idioma que exija mais formas, confira as categorias de plural e estenda a função e os testes.

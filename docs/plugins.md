@@ -1,106 +1,110 @@
-# Plugins do ArvoTsuki
+# ArvoTsuki plugins
 
-Este guia descreve a API disponível hoje. Veja também o [roteiro do projeto](../ROADMAP.md).
+[Português (Brasil)](plugins.pt-BR.md) · [User manual](manual.md) · [All guides](README.md)
 
-Com uma nota aberta, a [paleta de comandos global](manual.pt-BR.md#paleta-de-comandos) reúne as ações dos plugins ativos. Pressione **Ctrl+P** e escolha **Plugins** para ver apenas essas ações. Na etapa de confirmação, **Voltar** mantém o filtro e a busca.
+This guide covers the current plugin API. See the [roadmap](../ROADMAP.md) for upcoming work.
 
-Para experimentar, selecione uma frase na nota, pressione **Ctrl+Shift+P**, pesquise **Contar palavras e caracteres** e pressione **Enter**. Sem seleção, **Estatísticas de leitura** analisa a nota inteira. Esse plugin também mostra a contagem no rodapé. Em **Ferramentas → Preferências → Plugins**, abra **Comandos e ajustes** no cartão do plugin para incluir o tempo de leitura e ajustar a velocidade em palavras por minuto.
+With a note open, press **Ctrl+P** to open the [command palette](manual.md#command-palette). Choose **Plugins** to see commands from active plugins. At the confirmation step, **Back** keeps your filter and search.
 
-**Modelos rápidos** insere data e hora ou uma pauta de reunião com o nome da sua equipe. Deixe o cursor no ponto de inserção, abra **Ferramentas → Comandos de plugins…** e procure por “pauta”. Use **↑** e **↓** para escolher, **Enter** para executar e **Esc** para sair. O atalho pode ser alterado em **Ferramentas → Atalhos de teclado**.
+Try selecting a sentence, pressing **Ctrl+Shift+P**, and searching for **Count words and characters**. Press **Enter**. Without a selection, **Reading statistics** counts the whole note. It also displays the count in the status bar. In **Tools → Preferences → Plugins**, open **Commands and settings** on its card to add reading time and set your speed in words per minute.
 
-## Propriedades
+**Quick templates** inserts the date and time or a meeting agenda with your team’s name. Place the cursor in a note, open **Tools → Plugin commands…**, and search for “agenda”. Use **↑** and **↓** to choose, **Enter** to run, and **Esc** to leave. Change the shortcut in **Tools → Keyboard shortcuts**.
 
-O plugin integrado **Propriedades** começa ativo. Abra **Cabeçalho** na barra de formatação ou clique em **+ Adicionar propriedade** na nota. É possível [editar campos e modelos em texto simples](page-date.md#propriedades-e-modelos), consultar os campos na busca e [incluir links por propriedade](links-por-tags.md#encontrar-notas-pelos-campos-do-cabeçalho).
+## Properties
 
-Clique no [glifo da propriedade](page-date.md#glifos-e-busca-pelo-menu-da-propriedade) ou use o botão direito na linha para trocar o símbolo ou encontrar todas as notas que têm aquele campo ou valor.
+The built-in **Properties** plugin is on by default. Open **Header** on the formatting toolbar or click **+ Add property** in the note. You can [edit fields and templates as plain text](page-date.md#properties-and-templates), search fields, and [insert links by property](tag-links.md#find-notes-by-header-field).
 
-Em **Ferramentas → Preferências → Plugins → Propriedades**, os ajustes permitem ocultar os campos personalizados, os seletores de [miniatura ou link](propriedades-midia.md) ou a barra de adição. Desativar o plugin fecha o leitor lateral, restaura a apresentação básica do cabeçalho e retira os filtros de propriedades. Reativá-lo recupera os campos, a ordem das linhas e os modelos. Os links já inseridos continuam funcionando. A contribuição de cabeçalho é exclusiva dos plugins integrados.
+Click a [property glyph](page-date.md#choose-a-glyph-or-search-from-a-property) or right-click the row to change the symbol or find every note with that field or value.
 
-## Calendário
+Under **Tools → Preferences → Plugins → Properties**, you can hide custom fields, the [thumbnail and link selectors](header-media.md), or the bar for adding properties. Turning off the plugin closes the side reader, restores the basic header, and removes property filters. Turn it back on to recover fields, row order, and templates. Existing links continue to work. Only built-in plugins can add to the header.
 
-O plugin integrado **Calendário** vem ativo, com o painel recolhido. Clique no ícone ao lado da **Lixeira** para mostrar ou ocultar o mês abaixo dos cadernos. Selecione um dia para consultar as notas, criar uma nota para a data ou vincular a nota aberta. Cada nota pode ter [uma data vinculada](storage.md#data-vinculada-no-calendário). Desativar o plugin em **Ferramentas → Preferências → Plugins** preserva os vínculos.
+## Calendar
 
-Na engrenagem do painel, escolha se a semana começa na segunda-feira ou no domingo, destaque os fins de semana e ajuste a marcação dos dias com notas. Desative **Incluir notas por data de criação** para consultar apenas os vínculos explícitos.
+The built-in **Calendar** plugin starts enabled with its panel collapsed. Click the icon beside the **Trash** to show or hide the month below your notebooks. Select a day to browse its notes, create a note for that date, or link the current note. Each note can have [one linked date](storage.md#calendar-dates). Turning off the plugin in **Tools → Preferences → Plugins** preserves these links.
 
-Clique na contagem de notas ou no dia já selecionado para abrir **Notas do dia**. A lista reúne notas de todos os cadernos e identifica as que foram criadas ou vinculadas naquele dia. Clique no título para abrir a nota ou use **Ctrl + clique** para abrir em nova aba. A opção **Vincular nota atual** substitui o vínculo anterior. Para voltar a ele antes de decidir, clique em **Ir ao vínculo**. **Desvincular nota atual** volta a usar a data de criação quando essa opção está ativa.
+Click the gear to start the week on Monday or Sunday, highlight weekends, and change how days with notes are marked. Turn off **Include notes by creation date** to see only explicit links.
 
-Com o foco em um dia, use as **setas** para navegar, **Home** ou **End** para ir ao início ou fim da semana e **Page Up** ou **Page Down** para mudar de mês. Acrescente **Shift** para mudar de ano. **Enter** ou **Espaço** abre as notas do dia. **Esc** fecha o menu aberto ou recolhe o calendário.
+Click the note count or the selected day to open **Notes for the day**. The list includes every notebook and distinguishes notes created that day from notes linked to it. Click a title to open the note, or **Ctrl+click** to open a new tab. **Link current note** replaces the previous date. To see it first, click **Go to linked date**. **Unlink current note** falls back to the creation date if that option is on.
 
-## Instalar e testar um projeto local
+With focus on a day, use the arrow keys to navigate, **Home** or **End** for the first or last day of the week, and **Page Up** or **Page Down** to change months. Hold **Shift** with the page keys to change years. **Enter** or **Space** opens the day’s notes. **Esc** closes an open menu or collapses the calendar.
 
-1. Abra **Ferramentas → Preferências → Plugins** e clique em **Instalar plugin…**.
-2. Escolha o arquivo `manifest.json` de um dos exemplos abaixo. Para **Revisão de espaços**, guarde também o `main.js` na mesma pasta.
-3. Confira a descrição e as permissões. Ative o plugin, personalize os campos em **Comandos e ajustes** e clique em **Salvar**.
-4. Abra uma nota e pressione **Ctrl+Shift+P**. Para editar, confira a prévia e confirme a alteração. Use **Ctrl+Z** para desfazer.
+## Install and test a local project
 
-| Projeto | Como experimentar |
+1. Open **Tools → Preferences → Plugins** and click **Install plugin…**.
+2. Choose `manifest.json` from one of the examples below. For **Revisão de espaços**, keep `main.js` in the same folder.
+3. Review the description and permissions. Enable the plugin, adjust the fields in **Commands and settings**, and click **Save**.
+4. Open a note and press **Ctrl+Shift+P**. For edits, review the preview and confirm the change. Use **Ctrl+Z** to undo.
+
+The sample projects supply their own command names in Portuguese.
+
+| Project | Try it |
 | --- | --- |
-| [Fichamento de leitura](../exemplos/plugins/fichamento/manifest.json) | Altere **Projeto padrão** nas preferências. Com o cursor na nota, escolha **Inserir ficha de leitura**. |
-| [Revisão de espaços](../exemplos/plugins/revisao/manifest.json) e [seu script](../exemplos/plugins/revisao/main.js) | Selecione uma frase com espaços repetidos. Execute **Contar espaços extras** para consultar o total e **Ajustar espaços da seleção** para revisar a substituição. |
+| [Fichamento de leitura](../exemplos/plugins/fichamento/manifest.json) | Set **Projeto padrão** (default project) in Preferences. Place the cursor in a note and choose **Inserir ficha de leitura** to insert a reading log. |
+| [Revisão de espaços](../exemplos/plugins/revisao/manifest.json) and [its script](../exemplos/plugins/revisao/main.js) | Select a sentence with repeated spaces. Run **Contar espaços extras** to count them and **Ajustar espaços da seleção** to preview the replacement. |
 
-**Instalar, substituir e remover têm efeito imediato**, mesmo que você cancele a janela de preferências. Ativação e ajustes só entram em vigor ao **Salvar**.
+**Installing, replacing, and removing plugins takes effect immediately**, even if you cancel Preferences. Enabling plugins and changing settings take effect when you click **Save**.
 
-O ArvoTsuki guarda uma cópia em `plugins/` no perfil local. **Recarregar lista** relê essas cópias. Para atualizar um projeto, edite os arquivos originais, mantenha o `id`, aumente a versão e instale o manifesto de novo. Confira as permissões e confirme a substituição. Toda instalação local começa desativada e com os ajustes padrão.
+ArvoTsuki stores a copy in `plugins/` inside the current library. **Reload list** reads these copies again. To update a project, edit the originals, keep the `id`, increase the version, and install the manifest again. Review permissions and confirm the replacement. Each local installation starts disabled with default settings.
 
-Para parar de usar um plugin, desative-o e salve. Para desinstalar um plugin local, clique em **Remover** e confirme. As notas e os arquivos originais ficam intactos. Guarde os projetos junto das suas cópias de segurança. O backup automático da biblioteca não inclui os pacotes de plugins.
+To stop using a plugin, disable it and save. To uninstall a local plugin, click **Remove** and confirm. Notes and original project files stay intact. Back up your projects separately. Automatic library backups exclude plugin packages.
 
-## Criar um plugin para a API 1
+## Build a plugin for API version 1
 
-Copie um dos projetos acima, escolha outro `id` e dê nomes descritivos aos comandos. O [contrato em TypeScript](../src/shared/plugins.ts) define os campos do manifesto.
+Copy one of the projects above, choose a different `id`, and give the commands descriptive names. The [TypeScript contract](../src/shared/plugins.ts) defines the manifest fields.
 
-| Campo | Regra |
+| Field | Rules |
 | --- | --- |
-| `apiVersion` e `version` | Use o número `1` e uma versão de projeto como `"1.0.0"`. |
-| `id` | Use de 2 a 64 caracteres, comece com uma letra e use apenas `a-z`, `0-9` e hífen. O nome `constructor` e os prefixos `arvotsuki-` e `notarium-` são reservados. Plugins integrados conservam seus identificadores anteriores para manter as preferências. |
-| `name`, `description` e `author` | Nome e autor têm até 80 caracteres. A descrição aceita até 300. O autor é opcional. |
-| `permissions` | Liste apenas as permissões necessárias. Use `[]` se o comando apenas mostrar uma mensagem sem ler a nota. |
-| `commands` | De 1 a 16 itens com `id` único, `name` e, para modelos, `template`. |
-| `settings` | Até 16 ajustes opcionais com `id` único, `label` e `default`. Use booleano, texto de até 256 caracteres em uma linha ou inteiro com `min` e `max` inclusivos. |
-| `main` | Use `"main.js"` se algum comando precisar de JavaScript. |
+| `apiVersion` and `version` | Use the number `1` and a project version such as `"1.0.0"`. |
+| `id` | Use 2–64 characters starting with a letter. Allowed characters are `a-z`, `0-9`, and hyphens. The name `constructor` and the prefixes `arvotsuki-` and `notarium-` are reserved. Built-in plugins keep their previous IDs to preserve preferences. |
+| `name`, `description`, and `author` | Name and author can each be up to 80 characters, description up to 300. Author is optional. |
+| `permissions` | Request only what you need. Use `[]` for a command that just shows a message without reading the note. |
+| `commands` | Include 1–16 entries with a unique `id`, a `name`, and, for templates, a `template`. |
+| `settings` | Up to 16 optional settings with a unique `id`, a `label`, and a `default`. Use a boolean, a single line of text up to 256 characters, or an integer with inclusive `min` and `max`. |
+| `main` | Set to `"main.js"` if any command needs JavaScript. |
 
-**Modelos** usam `editor.write`. O campo `template` pode conter texto, quebras de linha (`\n`), `{{date}}`, `{{time}}` e valores como `{{settings.projeto}}`. `{{title}}` exige `note.read`, que permite ler também o texto da nota aberta.
+**Templates** use `editor.write`. The `template` field accepts text, line breaks (`\n`), `{{date}}`, `{{time}}`, and values such as `{{settings.projeto}}`. Using `{{title}}` requires `note.read`, which also grants access to the open note’s text.
 
-**Scripts** declaram uma função síncrona `run(input)` em `main.js`. Cada comando sem `template` chama essa função em um ambiente QuickJS novo, sem acesso a arquivos, rede, Node.js ou à interface do aplicativo. Para usar outra linguagem que gere JavaScript, reúna o código e as dependências em um único script sem `import`, `export` ou `require`.
+**Scripts** define a synchronous `run(input)` function in `main.js`. Each command without a `template` calls this function in a fresh QuickJS environment without access to files, the network, Node.js, or the app interface. If you use another language that compiles to JavaScript, bundle the code and dependencies into one script without `import`, `export`, or `require`.
 
-O objeto `input` traz `command` (ID do comando), `now` (data e hora em ISO 8601 UTC) e `settings` (valores por ID). Com `selection.read`, recebe também `selection`, uma string vazia quando não há um trecho de texto disponível. Com `note.read`, recebe `title` e `text`.
+The `input` object contains `command` (command ID), `now` (ISO 8601 date and time in UTC), and `settings` (values by ID). With `selection.read`, it also gets `selection`, an empty string when no selected text is available. With `note.read`, it receives `title` and `text`.
 
-Retorne um objeto `{ type, text }` com texto simples não vazio. O editor preserva o conteúdo como texto, inclusive sinais de HTML ou Markdown.
+Return an object `{ type, text }` with nonempty plain text. The editor treats HTML and Markdown punctuation literally.
 
-| `type` | Efeito | Permissões necessárias |
+| `type` | Effect | Required permissions |
 | --- | --- | --- |
-| `message` | Exibe o resultado. | Nenhuma. |
-| `insertText` | Propõe inserir na posição do cursor, sem seleção. | `editor.write` |
-| `replaceSelection` | Propõe substituir um trecho contínuo com formatação uniforme, no mesmo parágrafo. | `selection.read` e `editor.write` |
+| `message` | Shows the result. | None |
+| `insertText` | Proposes inserting at the cursor with no selection. | `editor.write` |
+| `replaceSelection` | Proposes replacing a continuous, uniformly formatted selection in one paragraph. | `selection.read` and `editor.write` |
 
-## Limites
+## Limits
 
-- Até 64 plugins locais. Use arquivos regulares em UTF-8 com até 64 KiB para o manifesto e 256 KiB para `main.js`. O pacote instalado pode ocupar até 768 KiB.
-- O script tem 16 MiB de memória, 512 KiB de pilha e 500 ms de execução. A chamada inteira, incluindo a inicialização, tem limite de 3 segundos.
-- A entrada JSON admite até 1.048.576 unidades UTF-16 e a saída JSON até 262.144. O texto final aceita até 32.768 unidades UTF-16 e 500 quebras de linha.
+- Each library can hold up to 64 local plugins. Use regular UTF-8 files up to 64 KiB for the manifest and 256 KiB for `main.js`. An installed package can take up to 768 KiB.
+- The script has 16 MiB of memory, a 512 KiB stack, and 500 ms of execution time. The entire call, including startup, has a three-second limit.
+- JSON input can contain up to 1,048,576 UTF-16 code units and JSON output up to 262,144. The final text can contain up to 32,768 UTF-16 code units and 500 line breaks.
 
-## Projetos em TypeScript
+## TypeScript projects
 
-Um projeto com vários arquivos pode manter a estrutura que já usa. Para gerar o script de entrada, exporte uma função `run` no módulo principal. A partir de uma pasta em `exemplos/plugins/`, este exemplo usa os tipos do ArvoTsuki e um comando com a permissão `selection.read`.
+Keep your existing multi-file project structure. Export a `run` function from the main module to generate the entry script. This example lives under `exemplos/plugins/` and uses ArvoTsuki’s types and the `selection.read` permission.
 
 ```ts
 import type { PluginInput, PluginResult } from '../../../src/shared/plugins'
 
 export function run({ selection }: PluginInput): PluginResult {
-  const linhas = selection?.split('\n').length || 0
-  return { type: 'message', text: 'Linhas selecionadas: ' + linhas }
+  const lines = selection?.split('\n').length || 0
+  return { type: 'message', text: 'Selected lines: ' + lines }
 }
 ```
 
-Se o arquivo estiver em `exemplos/plugins/linhas/index.ts`, gere o pacote JavaScript com o esbuild já instalado no repositório. Execute na raiz do ArvoTsuki.
+For a file at `exemplos/plugins/lines/index.ts`, bundle it with the copy of esbuild installed in the repository. Run this from the ArvoTsuki root.
 
 ```sh
-npx --no-install esbuild exemplos/plugins/linhas/index.ts --bundle --platform=neutral --target=es2020 --format=iife --global-name=Projeto --footer:js="function run(input) { return Projeto.run(input) }" --outfile=exemplos/plugins/linhas/main.js
+npx --no-install esbuild exemplos/plugins/lines/index.ts --bundle --platform=neutral --target=es2020 --format=iife --global-name=Project --footer:js="function run(input) { return Project.run(input) }" --outfile=exemplos/plugins/lines/main.js
 ```
 
-Coloque ao lado de `main.js` um manifesto como o de [Revisão de espaços](../exemplos/plugins/revisao/manifest.json), com novo identificador, um comando para contar linhas e apenas a permissão de leitura da seleção. Use dependências que funcionem com JavaScript puro.
+Put a manifest like the [spacing example](../exemplos/plugins/revisao/manifest.json) beside `main.js`. Give it a new ID, one line-counting command, and only the selection read permission. Choose dependencies that work in plain JavaScript.
 
-## Extensões integradas ao aplicativo
+## Built-in extensions
 
-O [registro](../src/plugins/registry.ts) reúne os comandos e os ajustes dos dois tipos de plugin. Somente plugins integrados podem fornecer componentes React para o rodapé, a [barra lateral](../src/plugins/sidebar.tsx) e o cabeçalho. Veja `Status` em [Estatísticas de leitura](../src/plugins/bundled.tsx), `sidebar` em [Calendário](../src/plugins/calendar/plugin.ts) e `header` em [Propriedades](../src/plugins/properties/plugin.ts). O componente do rodapé assina os eventos do editor ao ser montado e remove as assinaturas ao trocar de nota ou desativar o plugin.
+The [registry](../src/plugins/registry.ts) brings together commands and settings for both kinds of plugin. Only built-in plugins can contribute React components to the status bar, [sidebar](../src/plugins/sidebar.tsx), and header. See `Status` in [Reading statistics](../src/plugins/bundled.tsx), `sidebar` in [Calendar](../src/plugins/calendar/plugin.ts), and `header` in [Properties](../src/plugins/properties/plugin.ts). The status bar component subscribes to editor events when mounted and unsubscribes when you change notes or disable the plugin.
 
-Os plugins locais continuam sem acesso à barra lateral e às operações do Calendário. Eles rodam somente por ação do usuário e recebem apenas os dados autorizados para cada comando.
+Local plugins have no access to the sidebar or Calendar operations. They run only when you invoke them. Every script command receives the data allowed by the plugin’s manifest.

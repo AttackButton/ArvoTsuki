@@ -1,5 +1,7 @@
 # Testing OCR
 
+[Português (Brasil)](ocr.pt-BR.md) · [User manual](manual.md) · [All guides](README.md)
+
 Follow the [build requirements](../README.md#build-and-run) and run `npm ci` from the repository root. The recognition tests run offline with the same Tesseract.js engine and English and Portuguese models as the desktop app. The first desktop test run may need an internet connection to download Electron.
 
 ## Recognition and layout

@@ -14,7 +14,7 @@
 - Backup settings stay locked during a copy. ArvoTsuki checks the destination again before reporting that a backup finished.
 - Open **Resize** from the selection count next to the tabs to adjust several objects without scrolling back to them.
 - When resizing images on lines with different indents, you can give them the same width in pixels or let each image follow its own line width.
-- Added English and Brazilian Portuguese guides for building the app, finding a note, and recovering files. The [full Portuguese manual](docs/manual.pt-BR.md) now has an index by task.
+- Added English and Brazilian Portuguese guides for building the app, finding a note, and recovering files. The user manual and reference guides are available in [English](docs/manual.md) and [Brazilian Portuguese](docs/manual.pt-BR.md), with an index by task.
 - Added short demonstrations of [turning a list into a table](README.md#turn-a-reading-list-into-a-table) and [moving a group of items](docs/README.md#move-a-group-of-items).
 
 ## Development build 0.21.1

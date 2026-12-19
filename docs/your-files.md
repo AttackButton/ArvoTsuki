@@ -1,6 +1,6 @@
 # Your files, backups, and recovery
 
-[Português (Brasil)](your-files.pt-BR.md) · [Your first note](getting-started.md) · [ArvoTsuki](../README.md)
+[Português (Brasil)](your-files.pt-BR.md) · [Your first note](getting-started.md) · [ArvoTsuki](../README.md) · [User manual](manual.md)
 
 **To read your notes in another app**, use **File → Export notes…**. Keep the Markdown files and the `_resources` folder together so the attachment links work. If a note includes a PDF, the export contains the original file. Your highlights and comments stay in ArvoTsuki.
 
@@ -113,3 +113,5 @@ npm start
 Check that the notes match the backup date before making edits. Open a few attachments. If you see only the examples, close the app and double-check the path. An empty folder starts a new profile.
 
 Edits in this session go to the duplicate. Close the app and that terminal, then launch normally or [reopen your test profile](getting-started.md#use-a-test-library).
+
+See [automatic library backups](manual.md#automatic-library-backups) for scheduling and [profile locations](storage.md#profile-locations) for details about storage.

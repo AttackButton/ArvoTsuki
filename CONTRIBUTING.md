@@ -44,7 +44,7 @@ If creating the folder fails, stop and check the error before launching the app.
 | Saving, recovering, or opening files | [Electron main process](electron/), [preload](electron/preload.ts), and [typed API](src/shared/api.ts) |
 | Recognition of scanned text | [OCR engine](electron/ocr-engine.ts) and [sample cases](docs/ocr.md) |
 
-For translations, use the [language guide](docs/idiomas.md) and check the result in the running app. For extensions, the [plugin guide](docs/plugins.md) includes a local example. Both guides are currently in Portuguese.
+For translations, use the [language guide](docs/languages.md) and check the result in the running app. For extensions, the [plugin guide](docs/plugins.md) includes a local example.
 
 ## Check your change
 
@@ -54,7 +54,9 @@ Run `npm test` for the unit tests. Run `npm run test:e2e` to check types, build 
 
 If you change how notes are saved, reopen a note written by an earlier build and check that editing, saving, and reopening preserve its content and attachments. Keep any real library out of this test.
 
-In a pull request, explain the problem, show how to reproduce it, and mention which checks you ran. A cropped screenshot is useful for a visible change. Keep the English and Portuguese introductions in sync when the first steps change.
+In a pull request, explain the problem, show how to reproduce it, and mention which checks you ran. A cropped screenshot is useful for a visible change.
+
+English is the default for the [manual](docs/manual.md) and [guides](docs/README.md). When the steps change, update the matching `.pt-BR.md` page too. To contribute another language, use the same filenames with your language code before `.md`, link the translations to one another, and check the section links in each language.
 
 ## What happens to your contribution
 

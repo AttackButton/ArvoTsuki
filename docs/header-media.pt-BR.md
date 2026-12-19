@@ -1,6 +1,8 @@
 # Mídia, documentos e fórmulas no cabeçalho
 
-O [plugin Propriedades](page-date.md#propriedades-e-modelos) vem ativo por padrão. Você pode consultar uma apostila ao lado dos exercícios, guardar o minuto de uma aula e reunir anotações sobre o mesmo material em uma nota de referência.
+[English](header-media.md) · [Manual do usuário](manual.pt-BR.md) · [Todos os guias](README.pt-BR.md)
+
+O [plugin Propriedades](page-date.pt-BR.md#propriedades-e-modelos) vem ativo por padrão. Você pode consultar uma apostila ao lado dos exercícios, guardar o minuto de uma aula e reunir anotações sobre o mesmo material em uma nota de referência.
 
 ## Adicionar e editar um material
 
@@ -19,7 +21,7 @@ Para ocultar ou exibir os seletores, clique com o **botão direito** no cabeçal
 
 Mesmo com os seletores ocultos, clique com o botão direito na propriedade ou clique no glifo para mudar a exibição, editar o campo ou escolher **Ver notas com este material**. Essa busca reconhece o destino independentemente da legenda, do nome do campo e da marca.
 
-Em **Ctrl+Shift+F → Buscar em → Cabeçalho** e nos [filtros de links](links-por-tags.md#encontrar-notas-pelos-campos-do-cabeçalho), experimente pesquisar pela legenda, endereço, formato, serviço ou expressão em TeX.
+Em **Ctrl+Shift+F → Buscar em → Cabeçalho** e nos [filtros de links](tag-links.pt-BR.md#encontrar-notas-pelos-campos-do-cabeçalho), experimente pesquisar pela legenda, endereço, formato, serviço ou expressão em TeX.
 
 ## Ler ao lado da nota
 

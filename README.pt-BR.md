@@ -1,6 +1,6 @@
 # <img src="build/icon.png" width="40" height="40" align="top" alt=""> ArvoTsuki
 
-[English](README.md) · [Como compilar](#como-compilar) · [Sua primeira nota](docs/getting-started.pt-BR.md)
+[English](README.md) · [Como compilar](#como-compilar) · [Sua primeira nota](docs/getting-started.pt-BR.md) · [Manual do usuário](docs/manual.pt-BR.md)
 
 O ArvoTsuki é um **aplicativo de notas para Linux e Windows**. Escreva no editor visual, arraste um PDF para a nota e pesquise nos cadernos mesmo offline. Cada nota fica em um arquivo Markdown no seu computador.
 
@@ -46,7 +46,7 @@ Para compilar sem abrir a janela, execute `npm run build` depois de `npm ci`. Ve
 - **Leia um PDF junto com suas notas.** Destaque uma passagem e crie um link no seu texto para voltar a ela.
 - **Pesquise em digitalizações.** O reconhecimento de texto em português e inglês já vem com o aplicativo. Ative a busca em imagens ou PDFs em **Ferramentas → Preferências**. Para uma imagem avulsa, clique nela com o botão direito e escolha **Extrair texto da imagem…** para conferir o resultado.
 - **Guarde uma cópia.** Exporte os arquivos Markdown e os anexos para usá-los em outro editor. Para preservar os cadernos, o histórico de versões e as marcações de PDFs, [faça um backup da biblioteca](docs/your-files.pt-BR.md).
-- **Consulte a ajuda offline.** Abra **Ferramentas → Guia rápido**. A interface e o guia estão disponíveis em português do Brasil, inglês, espanhol, chinês simplificado, hindi e japonês. Aqui no repositório, você também encontra o [manual completo](docs/manual.pt-BR.md).
+- **Consulte a ajuda offline.** Abra **Ferramentas → Guia rápido**. A interface e o guia estão disponíveis em português do Brasil, inglês, espanhol, chinês simplificado, hindi e japonês. Aqui no repositório, você também encontra o [manual completo](docs/manual.pt-BR.md) e os [guias por assunto](docs/README.pt-BR.md).
 
 ## Projeto
 

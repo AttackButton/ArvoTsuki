@@ -1,284 +1,345 @@
-# Listas, atalhos e recuo
+# Lists, shortcuts and indentation
 
-O documento usa os nós `bulletList`, `orderedList` e `taskList` do Tiptap. Cada lista ordenada conserva o próprio atributo `start`. Sublistas ficam dentro do item ao qual pertencem. O editor calcula cada marcador a partir dessa árvore, do início da sequência e do recuo da linha.
+[Português (Brasil)](lists.pt-BR.md) · [User manual](manual.md) · [All guides](README.md)
 
-## Comandos
+Press **Ctrl+.** to toggle a bullet or **Ctrl+;** to toggle numbering. To move the text in or out a level, use **Tab** or **Shift+Tab**. The toolbar buttons work the same way.
 
-Barra e teclado chamam `runEditorAction` em `src/editor/shortcuts.ts`. O mapa padrão aceita Ctrl+. para bullets e Ctrl+; para numeração. A resolução usa o caractere informado pelo layout, incluindo a tecla de ponto e vírgula do ABNT2. A combinação AltGr e os eventos de composição são ignorados. O mapa de preferências usa chaves de ação como `bulletList`, `orderedList` e `outdent` e valores como `Ctrl+.` e `Shift+Tab`.
+ArvoTsuki uses Tiptap’s `bulletList`, `orderedList` and `taskList` nodes. Each numbered list keeps its own `start` value. A nested list belongs to the item above it. The editor uses this tree, the starting value and each line’s indent to work out which marker to display.
 
-`src/editor/lists.ts` contém os comandos de marcadores. Com o cursor numa linha, Ctrl+. alterna seu bullet e Ctrl+; alterna sua numeração. A barra de ferramentas segue a mesma regra. Uma quebra inserida com Shift+Enter, colada com o texto ou presente no Markdown permite marcar cada linha separadamente, inclusive dentro de um item numerado. O ajuste visual de um texto comprido à largura da nota mantém um único marcador para a linha inteira.
+## Commands
 
-Uma seleção contínua feita com o mouse ou Shift aplica o comando às linhas atingidas. Mesmo uma palavra selecionada conta para sua linha. Se o intervalo termina no início da próxima linha, ela fica fora.
+With the cursor on a line, a list command toggles the marker on that line. You can mark lines separately after a break inserted with **Shift+Enter**, pasted with text or read from Markdown, even inside a numbered item. A long line that wraps to fit the note keeps a single marker.
 
-Ao selecionar várias linhas inteiras de uma lista, **Ctrl+X** ou **Editar → Recortar** copia a hierarquia e remove as linhas com os marcadores selecionados. **Delete** e **Backspace** fazem a mesma remoção. Os subitens e as continuações que ficaram fora da seleção mantêm seus recuos. **Ctrl+Z** recupera o trecho em um passo.
+For a continuous selection made with the mouse or **Shift**, the command applies to each line touched by the selection. Even one selected word counts. If the selection ends at the start of the next line, that line stays out.
 
-Com o cursor antes do primeiro caractere de um item numerado ou com bullet, o primeiro Backspace retira o marcador e conserva a coluna do texto e dos subitens, inclusive quando o item está vazio. Desligar o marcador pelo botão ou pelo atalho correspondente tem o mesmo efeito.
+The toolbar and keyboard both call `runEditorAction` in `src/editor/shortcuts.ts`. Marker commands live in `src/editor/lists.ts`. Shortcut preferences map action keys such as `bulletList`, `orderedList` and `outdent` to values like `Ctrl+.` and `Shift+Tab`. ArvoTsuki uses the character reported by the keyboard layout, including the semicolon key on a Brazilian ABNT2 keyboard. It ignores AltGr combinations and composition events.
 
-Com **Atualizar a numeração dos itens seguintes** ativada, retirar um número ou aumentar o recuo do item faz o próximo irmão assumir seu lugar na sequência. Por exemplo, na lista de `a.` a `h.`, ao pressionar **Tab** em `f.`, o item passa a `i.` se for o primeiro subitem de `e.` no modelo padrão por nível. As duas linhas seguintes passam a `f.` e `g.`. Se você apenas retirar o marcador, a linha fica sem número e as duas seguintes também passam a `f.` e `g.`.
+**Cut or delete list items**
 
-O ajuste alcança os itens do mesmo nível e formato, inclusive os que ainda estão sem texto. Ele passa pelos subitens e respeita os reinícios de contagem. **Shift+Tab** inclui o item na sequência do nível de destino. Com a preferência desativada, os demais itens conservam seus números.
+Select several complete list lines and press **Ctrl+X** or choose **Edit → Cut** to copy the hierarchy and remove those lines and their selected markers. **Delete** and **Backspace** remove them without copying. Subitems and continuation lines outside the selection keep their indents. **Ctrl+Z** brings everything back in one step.
 
-No início de uma linha já sem marcador, cada Backspace reduz um nível de recuo. Você pode fazer isso logo em seguida ou ao voltar à linha depois de reabrir a nota. A opção **Incluir subitens** determina se os filhos acompanham o movimento. Na margem esquerda, o próximo Backspace apaga uma única quebra de linha. O texto se junta ao fim da linha imediatamente acima, e o cursor fica entre os dois trechos. Se a linha de cima estiver vazia, o cursor fica no início dela, respeitando seu recuo. Shift+Tab reduz o recuo também em linhas que ainda têm marcador.
+At the start of a numbered or bulleted item, the first **Backspace** removes the marker. The text and subitems stay in their columns, even on an empty item. Turning off the marker with its button or shortcut does the same.
 
-Com o cursor no fim da linha, **Delete** apaga a próxima linha em branco inteira, inclusive seus espaços e recuos. Cada toque remove uma linha, mantém o cursor no mesmo ponto e dispensa a sugestão de marcador. Isso também vale para linhas em branco criadas com Shift+Enter.
+With **Update numbering of subsequent items** enabled, removing a number or indenting the item lets the next sibling take its place. For example, start with `a.` through `h.` and press **Tab** on `f.`. If it becomes the first subitem of `e.`, its marker changes to `i.` in the default per-level style. The next two items become `f.` and `g.`. If you just remove the marker instead, the line loses its number and the next two items still become `f.` and `g.`.
 
-Se o cursor estiver em uma linha vazia e a linha logo abaixo tiver marcador, um único **Delete** traz o item para o recuo do cursor, mesmo quando os recuos das duas linhas são diferentes. O item conserva o bullet, a caixa de tarefa ou o formato do número. Quando há uma sequência numérica do mesmo formato logo acima, no recuo de destino, o item continua a contagem. Por exemplo, após `3.`, um item trazido como `8.` passa a `4.`. A preferência de renumeração automática controla os itens seguintes.
+Renumbering affects siblings of the same format and level, including empty items. It skips over subitems and respects numbering restarts. **Shift+Tab** brings the item into the sequence at the destination level. With the setting off, other items keep their numbers.
 
-No fim de uma linha com texto ou espaços, um único **Delete** traz o texto do item logo abaixo e retira o marcador desse item. O cursor fica no ponto da junção, depois de todos os espaços digitados. As linhas seguintes, inclusive os subitens da linha que subiu, conservam seu recuo. **Ctrl+Z** desfaz a junção em um passo.
+At the start of a line without a marker, each **Backspace** reduces the indent by one level. This works immediately after you remove a marker or when you return to the line after reopening the note. **Include subitems** controls whether children move too. **Shift+Tab** also reduces the indent on lines that still have markers.
 
-Para escolher linhas separadas, clique no texto da primeira e use Ctrl+clique nas demais. Também é possível selecionar um intervalo e usar Ctrl+clique para retirar uma linha do meio. Nos dois casos, se todas as linhas escolhidas já tiverem o marcador solicitado, o botão de lista ou seu atalho o remove de todas. Numa seleção mista, aplica o marcador às linhas escolhidas, incluindo as que estavam sem marcador ou com outro tipo.
+At the left margin, the next **Backspace** removes one line break. The text joins the line directly above, leaving the cursor between the two parts. If the previous line is empty, the cursor goes to its start, keeping its indent.
 
-No texto, **dois cliques** selecionam a palavra e **três cliques** selecionam a linha do primeiro ao último caractere. O marcador, a caixa de tarefa e o recuo ficam de fora. A seleção termina no fim da linha, de onde você pode ajustar o limite com **Shift+←**. Uma quebra com **Shift+Enter** separa duas linhas. A quebra automática pela largura da janela mantém a linha inteira.
+**Delete** behaves differently depending on the two lines.
 
-Com um trecho de texto selecionado, segure **Ctrl** para editar a seleção sem perder as outras linhas.
+- At the end of a line, **Delete** removes the next blank line, including its spaces and indentation. Each press removes one blank line, keeps the cursor in place and dismisses the marker suggestion. This also works for blank lines created with **Shift+Enter**.
+- On an empty line just above a marked item, **Delete** brings the item up to the cursor’s indent. It keeps its bullet, task box or number format. If a matching number sequence runs right up to the destination at the same indent, the item continues it. For example, an `8.` brought up after `3.` becomes `4.`. The automatic numbering preference controls the remaining items.
+- At the end of a line containing text or spaces, **Delete** pulls up the next item’s text and removes its marker. The cursor stays at the join, after any spaces you typed. Following lines, including the subitems of the line that moved up, keep their indents. **Ctrl+Z** undoes the join in one step.
 
-- **Ctrl+clique** acrescenta uma palavra ou retira uma palavra já selecionada. Em uma linha inteira com várias palavras, mantém só a palavra clicada nessa linha.
-- **Ctrl+duplo clique** em uma palavra ou em um espaço seleciona a linha inteira, substituindo os trechos escolhidos nela. Repita para retirar essa linha.
-- **Ctrl+arraste** permite escolher parte de uma palavra, espaços ou um trecho que inclua o marcador. Em links, **Ctrl+clique** continua abrindo o destino.
-- Solte **Ctrl** e pressione **Esc** para limpar a seleção. **Ctrl+Esc** mantém os trechos escolhidos. Um clique simples posiciona o cursor e encerra a seleção.
+**Select separate lines and words**
 
-Negrito, cores e cópia usam os caracteres destacados. Títulos, marcadores e recuo atuam sobre as linhas que contêm esses trechos e conservam os destaques. Com Alt+↑ ou Alt+↓, cada grupo de linhas selecionadas passa por uma linha vizinha.
+Click the text of the first line, then **Ctrl+click** the others. You can also select a range and **Ctrl+click** a line in the middle to exclude it. If all chosen lines already have the requested marker, the list button or shortcut removes it from all of them. In a mixed selection, the command gives every chosen line the requested marker, including lines with no marker or another kind of marker.
 
-Um clique diretamente sobre um número ou bullet destaca os marcadores de mesmo recuo antes e depois dele. O grupo passa pelos subitens e termina ao encontrar uma linha menos recuada ou uma linha em branco, mesmo que ela contenha espaços ou tenha recuo próprio.
+Double-click to select a word. Triple-click to select the line from the first character to the last, leaving out the marker, task checkbox and indent. The selection ends at the end of the line. Use **Shift+←** to adjust it. **Shift+Enter** separates two lines, while wrapping to fit the window keeps them together.
 
-Com apenas marcadores selecionados, use **Ctrl+clique** em um marcador de outro grupo para acrescentar o grupo inteiro, mesmo que esteja em outro nível. Se o grupo já tiver algum marcador selecionado, **Ctrl+clique** acrescenta ou retira apenas o marcador clicado. Cliques simples sucessivos no mesmo grupo alternam entre o grupo inteiro e apenas o marcador clicado, preservando a seleção nos demais grupos. Um clique simples ao mudar de grupo seleciona somente o novo grupo inteiro. Clicar diretamente na caixa de uma tarefa alterna o estado da tarefa.
+With text selected, hold **Ctrl** to change part of your selection without losing the other lines.
 
-Com linhas ou trechos de texto já selecionados, **Ctrl+clique** no marcador acrescenta ou retira só a linha dele. Você pode combinar esses gestos para [converter títulos de vários pontos da nota em uma tabela](tabelas.md#converter-blocos-da-nota-em-tabela).
+- **Ctrl+click** adds or removes a word. On a fully selected line with several words, it keeps just the word you clicked on that line.
+- **Ctrl+double-click** a word or space to select its entire line, replacing any selected ranges on that line. Repeat to deselect the line.
+- **Ctrl+drag** selects part of a word, spaces or a range that includes a marker. On a link, **Ctrl+click** still opens the destination.
+- Release **Ctrl** and press **Esc** to clear the selection. **Ctrl+Esc** keeps the selected ranges. A plain click places the cursor and ends the selection.
 
-Escolha uma sequência ou um glifo na seta do respectivo botão para alterar os marcadores selecionados. O destaque permanece enquanto você usa esses controles. Esc ou um clique no texto desfaz a seleção.
+Bold, color and copy commands use the selected characters. Heading, marker and indent commands affect the lines containing those characters and keep the selection. With **Alt+↑** or **Alt+↓**, each group of selected lines moves past a neighboring line.
 
-Com os marcadores destacados, **Tab** aumenta o recuo das linhas escolhidas em um nível e **Shift+Tab** o diminui. Os botões **Aumentar recuo** e **Diminuir recuo** fazem o mesmo. **Incluir subitens** permite levar também os descendentes. Quando um pai e um filho estão selecionados, cada um se desloca um único nível. A seleção permanece disponível para outro ajuste, e **Ctrl+Z** desfaz o recuo inteiro em um passo. Para usar Alt com as setas, clique no texto ou selecione as linhas pelo texto.
+**Select and change markers**
 
-Os painéis **Bullet da linha** e **Numeração da linha** oferecem o mesmo botão **Remover marcador**. Ele retira bullets e números da linha ou das linhas selecionadas e preserva as caixas de tarefa. Para retirar um único marcador, clique nele com o botão direito. Para retirar vários, clique primeiro com o botão esquerdo em um marcador do grupo e depois com o direito em um dos destacados. A ação do menu se aplica aos marcadores selecionados do tipo clicado.
+Click a number or bullet directly to select the markers at the same indent before and after it. The group skips over subitems and ends at a less indented line or a blank line, even one that contains spaces or has its own indent.
 
-Com os marcadores destacados, Ctrl+; aplica ao grupo a numeração padrão daquele nível no modelo da lista clicada. Ctrl+. faz o mesmo com os bullets. Para uniformizar a nota inteira, selecione o conteúdo com Ctrl+A e use o atalho desejado. Nesse caso, cada nível segue as preferências da biblioteca e as sequências conservam seus reinícios.
+- With only markers selected, **Ctrl+click** a marker in a different group to add the entire group, even at another level. If any marker in that group is already selected, **Ctrl+click** toggles only the marker you clicked.
+- Repeated plain clicks in one group switch between the whole group and the single marker you clicked. Selections in other groups stay in place. A plain click in a different group selects just that entire group. Clicking a task checkbox toggles the task.
+- With lines or text ranges already selected, **Ctrl+click** on a marker adds or removes only its line. Combine these gestures to [turn headings from different parts of a note into a table](tables.md#convert-blocks-in-a-note-to-a-table).
 
-Ao numerar várias linhas pelo texto ou pelos marcadores, Ctrl+; conta os itens pelo recuo visível. Três itens separados por subitens recebem `1., 2., 3.` no nível decimal, inclusive quando o Markdown os guarda em listas diferentes. Os subitens têm sua própria contagem. Para corrigir uma sequência já salva como `1., 1., 1.`, clique em um desses números e pressione Ctrl+;.
+Use the arrow beside the numbering or bullet button to choose a sequence or symbol. The markers stay selected while you use those controls. Press **Esc** or click the text to clear the selection.
 
-### Alterar marcador numérico
+With markers selected, **Tab** indents the chosen lines one level and **Shift+Tab** moves them back. **Increase indent** and **Decrease indent** do the same. Enable **Include subitems** to bring descendants along. If you select both a parent and its child, each moves only one level. The selection stays active for further adjustments. **Ctrl+Z** undoes the whole indent change in one step. To use **Alt** with the arrow keys, click the text or select lines by their text.
 
-Para trocar o marcador de uma linha, coloque o cursor antes do primeiro caractere e digite o novo marcador seguido de espaço. Por padrão, em uma lista com `a), b), c), d)`, digitar `f) ` na terceira linha produz `a), b), f), g)`. A mesma regra vale ao numerar uma linha vazia, com texto ou com bullet. A contagem continua nos itens seguintes do mesmo recuo e formato. Ela passa pelos subitens e termina em uma interrupção, como uma linha em branco ou um marcador de outro formato no mesmo nível.
+The **Bullet of line** and **Numbering of line** panels both offer **Remove marker**. It removes bullets and numbers from the current or selected lines while keeping task boxes. Right-click a marker to remove just that one. For several markers, first left-click a marker in the group, then right-click one of the highlighted markers. The context menu action affects selected markers of the type you clicked.
 
-Em **Ferramentas → Preferências → Personalizar Numeração**, desmarque **Atualizar a numeração dos itens seguintes** para aplicar a mudança apenas às linhas escolhidas. Nesse caso, o mesmo exemplo produz `a), b), f), d)`.
+With markers selected, **Ctrl+;** applies the default numbering for that level in the list style you clicked. **Ctrl+.** does the same for bullets. For consistency across a whole note, press **Ctrl+A** and use the desired shortcut. Each level then follows the library preferences while keeping numbering restarts.
 
-No mesmo ponto, digite `- [ ] ` ou `[ ] ` para criar uma tarefa pendente e `- [x] ` ou `[x] ` para marcá-la como concluída. Se a linha for numerada, ela conserva seu número. Digitar somente `- ` em um item com número e caixa troca os dois por um bullet.
+When you number several lines by selecting their text or markers, **Ctrl+;** counts by visible indent. Three items separated by subitems become `1., 2., 3.` at a decimal level, even if Markdown stores them as different lists. Subitems have their own count. To fix a saved sequence such as `1., 1., 1.`, click one of those numbers and press **Ctrl+;**.
 
-Dê dois cliques no número ou clique nele com o botão direito e escolha **Alterar marcador numérico…**. Com o cursor no texto do item, o mesmo comando está no menu de numeração da barra. A prévia mostra o marcador antes de aplicar. Digite `vii` para o sétimo romano minúsculo, `a` para a primeira letra ou `III` para o terceiro romano maiúsculo. Um número como `8` conserva o formato do item, e `8.` escolhe o decimal. O seletor **Formato** também permite, por exemplo, informar `8` e exibir `Oito.` ou `Oitavo.`.
+### Change a number marker
 
-**Aplicar o formato e a contagem aos itens numerados seguintes** começa desmarcada. Se você trocar `2.` por `III` em uma lista decimal `1., 2., 3., 4.`, o resultado será `1., III., 3., 4.`. Com a caixa marcada, será `1., III., IV., V.`. Nesse modo, bullets e tarefas simples intercalados conservam seus marcadores e não consomem uma posição. Um item numerado com caixa conserva seu estado de conclusão. A sequência alcança os próximos itens do mesmo nível e termina ao encontrar uma linha em branco, um parágrafo comum no mesmo nível ou o retorno a um nível menos recuado.
+Place the cursor before the first character and type the new marker followed by a space. For example, in `a), b), c), d)`, typing `f) ` on the third line gives `a), b), f), g)` by default. The same rule applies to an empty line, a line with text or a bulleted line. Numbering continues through subsequent items at the same level and in the same format. It skips subitems and stops at a break such as a blank line or a different marker format at that level.
 
-Ao aplicar a edição, o ArvoTsuki lembra a escolha da caixa para a próxima vez que o diálogo abrir. A caixa marcada autoriza a mudança nos itens seguintes mesmo com a renumeração automática desligada nas preferências. Os prefixos digitados diretamente na nota continuam seguindo a preferência geral e o formato dos itens seguintes.
+Under **Tools → Preferences → Customize numbering**, clear **Update numbering of subsequent items** to change just the selected lines. The same example now gives `a), b), f), d)`.
 
-Para eliminar um salto, clique uma vez em um dos marcadores do grupo e abra o menu de numeração. Quando há uma quebra na sequência, o menu oferece continuar a contagem a partir do primeiro número destacado. A ação conserva o estilo de cada item. A seleção por si só permite examinar o grupo, e Ctrl+Z desfaz a renumeração em um passo.
+At the same position, type `- [ ] ` or `[ ] ` for an open task, or `- [x] ` or `[x] ` for a completed one. A numbered line keeps its number. Typing only `- ` on an item with a number and a checkbox replaces both with a bullet.
 
-Linhas intercaladas que ficaram fora da escolha conservam seu conteúdo e marcador. Por exemplo, em três parágrafos comuns, numerar apenas o primeiro e o terceiro cria duas listas separadas pelo parágrafo do meio. Filhos de um item conservam seus próprios marcadores, a menos que também sejam selecionados. A operação inteira pode ser desfeita ou refeita em um único passo.
+**Choose a value and format**
 
-Tab coloca o item e seus descendentes sob o irmão anterior. O primeiro item também pode se tornar filho do último item de um bloco de lista de outro tipo imediatamente anterior. Quando falta esse pai, o item recebe um passo de recuo local. O Markdown registra esse caso em HTML controlado com `data-item-indent` no `li`, mantendo a posição dos demais irmãos. Enter conserva esse recuo na continuação digitada.
+Double-click a number, or right-click and choose **Change number marker…**. With the cursor in the item’s text, you can also use the numbering menu on the toolbar. The preview shows the new marker before you apply it.
 
-Shift+Tab consome primeiro o recuo local do item e depois a margem adicional que o parágrafo ou título já possuía antes de ganhar o marcador. Depois, quando existe uma lista-pai, promove o item com seu marcador e sua subárvore. No nível mínimo, o marcador permanece no lugar. Promover uma linha com tipo diferente do pai separa os grupos de marcadores naquele ponto. Ao rebaixar a linha de volta, grupos do mesmo tipo que o gesto colocou em contato podem se reunir. Para listas numeradas, a junção exige que o segundo grupo comece no número imediatamente seguinte ao último do primeiro grupo. Se você recuar o primeiro item de uma lista que começa em `7.`, a renumeração automática faz o próximo item começar em `7.`. Grupos com reinício próprio e fronteiras fora do ponto de movimentação permanecem independentes.
+- Enter `vii` for lowercase Roman seven, `a` for the first letter or `III` for uppercase Roman three.
+- Entering `8` keeps the current format. Entering `8.` selects decimal numbering.
+- With **Format**, you can enter `8` and display it in Portuguese words as `Oito.` or `Oitavo.`.
 
-Ao promover um filho de um item com recuo próprio, Shift+Tab conserva no filho a margem que vinha do pai. Ele sobe uma coluna e passa a ser irmão do antigo pai. Ao usar Tab para aninhá-lo novamente, essa margem volta a vir do pai. O recuo aplicado apenas à primeira linha do pai pertence àquela linha e não é herdado.
+**Apply format and numbering to subsequent numbered items** starts unchecked. If you change `2.` to `III` in `1., 2., 3., 4.`, you get `1., III., 3., 4.`. Check the box and you get `1., III., IV., V.`. Intervening bullets and unnumbered tasks keep their markers and don’t count as positions. A numbered task keeps its completion state. The sequence runs through items at the same level until it reaches a blank line, an ordinary paragraph at that level or a less indented line.
 
-Em parágrafos e títulos, o recuo é um atributo inteiro não negativo. Shift+Tab subtrai um, com mínimo zero. A folha de estilos define cada passo em `4ch`, uma medida relativa à largura do dígito zero na fonte do editor. O codec armazena o atributo controlado `data-indent` no HTML do bloco. A posição entre o início do parágrafo e o caret continua a mesma.
+ArvoTsuki remembers the checkbox setting when you apply the change. Checking it lets you update the following items even with automatic renumbering off in Preferences. Prefixes typed directly into the note still follow the general preference and the format of the subsequent items.
 
-O editor permite aumentar o recuo até o nível 16. Um parágrafo na margem está no nível zero e o texto de uma lista comum começa no nível um. Com **Incluir subitens** ativado, o descendente mais recuado determina até onde o ramo inteiro pode avançar. Quando uma das linhas atingiria o nível 17, o comando mantém o ramo no lugar e exibe o limite no rodapé. Notas antigas com recuos maiores continuam editáveis e podem ser trazidas de volta com Shift+Tab.
+To close a gap, click a marker once and open the numbering menu. If there’s a break in the sequence, the menu offers to continue from the first selected number. Each item keeps its style. Selecting the group alone leaves the numbers unchanged. **Ctrl+Z** undoes the renumbering in one step.
 
-Na tela, os itens mantêm espaço para cerca de 24 caracteres mesmo quando a nota é estreita. Se um item precisar de mais largura, aparece uma barra horizontal para percorrer o conteúdo. Ao reduzir o recuo ou alargar a nota, a barra desaparece quando tudo volta a caber. O texto comum continua quebrando visualmente e os blocos de código permitem percorrer linhas longas. Essas quebras visuais não acrescentam quebras ao Markdown.
+Lines you skipped retain their contents and markers. For example, numbering only the first and third of three ordinary paragraphs creates two lists with the middle paragraph between them. Children keep their own markers unless selected too. Undo or redo the whole operation in one step.
 
-Enter no meio de um item divide o texto em dois itens. No fim de uma linha numerada, com bullet ou com caixa de tarefa, Enter cria um parágrafo vazio e exibe uma sugestão de marcador esmaecida. Uma caixa de tarefa sugerida começa desmarcada. Digitar ou colar texto confirma a continuação. Mover o cursor para outra linha ou tirar o foco do editor descarta a sugestão. Ao voltar, a linha continua como parágrafo. Salvar com a sugestão visível também grava o parágrafo vazio.
+**Indent items and branches**
 
-Ao quebrar a linha ou mudar o recuo, a sugestão continua a sequência anterior do mesmo nível sempre que ela chega até a linha atual sem interrupção. Por exemplo, se acima estão `1.` e `2.` e abaixo estão `I.` e `II.`, a sugestão para a linha entre as duas sequências é `3.`. A procura para cima atravessa linhas preenchidas de maior recuo, inclusive com imagens ou vídeos. Uma linha vazia ou só com espaços interrompe a sequência, mesmo quando recuada.
+**Tab** nests an item and its descendants under the previous sibling. The first item can also nest under the last item of a different type of list immediately above it. Without a parent to nest under, the item gets one level of local indentation. In Markdown, ArvoTsuki represents this as a `data-item-indent` attribute on the `li` element, keeping the other siblings in place. **Enter** preserves this indent as you continue typing.
 
-Se faltar essa continuação acima, o editor procura o próximo marcador do mesmo nível abaixo. Por exemplo, ao inserir uma linha de nível principal antes de vários subitens, se o próximo item principal for `VIII.`, a sugestão será `VIII.`. Os subitens conservam seus marcadores. O item original passa a `IX.` ao confirmar a sugestão com **Atualizar a numeração dos itens seguintes** ativada. Uma linha em branco, mesmo recuada, ou uma linha menos recuada que o nível procurado encerra a busca.
+**Shift+Tab** first removes the item’s local indent and then any extra margin its paragraph or heading had before you added a marker. If there’s a parent list, the next step promotes the item along with its marker and subtree. At the outermost level, the marker stays in place.
 
-Você também pode clicar numa linha em branco entre dois blocos e acionar **Lista numerada** ou **Ctrl+;**. O comando aplica o marcador na hora, com a mesma prioridade. Por exemplo, entre `II.` acima e `1.` abaixo, insere `III.`. Para escolher o formato e o valor da nova linha, digite o marcador desejado seguido de espaço.
+Promoting a line whose marker type differs from the parent’s splits the marker groups there. Nesting it again can join matching groups that the move brings together. Numbered groups join only when the second group starts with the number immediately following the last number of the first group. For example, indent the first item of a list starting at `7.` with automatic renumbering on, and the next item starts at `7.`. Groups with their own restarts and boundaries away from the move stay independent.
 
-Quando falta uma referência do mesmo nível nos dois sentidos, Tab aprofunda a sugestão com o tipo de origem e o estilo do novo nível. Enquanto a linha estiver vazia, Ctrl+; escolhe numeração e Ctrl+. escolhe bullet.
+When the parent has its own indent, **Shift+Tab** preserves the inherited margin as it promotes a child. The child moves back one column to become a sibling of its former parent. Use **Tab** to nest it again and the parent supplies that margin once more. An indent applied only to the parent’s first line stays with that line.
 
-### Confirmar ou dispensar uma sugestão
+Paragraphs and headings store indentation as a nonnegative integer. **Shift+Tab** subtracts one, down to zero. Each step is `4ch` in CSS, based on the width of the digit zero in the editor font. The Markdown codec stores it as `data-indent` in the block’s HTML. The cursor stays at the same character offset from the start of the paragraph.
 
-Fora das tabelas, **Ctrl+Enter** confirma o marcador em qualquer posição da linha, mesmo vazia. Em uma célula, a combinação [insere uma linha abaixo](tabelas.md). O cursor ou a seleção ficam no mesmo ponto do texto. Também é possível clicar diretamente no marcador sugerido. **Esc** dispensa a sugestão em qualquer posição e conserva o recuo.
+The editor lets you indent to level 16. A paragraph on the left margin is at level zero. Ordinary list text starts at level one. With **Include subitems** on, the deepest descendant sets the limit for the branch. If any line would reach level 17, the whole branch stays in place and a message at the bottom explains the limit. You can still edit older notes with deeper indents and bring them back with **Shift+Tab**.
 
-Quando a linha já tem texto, a primeira edição confirma a sugestão. Isso inclui digitar, colar texto, usar **Delete** para apagar o primeiro caractere ou **Backspace** para apagar o anterior. Mover o cursor dentro do texto mantém a sugestão. Sair da linha ou tirar o foco do editor confirma o marcador se a linha estiver preenchida.
+Even in a narrow note, items keep enough space for about 24 characters. A horizontal scrollbar appears if an item needs more room and disappears once you reduce the indent or widen the note enough. Ordinary text still wraps, and you can scroll along long lines of code. Visual wrapping adds no line breaks to Markdown.
 
-Se você digitar ou colar um marcador reconhecido no início do texto, o editor usa esse marcador. Por exemplo, com a sugestão `d.` antes de `xxxx`, colar `7. ` produz `7. xxxx`. Colar `d. ` cria apenas um `d.`. Para colar o prefixo como texto, use **Ctrl+Shift+V**.
+**Continue a list**
 
-**Enter** no fim do texto dispensa a sugestão e abre uma linha no mesmo recuo. Você pode continuar escrevendo vários parágrafos sem marcadores até sair da linha de edição ou alterar o recuo.
+Press **Enter** in the middle of an item to split it into two. At the end of a numbered line, bullet or task, **Enter** creates an empty paragraph and shows a faint marker suggestion. A suggested checkbox starts unchecked. Type or paste text to accept it. Moving to another line or leaving the editor while the line is empty dismisses the suggestion. When you come back, the line is still a paragraph. Saving while a suggestion is visible also saves an empty paragraph.
 
-Com uma sugestão visível, **Enter** no início, no meio do texto ou na linha vazia dispensa o marcador e mantém o cursor na mesma coluna. **Backspace** no início faz o mesmo. A partir daí, cada novo toque de uma dessas teclas reduz o recuo da linha em um nível. Se houver um marcador de referência no nível alcançado, a sugestão aparece de novo. Você pode aceitá-la ou continuar reduzindo o recuo com mais um toque. Ao chegar à margem esquerda, Enter volta a quebrar a linha e Backspace no início volta a juntá-la à anterior.
+After a line break or indent change, ArvoTsuki looks above for an uninterrupted sequence at the same level. For example, on a line between `1., 2.` above and `I., II.` below, the suggestion is `3.`. The search passes over more deeply indented lines containing text, images or video. Any blank or whitespace-only line breaks the sequence, even when indented.
 
-Em uma linha sem marcador, Backspace no início do texto, Tab e Shift+Tab também podem usar um marcador anterior como referência. Por exemplo, ao voltar ao nível de um item `7.`, a linha pode receber a sugestão `8.` mesmo que haja subitens entre os dois. Se a referência for o pai, o primeiro filho começa com o estilo daquele nível, como `a.` no modelo padrão. Uma linha em branco ou um parágrafo menos recuado sem marcador interrompe a busca. Desfazer ou refazer o recuo recupera a sugestão do nível correspondente.
+If there’s no sequence to continue above, the editor looks below for the next marker at that level. Suppose you add a top-level line above several subitems and the next top-level item is `VIII.`. The suggestion is `VIII.`. The subitems keep their markers. When you accept the suggestion with **Update numbering of subsequent items** on, the original `VIII.` becomes `IX.`. A blank line at any indent or a line less indented than the level you need ends the search.
 
-Em um item vazio, Enter reduz o recuo local, sobe um nível estrutural ou, no nível mínimo, encerra a lista e deixa um parágrafo comum. Shift+Enter insere `hardBreak` dentro do texto. As operações usam transações do ProseMirror e participam do histórico do editor.
+You can also click a blank line between two blocks and choose **Numbered list** or press **Ctrl+;**. This inserts the marker immediately, with the same order of preference. Between `II.` above and `1.` below, you’ll get `III.`. To set both the format and value yourself, type a marker followed by a space.
 
-## Selecionar texto, marcadores e recuo pelo teclado
+Without a reference at the same level in either direction, **Tab** takes the suggestion one level deeper, with the original marker type and the style for the new level. While the line is empty, **Ctrl+;** chooses numbering and **Ctrl+.** chooses a bullet.
 
-**Shift+Home** seleciona até o início da linha visual e **Shift+End** até o fim. Mesmo quando a seleção cobre todo o texto, o marcador e o recuo ficam de fora. Espaços digitados fazem parte do texto. Se a largura da nota quebrar o parágrafo em várias linhas, o marcador fica acessível apenas no início da primeira.
+### Accept or dismiss a suggestion
 
-Para incluir o marcador, leve a seleção até o início do texto e pressione **Shift+←** mais uma vez. Em uma linha com número e caixa de tarefa, o primeiro passo inclui o elemento mais próximo do texto e o segundo inclui os dois com o recuo. Em uma linha recuada sem marcador, um único passo seleciona o recuo inteiro e destaca um quadrado à esquerda. Continue com **Shift+←** para alcançar a linha anterior. **Shift+→** desfaz cada passo na ordem inversa.
+Outside tables, **Ctrl+Enter** accepts a marker anywhere on the line, even on an empty one. Inside a cell, the same shortcut [inserts a row below](tables.md). Accepting the marker keeps the cursor or selection at the same point in the text. You can also click the suggested marker. **Esc** dismisses it anywhere on the line and keeps the indent.
 
-Se o cursor já estiver antes do primeiro caractere, **Shift+←** seleciona só o marcador ou o recuo dessa linha. **Esc** cancela essa seleção. **Ctrl+C** copia o que estiver destacado e **Ctrl+X** recorta. Sem seleção, **Ctrl+C** copia a linha inteira fora das tabelas e o conteúdo da célula dentro de uma tabela.
+On a line with text, the first edit accepts the suggestion. Typing, pasting, deleting the first character with **Delete** or removing the previous one with **Backspace** all count. You can move the cursor within the text while the suggestion remains visible. Leaving a nonempty line or moving focus out of the editor accepts the marker.
 
-Em uma única linha, **Delete** e **Backspace** removem o que estiver destacado. Apagar só o texto mantém o marcador e o recuo. Apagar só a caixa de uma tarefa numerada conserva o número. Ao apagar o marcador completo com o recuo, o texto restante vai para a margem e os subitens mantêm suas posições. **Ctrl+Z** desfaz a operação em um passo.
+If you type or paste a recognized marker at the start of the text, the editor uses that marker instead. With a suggested `d.` before `xxxx`, pasting `7. ` produces `7. xxxx`. Pasting `d. ` gives you just one `d.`. Press **Ctrl+Shift+V** to paste the prefix literally.
 
-## Copiar e colar uma hierarquia
+- **Enter** at the end of the text dismisses the suggestion and starts a line with the same indent. You can keep writing paragraphs without markers until you leave the line you’re editing or change its indent.
+- With a suggestion visible, **Enter** at the beginning, in the middle or on an empty line dismisses the marker and leaves the cursor in the same column. **Backspace** at the start does the same.
+- Each subsequent press of either key reduces the indent by one level. When you reach a level with a reference marker, a suggestion appears again. Accept it or press again to continue moving left. At the left margin, **Enter** resumes breaking the line and **Backspace** at the start resumes joining it to the previous line.
 
-Fora das tabelas, **Copiar** fica no rodapé do menu do botão direito e copia o trecho selecionado. Se houver apenas o cursor, copia a linha clicada inteira, incluindo o marcador e as mídias. Com vários marcadores selecionados, tanto **Copiar** quanto **Ctrl+C** copiam as linhas escolhidas uma abaixo da outra, na ordem da nota e com seus recuos relativos. **Colar** insere o conteúdo no ponto escolhido e fica desativado quando a área de transferência está vazia.
+On a line without a marker, **Backspace** at the start, **Tab** and **Shift+Tab** can also pick up a marker from an earlier line. When you return to the level of an item numbered `7.`, for instance, you may see `8.` even with subitems in between. If the reference is a parent, the first child starts with the style for that level, such as `a.` in the default style. A blank line or a less indented paragraph without a marker ends the search. Undoing or redoing the indent change restores the suggestion for the corresponding level.
 
-O menu **Editar** também oferece **Copiar** e **Colar**. **Editar → Copiar** segue a mesma regra de **Ctrl+C**, inclusive nas [tabelas](tabelas.md). Use **Selecionar tudo** para copiar a nota inteira ou **Recortar** para mover um trecho selecionado.
+On an empty item with a marker already in place, **Enter** reduces local indentation, moves up one structural level or, at the outermost level, ends the list and leaves a plain paragraph. **Shift+Enter** inserts a `hardBreak` within the text. These operations use ProseMirror transactions and go into the editor’s undo history.
 
-Em uma seleção de várias linhas, a cópia respeita o caractere em que cada extremidade ficou. Por exemplo, se você arrastar de baixo para cima e parar antes do `t` em `7. Revisar o texto`, a primeira linha copiada será `texto`, sem o número e sem o recuo daquela linha. As linhas inteiras entre as extremidades conservam seus recuos, inclusive os parágrafos sem marcador.
+## Select text, markers and indentation with the keyboard
 
-Para incluir um marcador da primeira linha, estenda o arraste desde o início do texto até o marcador. O destaque indica o que será copiado. Em uma linha com número e caixa de tarefa, você pode alcançar primeiro o que está mais perto do texto. Ao alcançar os dois, a cópia inclui ambos e o recuo da linha. Voltar ao texto antes de soltar o mouse retira os marcadores da seleção.
+**Shift+Home** selects to the start of the line as it appears on screen. **Shift+End** selects to its end. Even with all the text selected, the marker and indent remain outside the selection. Spaces you typed count as text. When a paragraph wraps, reach the marker at the beginning of the first line.
 
-Em uma linha recuada sem marcador, arraste sobre as letras para copiá-las como texto, mesmo que você selecione todas. Para levar o recuo, avance um pouco à esquerda do primeiro caractere. Um quadrado destaca a área selecionada. Ao voltar ao texto, o quadrado desaparece. Para uma única linha recuada, os menus **Editar** e do botão direito também oferecem a escolha inversa à seleção atual, **Copiar com recuo** ou **Copiar sem recuo**. Esta última permite inserir o texto no meio de outra frase, com a formatação das palavras.
+To include the marker, extend the selection to the start of the text and press **Shift+←** once more. On a numbered task, the first step includes the element closest to the text and the second includes both elements and the indent. On an indented line without a marker, one step selects the entire indent and highlights a square on the left. Keep pressing **Shift+←** to reach the previous line. **Shift+→** reverses each step.
 
-Ao copiar vários trechos com **Ctrl+C** ou pelo menu, a ordem é a da nota, mesmo que você tenha começado pela última linha. As palavras de uma mesma linha ficam juntas, separadas por espaço. Cada linha escolhida vai para uma linha nova na cópia, pulando as que ficaram de fora. Os espaços selecionados por arraste são preservados. Você pode incluir a caixa de uma linha e copiar só algumas palavras de outra.
+If the cursor is already before the first character, **Shift+←** selects only the marker or indent on that line. **Esc** cancels the selection. **Ctrl+C** copies what’s highlighted and **Ctrl+X** cuts it. With nothing selected, **Ctrl+C** copies the whole line outside tables or the cell contents inside a table.
 
-Nas colagens de outros editores, o ArvoTsuki reconhece tarefas em Markdown e listas HTML que identificam as caixas e seu estado, inclusive dentro de tabelas. **Ctrl+Shift+V** permite manter o texto literal.
+On a single line, **Delete** and **Backspace** remove just the selection. Deleting text alone leaves the marker and indent. Deleting only the checkbox of a numbered task keeps its number. Deleting the entire marker and indent moves the remaining text to the margin and leaves subitems in place. **Ctrl+Z** undoes the operation in one step.
 
-Na mesma nota ou em outra, **Ctrl+V**, **Colar** no topo do menu do botão direito e **Colar como copiado** mantêm a estrutura copiada no ArvoTsuki. O bloco conserva os recuos de origem mesmo sobre uma linha vazia recuada. As linhas mantêm os números, os glifos dos bullets e o estado das caixas de tarefa incluídas na cópia. As palavras conservam o marca-texto, o sublinhado, o tachado, o negrito, o itálico, a cor, a família e o tamanho da fonte.
+## Copy and paste a hierarchy
 
-No meio de um parágrafo, uma hierarquia entra entre os dois trechos do texto. No fim de uma linha com subitens, o bloco entra antes desses subitens, que conservam seus recuos. O cursor fica no fim do trecho colado. Copiar parte de uma palavra continua permitindo colá-la dentro de uma frase.
+Outside tables, **Copy** at the bottom of the right-click menu copies the selected passage. With just a cursor it copies the whole line you clicked, including the marker and media. With several markers selected, both **Copy** and **Ctrl+C** copy the chosen lines in note order, one below another, keeping their relative indents. **Paste** inserts content where you choose and is unavailable when the clipboard is empty.
 
-### Opções de colagem
+The **Edit** menu also offers **Copy** and **Paste**. **Edit → Copy** follows the same rules as **Ctrl+C**, including in [tables](tables.md). Use **Select all** to copy the entire note or **Cut** to move a selected passage.
 
-Clique com o botão direito no destino ou pressione **Shift+F10** e abra **Opções de colagem**. O submenu oferece escolhas conforme o conteúdo copiado. Cada escolha vale apenas para aquela operação. **Ctrl+Z** desfaz a colagem inteira. Você pode colar o mesmo trecho novamente de outra forma.
+**Choose exactly what to copy**
 
-- **Sem marca-texto** remove o fundo das palavras. **Sem cores** também remove a cor das letras. **Sem formatação de texto** retira os estilos das palavras e conserva os links, as listas e os objetos. **Com a formatação do destino** usa os estilos do cursor.
-- **Sem marcadores** remove os bullets e a numeração, conservando os recuos. **Sem recuos** alinha as linhas à margem e mantém os marcadores. **Sem marcadores e recuos** combina as duas mudanças. Para retirar também as caixas de tarefa, use **Personalizar…**.
-- **Adaptar ao recuo do cursor** alinha a primeira linha ao destino e desloca o restante na mesma medida. Se alguma linha ultrapassar a margem esquerda ou o limite de recuo, o editor usa a posição mais próxima que comporta o conjunto. Por exemplo, três níveis colados no nível 16 podem ocupar os níveis 14, 15 e 16.
-- **Como subtópico** insere o bloco abaixo da linha do cursor, antes dos descendentes que ela já possui. **Somente linhas principais** omite os níveis subordinados. **Sem linhas em branco** elimina as linhas vazias. **Com tarefas desmarcadas** permite reutilizar uma lista de tarefas.
-- **Somente texto** extrai as palavras de fora dos objetos, sem marcadores ou formatação. **Ctrl+Shift+V** continua usando o texto literal que o aplicativo de origem enviou à área de transferência. **Somente links** reúne os endereços. **Somente mídias e objetos** conserva imagens, GIFs, vídeos, áudios, documentos e tabelas na ordem da cópia.
+A multiline copy starts and ends at the selected characters. For example, drag upward and stop just before the `d` in `7. Review draft`. The first line you copy is `draft`, without the number or indent. Whole lines between the two ends keep their indentation, including paragraphs without markers.
 
-Em uma seleção mista, cada tabela é um objeto único. Os filtros de texto e de estrutura deixam intactos seu recuo, as dimensões e o conteúdo das células, inclusive as cores e os marcadores internos. Para colar uma tabela avulsa, linhas ou colunas como texto, use o menu **Colar tabela**.
+To include the first line’s marker, drag past the start of the text and onto the marker. The highlight shows what you’ll copy. On a numbered task, you can reach the element closest to the text first. Once you reach both, the copy includes both and the indent. Dragging back into the text before releasing the mouse takes the markers out of the selection.
 
-Em **Personalizar…**, marque o que deseja manter. A prévia representa objetos por etiquetas e mostra o início de cópias longas. Use **Salvar predefinição** para guardar a combinação com um nome neste dispositivo. **Restaurar padrão** volta a marcar todas as opções. Se o conteúdo da área de transferência mudar antes da confirmação, reabra o submenu para conferir a nova cópia.
+On an indented line without a marker, dragging over the letters copies just the text, even if you select every character. Go a little to the left of the first character to include the indent. A square highlights that area and disappears when you return to the text. For one indented line, **Edit** and the right-click menu offer the alternative to your current selection, **Copy with indentation** or **Copy without indentation**. The latter lets you paste into a sentence while keeping the words’ formatting.
 
-## Incluir subitens
+When you copy multiple ranges with **Ctrl+C** or the menu, they follow the order of the note even if you started on the last line. Words from the same line stay together, separated by a space. Each chosen line starts a new line in the copy, skipping any you left out. Spaces you selected by dragging stay intact. You can include a checkbox on one line and copy just a few words from another.
 
-A caixa **Incluir subitens** fica ao lado dos botões de recuo e começa marcada. Tab, Shift+Tab, Alt+→, Alt+← e os botões de recuo consultam seu valor no momento do comando.
+**Paste the outline**
 
-Com a opção marcada, mudar o recuo da primeira linha desloca os descendentes até o fim do ramo ou a primeira linha vazia. Uma sequência de parágrafos mais recuados pode fazer parte do ramo mesmo que esteja fora da lista no Markdown. A primeira linha pode ter número, bullet, texto ou mídia. Para comparar linhas independentes, o editor usa a coluna do marcador nos itens e a margem do texto nos parágrafos. Uma linha que volta à margem inicial do ramo ou fica mais à esquerda encerra essa sequência.
+When pasting from other editors, ArvoTsuki recognizes Markdown tasks and HTML lists that identify checkboxes and their state, including inside tables. **Ctrl+Shift+V** keeps the clipboard text literal.
 
-Com a opção desmarcada e o cursor em uma única linha, mudar o recuo de um item com filhos ou continuação desloca a linha inicial e o marcador. Os filhos mantêm as posições, os pais, a ordem e o estado das tarefas. A numeração acompanha o recuo visível conforme a preferência de atualização automática. O ajuste relativo fica no atributo HTML controlado `data-line-indent` do item. Valores positivos avançam a linha e valores negativos a aproximam da margem inicial. A exibição respeita essa margem mesmo quando o grupo muda de lugar depois.
+Within one note or across notes, **Ctrl+V**, **Paste** at the top of the right-click menu and **Paste as copied** preserve the structure you copied in ArvoTsuki. The block keeps its original indents, even on an empty indented line. The lines retain the numbers, bullet symbols and task states included in the copy. Words keep highlighting, underlining, strikethrough, bold, italics, color, font family and size.
 
-Numa seleção de irmãos que inclui um item composto ou previamente deslocado, cada linha selecionada recebe seu próprio ajuste na mesma transação. Quando a seleção contém apenas itens de uma linha sem ajuste próprio, os comandos continuam a rebaixar e elevar os itens na árvore. Parágrafos avulsos conservam seu recuo de bloco.
+Paste a hierarchy in the middle of a paragraph and it goes between the two parts of the text. At the end of a line with subitems, the block goes before them. The subitems keep their indents. The cursor ends up at the end of the pasted passage. You can still copy part of a word and paste it into a sentence.
 
-O agrupamento `unmarkedItem` mantém a ligação entre uma linha que perdeu o marcador e os blocos dependentes. Ele responde à mesma opção. O recuo inicial da linha sobrevive ao desligar e recolocar o marcador. Enter continua a dividir o item ou a sair de um item vazio conforme o contexto. A opção atua nos comandos de recuo.
+### Paste options
 
-## Marcadores
+Right-click the destination or press **Shift+F10** and open **Paste options**. The submenu adjusts to the clipboard contents. Each choice applies just to this paste. **Ctrl+Z** undoes the entire paste so you can try another option.
 
-**Marcadores por nível** fica ao lado dos botões de listas na barra de formatação. A mesma opção aparece em **Ferramentas → Preferências → Personalizar Numeração** como **Usar marcadores por nível de recuo**. Ela começa marcada. Ao desmarcá-la, todos os recuos usam o primeiro estilo de numeração e o primeiro glifo de bullet do modelo da lista. No modelo padrão, por exemplo, o segundo item de uma sublista passa de `b.` para `2.`. No modelo Jurídica, os itens numerados de qualquer nível passam a usar `I -`, `II -`, `III -`.
+| To… | Choose… |
+| --- | --- |
+| Change text styles | **Without highlighting** clears the background behind words. **Without colors** also removes text color. **Without text formatting** strips word styles while preserving links, lists and objects. **Match destination formatting** uses the styles at the cursor. |
+| Remove markers or indentation | **Without markers** removes bullets and numbers and keeps indents. **Without indentation** aligns lines with the margin while keeping markers. **Without markers or indents** does both. To remove task boxes too, use **Customize…**. |
+| Fit the block to its new position | **Match cursor indentation** lines up the first line with the destination and shifts all other lines by the same amount. If a line would go past the left margin or indent limit, the editor uses the closest position that fits the group. Three levels pasted at level 16 might occupy levels 14, 15 and 16. |
+| Reshape the outline | **As subtopic** inserts the block below the cursor line, before any existing descendants. **Top-level lines only** leaves out subordinate levels. **Without blank lines** skips empty lines. **With tasks unchecked** lets you reuse a checklist. |
+| Extract text or objects | **Text only** keeps words outside objects, without markers or formatting. **Ctrl+Shift+V** instead uses the literal text the source app placed on the clipboard. **Links only** collects addresses. **Media and objects only** keeps images, GIFs, videos, audio, documents and tables in the order copied. |
 
-A preferência vale para as notas abertas e para as próximas sessões. Cada sublista conserva sua contagem. Os formatos e glifos escolhidos para itens específicos pela barra têm prioridade nos dois modos. Reativar a caixa volta a mostrar a sequência de estilos configurada por recuo.
+In a mixed selection, each table counts as one object. Text and structure filters leave its indentation, dimensions and cell contents intact, including colors and markers within cells. To paste a single table, rows or columns as text, use **Paste table**.
 
-Em **Ferramentas → Preferências → Personalizar Numeração**, escolha o **Modelo de bullets padrão** da biblioteca ou ajuste os glifos por nível. Para mudar apenas a lista atual, posicione o cursor nela e clique na seta **Escolher bullet**. Escolha um modelo em **Modelo da lista inteira**. Trocar o modelo de bullets preserva a numeração.
+Under **Customize…**, select what to keep. The preview represents objects with labels and shows the beginning of long copies. Use **Save preset** to name and store your choices on this device. **Restore default** reselects every option. If the clipboard changes before you confirm, reopen the submenu to check the new contents.
 
-- **Padrão** segue a ordem **• → ◦ → ▪ → ▫ → ♦ → ♢ → ▶ → ▷ → – → ▲ → △** e recomeça em **•** no 12º nível.
-- **Xadrez** começa com seis peças cheias, na ordem **Rei → Dama → Torre → Bispo → Cavalo → Peão**. Do 7º ao 12º nível, as mesmas peças aparecem vazadas. O rei cheio volta no 13º nível.
-- **Xadrez 2** usa a mesma ordem em doze níveis com os desenhos originais (♚ ♛ ♜ ♝ ♞ ♟ ♔ ♕ ♖ ♗ ♘ ♙). A torre, o bispo e o cavalo são iguais nos dois modelos.
-- **Xadrez e naipes** começa com as seis peças cheias de **Xadrez** e segue com **♠ Espadas → ♥ Copas → ♣ Paus → ♦ Ouros**. O rei cheio volta no 11º nível.
-- Em **Mais modelos**, **Xadrez (só cheias)** mantém o ciclo anterior de seis peças. O rei cheio volta no 7º nível.
+## Include subitems
 
-As listas e preferências salvas conservam os glifos escolhidos. Para atualizar uma lista que usa as peças antigas com os naipes, aplique **Xadrez e naipes** novamente.
+The **Include subitems** checkbox beside the indent buttons starts checked. **Tab**, **Shift+Tab**, **Alt+→**, **Alt+←** and the indent buttons all use its current setting.
 
-O menu abre com os quatro primeiros modelos. **Mais modelos** também mostra **Meu modelo** se você personalizou os bullets nas preferências e **Da nota (1)**, **Da nota (2)** e assim por diante para as sequências próprias das listas da nota aberta. Cada sequência aparece uma vez. Ao aplicá-la em outra lista, o alinhamento e a distância até o texto da lista de destino são preservados. **Menos modelos** recolhe as opções extras. Os bullets para linhas individuais ficam disponíveis nos dois estados.
+**With the box checked**, changing the indent of the first line moves its descendants up to the end of the branch or the first blank line. A series of more deeply indented paragraphs can belong to a branch even if Markdown stores them outside the list. The first line can have a number, bullet, text or media. To compare independent lines, the editor uses the marker column for list items and the text margin for paragraphs. The sequence ends when a line returns to the branch’s starting margin or farther left.
 
-Ao selecionar texto ou marcadores, a seção **Modelo da seleção** oferece os mesmos modelos acima de **Bullet da seleção**. Cada linha escolhida recebe o glifo do seu nível, inclusive quando já tinha um glifo manual. Por exemplo, ao aplicar **Xadrez** a duas linhas do segundo e do terceiro níveis, você obtém uma dama e uma torre. Com **Marcadores por nível** desmarcado, ambas recebem o rei. Para usar o mesmo símbolo em toda a seleção, escolha um glifo em **Bullet da seleção**.
+**With the box unchecked** and the cursor on one line, changing the indent of an item with children or continuation lines moves just the first line and its marker. Children keep their positions, parents, order and task states. Numbering follows the visible indent according to the automatic renumbering preference.
 
-Se a seleção inclui todos os itens de uma lista e seus descendentes, o modelo fica salvo na lista e vale também para os itens novos. A mesma regra vale para uma sublista completa. Nas listas selecionadas em parte, só mudam as linhas escolhidas, mesmo que sejam muitas. Você pode desfazer a aplicação inteira com **Ctrl+Z**.
+ArvoTsuki stores this relative adjustment in the item’s `data-line-indent` HTML attribute. Positive values move the line to the right, negative values back toward the starting margin. The display respects that margin even if you later move the group.
 
-Nas preferências anteriores à inclusão das peças de xadrez, o ArvoTsuki completa os modelos de quatro ou seis níveis com os glifos padrão. Nos antigos modelos de dez níveis, insere **Traço** no 9º nível e desloca as duas últimas escolhas para o 10º e o 11º. O modelo de seis peças de xadrez continua com seis níveis.
+If selected siblings include a multiline item or one with a previous adjustment, each selected line gets its own adjustment in the same transaction. If every selected item fits on one logical line and has no adjustment, the commands still nest or promote items within the tree. Standalone paragraphs keep their block indentation.
 
-Os seletores e o menu **Escolher bullet** também permitem escolher peças avulsas, os quatro naipes e os triângulos apontados para a direita ou para cima. Procure **Rei 2**, **Dama 2** e **Peão 2** para usar os novos desenhos em uma só linha. Ao copiar para um aplicativo de texto simples, essas peças usam os símbolos de xadrez equivalentes (♚ ♛ ♟ e ♔ ♕ ♙).
+An `unmarkedItem` keeps a line whose marker you removed connected to its dependent blocks. It follows the same setting. Toggling a marker off and back on preserves the line’s starting indent. **Enter** still splits an item or exits an empty one as appropriate. **Include subitems** affects indentation commands.
 
-No editor, cada losango ou triângulo tem as mesmas dimensões nas versões preenchida e vazada.
+## Markers
 
-A numeração tem um ciclo próprio de três níveis. O modelo **Padrão** usa `1.`, `a.` e `i.`. O modelo **Jurídica** usa `I -`, `a)` e `1.`, na sequência de incisos, alíneas e itens prevista no art. 12 do Decreto nº 12.002/2024. [Texto do decreto](https://legis.senado.gov.br/norma/38343574/publicacao/38349711)
+**Markers by level** sits beside the list buttons on the formatting toolbar. The same setting appears as **Use markers by indent level** in **Tools → Preferences → Customize numbering**. It starts on.
 
-Há sequências decimais, romanas, alfabéticas, ordinais, por extenso em português e com zero à esquerda. As letras continuam com `aa` depois de `z`. A representação romana cobre 1 a 3999 e usa algarismos decimais para os demais valores.
+Turn it off to use the list’s first number style and first bullet symbol at every indent. For example, the second item of a sublist changes from `b.` to `2.` with the default style. With **Legal**, all levels use `I -`, `II -`, `III -`.
 
-Com o cursor no texto, escolher uma sequência ou um glifo pela seta do botão altera apenas aquela linha. Por exemplo, trocar o segundo número de uma sequência decimal por romano produz `1., II., 3.`. Em um parágrafo comum, a escolha cria o marcador. **Usar padrão do nível** volta ao estilo herdado. Para mudar o modelo do conjunto, use **Modelo da lista inteira** no menu de numeração. As sublistas herdam esse modelo e os itens com estilo escolhido individualmente conservam a escolha.
+This setting applies to open notes and carries over to future sessions. Each sublist keeps its own count. Any styles or symbols you chose for individual items on the toolbar take priority in either mode. Turn the setting back on to see the sequence of styles by level again.
 
-A distância padrão até o texto é 0,20 cm. Números e bullets compartilham essa distância e podem ser alinhados à esquerda ou à direita em sua coluna. O padrão alinha à direita, aproximando a pontuação do início do texto. Marcadores muito compridos por extenso ocupam uma linha própria para deixar espaço para escrever.
+**Choose a bullet style**
 
-Um espaço digitado no início do primeiro parágrafo de um item é interceptado. No interior do texto, os espaços continuam editáveis. A serialização do Markdown calcula sua própria indentação a partir da árvore.
+In **Tools → Preferences → Customize numbering**, choose the library’s **Default bullet style** or set a symbol for each level. To change just one list, put the cursor in it and click the **Choose bullet** arrow. Pick a style under **Style for entire list**. Changing the bullet style preserves numbering.
 
-Parágrafos e itens de lista usam o mesmo espaçamento entre linhas ao alternar o marcador. Um título pode ser o primeiro bloco do item e conserva seu nível e tamanho. O recuo horizontal pode mudar onde o texto quebra em uma linha longa.
+| Style | Sequence by indent level |
+| --- | --- |
+| **Default** | • → ◦ → ▪ → ▫ → ♦ → ♢ → ▶ → ▷ → – → ▲ → △. Level 12 starts again at •. |
+| **Chess** | Six solid pieces in order of king → queen → rook → bishop → knight → pawn. Levels 7 through 12 use their outlines. Level 13 returns to the solid king. |
+| **Chess 2** | The same twelve levels with the original designs (♚ ♛ ♜ ♝ ♞ ♟ ♔ ♕ ♖ ♗ ♘ ♙). Both styles share the same rook, bishop and knight. |
+| **Chess and suits** | The six solid pieces from **Chess**, then ♠ Spades → ♥ Hearts → ♣ Clubs → ♦ Diamonds. The solid king returns at level 11. |
+| **Chess (solid only)** | Under **More styles**, the earlier six-piece cycle. The solid king returns at level 7. |
 
-## Verificação
+Saved lists and preferences keep their chosen symbols. To update a list that combines older chess pieces with card suits, reapply **Chess and suits**.
 
-`npm test -- tests/lists.test.ts` executa as transações e envia eventos de teclado à view do ProseMirror. A suíte inclui conversões, deslocamento do caret, numeração, níveis mistos, histórico, tarefas, espaços e recuo de parágrafo. Os cenários em `tests/e2e/lists.spec.ts` exercitam os atalhos no Chromium do Electron e leem a revisão gravada pelo processo principal.
+The menu opens with the first four styles. **More styles** also shows **My template** if you customized bullets in Preferences, plus **From note (1)**, **From note (2)** and so on for the custom sequences used in the open note. Each appears once. Applying a sequence to another list keeps the destination’s alignment and gap between markers and text. **Fewer styles** hides the extra choices. Individual bullets remain available either way.
 
-Os testes em `tests/e2e/list-descendants.spec.ts` medem onde cada linha aparece antes e depois do recuo, com a caixa marcada e desmarcada. Incluem continuação sem marcador, netos, tarefas, títulos e reabertura da nota.
+With text or markers selected, **Style for selection** offers the same styles above **Bullet from selection**. Each selected line gets the symbol for its level, even if you previously assigned one by hand. Applying **Chess** to lines at levels two and three gives you a queen and a rook. With **Markers by level** off, both get the king. To apply one symbol across the selection, choose it under **Bullet from selection**.
 
-Os testes em `tests/e2e/outline-range.spec.ts` movem imagens, vídeos e linhas vazias pelo teclado, com seleção por arraste ou Shift+clique. Eles verificam as quatro direções, a seleção após desfazer e refazer e os recuos gravados na nota.
+If you select a whole list including all its descendants, ArvoTsuki saves the style on the list for new items too. The same applies to a complete sublist. A partial selection changes only the lines you selected, however many there are. **Ctrl+Z** undoes the entire change.
 
-## Apagar linhas em branco
+For preferences saved before chess pieces were available, ArvoTsuki fills out four- and six-level styles with the default symbols. In older ten-level styles, it inserts **Dash** at level 9 and shifts the final two choices to levels 10 and 11. The six-piece chess style keeps its six levels.
 
-Em **Editar → Apagar linhas em branco…**, confira o alcance antes de clicar em **Apagar**.
+The selectors and **Choose bullet** menu also offer individual pieces, the four suits and triangles pointing right or up. Look for **King 2**, **Queen 2** and **Pawn 2** for the newer designs on one line. Copy them to a plain text app and you get the corresponding chess symbols (♚ ♛ ♟ and ♔ ♕ ♙). In the editor, solid and outline versions of each diamond or triangle have matching dimensions.
 
-- **Nota atual** é a opção inicial. Examina a nota inteira, mesmo que haja um trecho selecionado. Use **Ctrl+Z** para desfazer em um passo.
-- **Caderno da nota atual** examina apenas as notas diretamente nesse caderno. Os subcadernos ficam de fora.
-- **Notas selecionadas** mostra os caminhos das notas destacadas na árvore. Cadernos destacados não ampliam essa seleção.
-- **Escolher notas e cadernos…** permite marcar vários cadernos e notas. Cada caderno inclui seus subcadernos. Uma nota que aparece em mais de uma escolha entra uma única vez.
+**Choose a numbering style**
 
-A limpeza remove linhas vazias ou preenchidas só com espaços e tabulações, inclusive as recuadas e as criadas com **Shift+Enter**. Mantém as linhas de cima e de baixo separadas, com os mesmos recuos e marcadores. Uma linha com bullet, número ou caixa de tarefa permanece mesmo sem texto. Blocos de código, mídias e títulos que servem de destino para links ficam protegidos. Uma nota ou célula vazia conserva um parágrafo para digitar.
+Numbering follows its own three-level cycle. **Default** uses `1.`, `a.` and `i.`. **Legal** uses `I -`, `a)` and `1.`, following the sequence of *incisos*, *alíneas* and *itens* in Article 12 of [Brazilian Decree No. 12,002/2024](https://legis.senado.gov.br/norma/38343574/publicacao/38349711).
 
-O resultado informa quantas linhas foram apagadas e quantas notas mudaram. Para restaurar o conjunto, clique em **Desfazer alteração em lote** enquanto o aviso estiver aberto. Se uma nota tiver sido editada depois, a restauração preserva a versão mais recente e mostra um aviso.
+Available sequences include decimal numbers, Roman numerals, letters, ordinals, numbers written out in Portuguese and numbers with leading zeros. Letters continue with `aa` after `z`. Roman numerals cover 1 through 3,999. Other values appear as decimal numbers.
 
-## Organizar linhas e seções
+With the cursor in the text, choosing a number sequence or symbol from the button’s arrow changes just that line. For example, changing the second decimal number to Roman gives `1., II., 3.`. In a plain paragraph, choosing a style adds a marker. **Use level default** restores the inherited style. To change the whole list, choose **Style for entire list** in the numbering menu. Sublists inherit that style and individually styled items keep their own settings.
 
-Clique com o botão direito na linha ou na seleção e escolha **Organizar linhas…**. O comando também está em **Editar** e no atalho **Ctrl+Shift+O**. Com o cursor no pai, escolha **Filhos da linha atual**. Para intercalar linhas, use Ctrl+clique ou Ctrl+arraste antes de abrir o diálogo. A ordenação troca as linhas selecionadas entre as suas posições, dentro de cada grupo de irmãos.
+**Spacing and alignment**
 
-**Mover subitens com a linha** começa marcado e leva cada ramo com seu pai, preservando a ordem interna do ramo. Ao desmarcar, os filhos ficam na posição original durante a troca. Para reunir caixas de tarefa ou mídias no topo ou no fim, o comando preserva a ordem relativa em cada grupo. **Ordenar só as linhas com caixa de tarefa (A–Z)** troca as tarefas entre si e mantém as demais linhas nos seus lugares.
+The default gap between a marker and its text is 0.20 cm. Numbers and bullets share the same gap and can align left or right within their column. Right alignment, the default, puts the punctuation near the start of the text. Very long numbers written out in words get their own line to leave room for writing.
 
-Ao ordenar linhas dentro de um único parágrafo, o editor conserva as quebras internas, inclusive as de Shift+Enter. Se a seleção reunir vários parágrafos, as linhas de texto separadas por essas quebras podem passar a parágrafos independentes para ocupar suas novas posições.
+The editor intercepts a space typed at the start of an item’s first paragraph. Spaces within the text remain editable. When saving Markdown, ArvoTsuki calculates indentation from the tree.
 
-Com o cursor em texto comum, escolha **Títulos da nota inteira** para mover seções completas. Com o cursor em um título pai, escolha **Subtítulos do título atual** para manter esse pai no lugar. O critério **Nível do título** organiza os níveis dentro de cada grupo de seções irmãs. A ordenação alfabética compara o texto dos títulos. Em ambos os casos, o corpo de cada seção acompanha o título.
+Toggling a marker keeps the same line spacing across paragraphs and list items. A heading can be the first block of an item and keeps its level and size. Changing the horizontal indent can shift the point where a long line wraps.
 
-**Data no texto** usa a primeira data válida, como `7/3/2026` ou `2026-03-07`. Linhas sem data ficam no fim, na ordem em que estavam. A biblioteca registra a data de criação da nota inteira. **Ctrl+Z** desfaz a operação.
+## Tests
 
-## Movimentação pelo mouse
+Run `npm test -- tests/lists.test.ts` to exercise editor transactions and send keyboard events to the ProseMirror view. The suite covers conversions, cursor movement, numbering, mixed levels, undo and redo, tasks, spaces and paragraph indentation.
 
-Pare o ponteiro por um instante sobre uma imagem, uma mídia, uma tabela, um documento, um site ou um bloco de código. Para um vídeo em reprodução ou um site aberto, use o rodapé do cartão. A alça de quatro setas aparece junto ao canto superior direito. Um clique seleciona o objeto. Para movê-lo, segure a alça e arraste.
+The Electron tests exercise the same features in a running editor.
 
-- Para subir ou descer, arraste pela altura da linha vizinha. Cada parágrafo vazio conta como um passo, inclusive ao mover uma tabela alta. Arraste para os lados para ajustar o recuo por níveis ou na diagonal para combinar os dois movimentos.
-- Ao redimensionar um objeto, a alça de movimento acompanha o novo tamanho. Ao selecionar várias linhas de texto ou mídias, a alça aparece junto ao canto superior direito do conjunto, considerando o recuo de cada linha. Quando falta espaço à direita, ela fica acima da seleção, dentro da nota.
-- Arrastar uma mídia pela alça move apenas a linha dela, mesmo que seja a primeira de um item com várias imagens. Para levar várias mídias juntas, clique na primeira e use **Shift+clique** na última.
-- O retângulo sem preenchimento acompanha o tamanho e o recuo do objeto ou do conjunto de mídias. Em seleções de texto, ele cobre o conteúdo das linhas inteiras que serão movidas. O contador indica quantas linhas acompanham o arraste.
-- Ao subir, a guia horizontal aparece acima do retângulo. Ao descer, ela aparece abaixo. Ambas têm círculos sólidos nas pontas e atravessam toda a largura visível da nota, mesmo quando o objeto está recuado. Dentro de uma célula, a guia se limita à largura visível dessa célula. Ao voltar à linha inicial, só o retângulo permanece.
-- Para rolar, mantenha o ponteiro por 150 ms nos 5% superiores ou inferiores da área visível da nota ou além da borda. A rolagem acelera gradualmente. O retângulo e a guia ficam fixos junto à borda enquanto o contador de linhas avança. Ao alcançar o primeiro ou o último destino permitido, a guia volta a acompanhar essa linha.
-- Se só o objeto ultrapassar a borda, a nota rola para mostrar o destino sem avançar para outra linha. O retângulo aparece inteiro sempre que houver espaço para ele e a guia. Quando faltar altura, a guia de inserção tem prioridade.
-- Durante o arraste, use a roda do mouse para percorrer a nota sob o ponteiro. A prévia acompanha o destino e a roda tem prioridade sobre a rolagem automática até você mover o ponteiro verticalmente de novo.
-- A prévia continua laranja mesmo fora da nota. **Limite** indica um ajuste à posição permitida mais próxima. O recuo respeita o zoom, a largura da nota e o espaço de leitura dos objetos. Os tamanhos gravados são preservados.
-- **Soltar confirma a posição indicada**, inclusive se o ponteiro estiver fora da nota. **Esc** cancela e restaura a rolagem inicial. Uma imagem no meio da frase leva a linha inteira. Um objeto dentro de uma célula continua na mesma célula. Expanda uma seção recolhida antes de mover conteúdo através dela.
+- `tests/e2e/lists.spec.ts` runs shortcuts in Electron’s Chromium window and reads the revision saved by the main process.
+- `tests/e2e/list-descendants.spec.ts` measures each line’s position before and after indentation with **Include subitems** on and off. It covers unmarked continuation lines, grandchildren, tasks, headings and reopening a note.
+- `tests/e2e/outline-range.spec.ts` moves images, videos and blank lines with the keyboard after a drag selection or **Shift+click**. The tests check all four directions, selection after undo and redo, and the indents saved in the note.
 
-Ao mover uma faixa de texto ou mídias, o gesto leva as linhas inteiras, inclusive as vazias entre elas. Ao soltar, o texto selecionado conserva suas extremidades. Seleções descontínuas e seleções parciais de células ficam fora desse gesto.
+## Delete blank lines
 
-Cada arraste confirmado corresponde a uma ação de **Ctrl+Z**. O botão direito na alça permite **Desfazer último movimento**. Depois de dois ou mais arrastes consecutivos do mesmo bloco, **Voltar à posição original** restaura de uma só vez a ordem e os recuos anteriores ao primeiro arraste. Você também pode desfazer esse retorno. Esse histórico vale durante a edição da nota e se encerra ao mudar o conteúdo ou mover outro bloco. Ao limpar a seleção com **Esc**, use **Ctrl+Z** para recuperá-la e acessar a alça novamente.
+Open **Edit → Delete blank lines…** and check the scope before clicking **Delete**.
 
-Em **Ferramentas → Preferências**, desmarque **Mostrar alças para mover blocos na nota** para ocultar as alças. Os comandos de teclado continuam disponíveis.
+- **Current note** is the default. It checks the whole note, even if you selected a passage. **Ctrl+Z** undoes the cleanup in one step.
+- **Current note's notebook** checks only the notes directly in that notebook, excluding subnotebooks.
+- **Selected notes** shows paths for the notes highlighted in the tree. Selecting notebooks alongside them leaves the scope unchanged.
+- **Choose notes and notebooks…** lets you select several notebooks and notes. Each notebook includes its subnotebooks. A note covered by several choices counts only once.
 
-## Movimentação pelo teclado
+The cleanup removes empty lines and lines containing only spaces or tabs, including indented lines and those created with **Shift+Enter**. Adjacent lines stay separate with their indents and markers intact. A bullet, number or task checkbox keeps a line in place even without text. Code blocks, media and headings targeted by links are protected. An empty note or cell keeps a paragraph for typing.
 
-Alt+↑ e Alt+↓ permitem que uma linha atravesse o próprio pai, outra lista, um parágrafo ou um título, preservando seu nível de recuo. Uma linha avulsa passa pela linha vizinha. Dois ramos irmãos completos do mesmo nível podem trocar de lugar como blocos. Alt+↑ funciona independentemente do recuo da linha de cima.
+The result tells you how many lines were removed and how many notes changed. To restore the batch, click **Undo batch change** while the notification is visible. If a note has been edited since the cleanup, ArvoTsuki keeps the newer version and displays a warning.
 
-Nos dois sentidos, o editor olha abaixo da linha que vai mover. Se a próxima estiver mais à esquerda, ela fica no lugar. Se o próximo subitem estiver mais à direita, o ramo acompanha o item, inclusive descendentes cujo recuo tenha sido ajustado individualmente. O ramo pode misturar números, bullets e texto sem marcador. Uma continuação de texto ou mídia na mesma coluna continua ligada ao item que a contém.
+## Organize lines and sections
 
-Uma linha vazia ou contendo apenas espaços encerra o ramo que começa acima dela. Isso vale mesmo que a linha tenha recuo ou marcador. Ao mover uma imagem seguida de várias linhas vazias e outra imagem, a primeira atravessa uma linha vazia por vez. Uma linha com imagem ou vídeo conta como conteúdo.
+Right-click a line or selection and choose **Organize lines…**. You can also use **Edit** or **Ctrl+Shift+O**. With the cursor on a parent, choose **Children of current line**. To select separate lines, use **Ctrl+click** or **Ctrl+drag** before opening the dialog. The sort exchanges selected lines among their existing positions within each group of siblings.
 
-Para mover um intervalo exato, selecione desde a primeira linha até a última. Alt+↑ e Alt+↓ movem a faixa uma posição. Alt+→ e Alt+← mudam seu recuo. As linhas vazias entre as extremidades acompanham a seleção, e as linhas depois do fim ficam no lugar mesmo quando são mais recuadas. Numa faixa de mídias, clique na primeira imagem ou no rodapé do primeiro vídeo e use Shift+clique na última imagem ou no rodapé do último vídeo. Ctrl+Z desfaz cada movimento.
+- **Move subitems with the line** starts checked. Each branch moves with its parent and retains its internal order. Clear the checkbox to leave children at their original positions while parents swap places.
+- Moving tasks or media to the top or bottom preserves the relative order within each group. **Sort only lines with checkboxes (A–Z)** swaps tasks among themselves and leaves all other lines in place.
+- Sorting lines within one paragraph preserves internal breaks, including those from **Shift+Enter**. When the selection spans paragraphs, lines separated by these breaks may become separate paragraphs to take up their new positions.
+- To move entire sections, place the cursor in ordinary text and choose **All headings in note**. On a parent heading, choose **Subheadings of current heading** to keep that parent in place. **Heading level** sorts by level within each group of sibling sections. Alphabetical order compares the heading text. In either case, section contents move with their headings.
+- **Date in text** uses the first valid date on a line, such as `7/3/2026` or `2026-03-07`. Undated lines come last in their original order. The library records a creation date for the note as a whole.
 
-Mantenha Alt pressionado para levar o mesmo bloco por várias posições. Uma linha de fora que ficar logo abaixo durante o percurso pode ser ultrapassada com a próxima seta. Solte Alt e pressione-o de novo para iniciar um movimento com os descendentes da nova posição. Também é possível alternar as setas verticais e horizontais durante o mesmo gesto. **Incluir subitens** controla se os filhos acompanham as setas horizontais.
+Press **Ctrl+Z** to undo the operation.
 
-Por exemplo, em três linhas com `abc` no nível 1, `def` no nível 3 e `ghi` no nível 2, Alt+↓ em `def` coloca `ghi` antes de `def`. As três mantêm seus níveis. Ao selecionar uma imagem, o comando move a linha que a contém. Um cartão de vídeo pode ser movido pelo mesmo atalho. Uma seleção de várias linhas conserva sua direção e pode ser desfeita em um passo.
+## Move blocks with the mouse
 
-Para recuar uma imagem ou um vídeo, clique na imagem ou na área livre do rodapé do vídeo e pressione Tab. Shift+Tab diminui o recuo. Com a mídia selecionada, os comandos de número e bullet também atuam sobre a linha que a contém.
+Hover briefly over an image, other media, a table, a document, a website or a code block. For a playing video or an open website, hover over the card’s footer. A four-arrow handle appears near the top right. Click it to select the object, or drag it to move the object.
 
-Com o cursor no texto, uma faixa de texto ou uma mídia selecionada, Alt+→ executa o aumento de recuo de Tab. Alt+← executa a redução de Shift+Tab. Cada movimentação entra como uma ação independente no histórico. O aplicativo usa o histórico de conteúdo do ProseMirror e guarda a seleção e as marcas ativas ao desfazer para restaurá-las ao refazer.
+**Choose a destination**
 
-Ao desligar o marcador de uma linha de sublista, ela pode ficar como parágrafo de continuação dentro do item pai. A barra indica a ausência de marcador nessa linha. Tab altera o recuo desse parágrafo e o atalho de lista permite reuni-lo às sublistas adjacentes do mesmo tipo. Quando um parágrafo com recuo próprio ganha um marcador, a margem desloca o item inteiro e a distância entre o marcador e o texto permanece constante.
+- Drag up or down past the neighboring line to move vertically. Each blank paragraph counts as a step, even with a tall table. Drag sideways to change the indent level or diagonally to move and indent together.
+- Resizing an object moves the handle with it. When you select multiple lines of text or media, the handle appears near the group’s top-right corner, taking each line’s indent into account. If space is tight on the right, the handle sits above the selection inside the note.
+- Dragging a media item by its handle moves just its line, even when it’s the first line of an item with several images. To move several media items together, click the first and **Shift+click** the last.
+- An outline shows the size and indent of the object or media group. For a text selection, it covers the contents of all the lines that will move. The count tells you how many lines you’re dragging.
+- A horizontal guide appears above the outline as you move up or below it as you move down. Solid circles mark both ends. The guide spans the visible width of the note even for an indented object. Inside a cell it stays within the visible width of the cell. Return to the starting line and only the outline remains.
 
-Quando a linha possui sublistas ou outros blocos dependentes, desligar o marcador agrupa a linha e esses blocos em `<div data-notarium="unmarked-item">`. Essa extensão mantém a relação de parentesco no arquivo. É possível editar ou mover o grupo, fechar a nota e reativar o marcador com os filhos na posição original.
+**Scroll during a drag**
+
+Hold the pointer for 150 ms in the top or bottom 5% of the visible note area or beyond its edge. Scrolling speeds up gradually. The outline and guide stay near the edge as the line count advances. At the first or last allowed destination, the guide follows that line again.
+
+If only the object crosses the edge, the note scrolls to show the destination without advancing another line. When there’s room, you’ll see both the entire outline and the guide. If the view is too short for both, the guide takes priority.
+
+You can also use the mouse wheel to scroll the note under the pointer. The preview tracks the destination. The wheel takes priority over automatic scrolling until you move the pointer vertically again.
+
+**Drop or cancel**
+
+The preview stays orange even outside the note. **Limit** means ArvoTsuki has adjusted the destination to the closest allowed position. The indent accounts for zoom, note width and the reading space objects need, preserving their saved dimensions.
+
+Release the mouse button to confirm the indicated position, even if the pointer is outside the note. **Esc** cancels and restores the initial scroll position. An image in the middle of a sentence moves with its whole line. An object inside a cell stays in that cell. Expand a collapsed section before moving content through it.
+
+Dragging a range of text or media moves whole lines, including any blank lines between them. When you release the mouse, the text selection keeps its original endpoints. You can’t drag separate ranges together or move a partial cell selection this way.
+
+**Undo a move**
+
+Each completed drag takes one **Ctrl+Z** to undo. You can also right-click the handle and choose **Undo last move**. After two or more consecutive drags of the same block, **Return to original position** restores the order and indents from before the first drag in one step. You can undo that return too. This series ends when you edit the note’s content or move a different block. If you cleared the selection with **Esc**, press **Ctrl+Z** to bring back the selection and its handle.
+
+To hide the handles, clear **Show handles for moving blocks in the note** in **Tools → Preferences**. Keyboard commands remain available.
+
+## Move blocks with the keyboard
+
+**Alt+↑** and **Alt+↓** let a line move past its own parent, another list, a paragraph or a heading while keeping its indent level. A single line moves past its neighbor. Two complete sibling branches at the same level can swap places as blocks. **Alt+↑** works regardless of the previous line’s indent.
+
+**What moves with the line?**
+
+In either direction, the editor looks below the line you’re moving. If the next line is farther left, it stays in place. If the next subitem is farther right, the branch comes along, including descendants whose indents you adjusted individually. A branch can mix numbers, bullets and unmarked text. A text or media continuation in the same column stays attached to its item.
+
+A blank or spaces-only line ends the branch above it, even if the blank line has an indent or marker. When several blank lines separate two images, the first image moves past one blank line at a time. A line containing an image or video counts as content.
+
+To move an exact range, select from its first line to its last. **Alt+↑** and **Alt+↓** move it one position. **Alt+→** and **Alt+←** change its indent. Blank lines between the endpoints come along. Lines beyond the selected range stay put even if they’re more deeply indented. For a range of media, click the first image or the first video’s footer, then **Shift+click** the last image or video footer. **Ctrl+Z** undoes each move.
+
+**Move several times in a row**
+
+Hold **Alt** to move the same block through several positions. If an unrelated line ends up directly below the block along the way, you can pass it with the next arrow press. Release **Alt** and press it again to start a new move with the descendants at the new position. You can alternate vertical and horizontal arrows while holding **Alt**. **Include subitems** controls whether children move with the horizontal arrows.
+
+For example, take three lines with `abc` at level 1, `def` at level 3 and `ghi` at level 2. Press **Alt+↓** on `def` and `ghi` moves ahead of it. All three keep their levels. With an image selected, the same shortcut moves its whole line. You can move a video card that way too. A multiline selection keeps its direction and you can undo its move in one step.
+
+To indent an image or video, click the image or an empty part of the video footer and press **Tab**. **Shift+Tab** reduces the indent. With media selected, numbering and bullet commands also act on its line.
+
+With the cursor in text, a text range selected or media selected, **Alt+→** indents like **Tab** and **Alt+←** outdents like **Shift+Tab**. Each move is a separate action in the ProseMirror history. When you undo, ArvoTsuki saves the selection and active formatting marks so it can restore them on redo.
+
+**Remove a marker while keeping a branch together**
+
+Turning off the marker on a nested list line can leave a continuation paragraph inside the parent item. The toolbar shows that the line has no marker. **Tab** changes the paragraph’s indent. The list shortcut can join it to adjacent sublists of the same type. When you add a marker to a paragraph with its own indent, the margin shifts the whole item and the gap between marker and text stays constant.
+
+If the line has sublists or other dependent blocks, removing the marker groups them with the line inside `<div data-notarium="unmarked-item">`. This extension preserves their relationship in the file. You can edit or move the group, close the note and later restore the marker with the children still in their original positions.

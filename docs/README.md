@@ -1,6 +1,6 @@
 # ArvoTsuki guides
 
-[Back to ArvoTsuki](../README.md) · [Manual em português](manual.pt-BR.md)
+[Português (Brasil)](README.pt-BR.md) · [User manual](manual.md) · [Back to ArvoTsuki](../README.md)
 
 If you’re new here, try [writing and finding your first note](getting-started.md). If you already have a library, see [where your files live and how to back them up](your-files.md).
 
@@ -8,7 +8,9 @@ If you’re new here, try [writing and finding your first note](getting-started.
 
 ### Move a group of items
 
-Select a heading and the lines you want to take with it. Drag the four-arrow handle to the new spot. Watch the line that marks where the group will land. Press **Ctrl+Z** to put it all back.
+Select a heading and the lines you want to move with it. Drag the four-arrow handle to the new spot. The line shows where the group will land.
+
+You can also press **Alt+↑** or **Alt+↓** to move the group. Use **Alt+←** or **Alt+→** to adjust the indent. Press **Ctrl+Z** to undo the last change.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="media/move-list.png">
@@ -35,14 +37,14 @@ Press **Ctrl+F** and choose **Current note** or **Entire library**. ArvoTsuki re
 
 ## Reference
 
-The longer manual is in Brazilian Portuguese. These links take you straight to the relevant section.
-
 | I want to… | Read about… |
 | --- | --- |
-| Bring over my notes | [Import and export](manual.pt-BR.md#importar-e-exportar-notas) and [Markdown compatibility](markdown.md#interoperabilidade-e-limites) |
-| Organize a notebook | [Templates](manual.pt-BR.md#templates-de-notas), [tags](manual.pt-BR.md#tags-nas-notas), and [search](manual.pt-BR.md#buscar-notas-e-trechos) |
-| Read and annotate | [PDFs](manual.pt-BR.md#leitor-de-pdf), [image OCR](manual.pt-BR.md#recortar-imagens-e-extrair-texto), and [night mode](manual.pt-BR.md#modo-noturno) |
-| Edit a page | [Keyboard shortcuts](manual.pt-BR.md#teclado), [lists](lists.md), [tables](tabelas.md), and [formulas](manual.pt-BR.md#fórmulas-matemáticas) |
-| Set up my workspace | [Split views](manual.pt-BR.md#divisões-de-notas), [plugins](plugins.md), and [languages](idiomas.md) |
+| Bring over my notes | [Import and export](manual.md#import-and-export-notes) and [Markdown compatibility](markdown.md#interoperability-and-limits) |
+| Organize a notebook | [Templates](manual.md#note-templates), [tags](manual.md#tags-in-notes), and [search](manual.md#search-notes-and-passages) |
+| Read and annotate | [PDFs](manual.md#pdf-reader), [image OCR](manual.md#crop-images-and-extract-text), and [night mode](manual.md#night-mode) |
+| Edit a page | [Keyboard shortcuts](manual.md#keyboard-shortcuts), [lists](lists.md), [tables](tables.md), and [formulas](manual.md#math-formulas) |
+| Set up my workspace | [Split views](manual.md#split-panes), [plugins](plugins.md), and [languages](languages.md) |
+| Work with note headers | [Fields and templates](page-date.md), [media and documents](header-media.md), and [link destinations](tag-links.md) |
+| Contribute to ArvoTsuki | [Architecture and storage](storage.md), [OCR tests](ocr.md), and [branding](branding.md) |
 
 [Contributing](../CONTRIBUTING.md) · [Security reports](../SECURITY.md)

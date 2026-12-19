@@ -1,6 +1,6 @@
 # Manual do ArvoTsuki
 
-[Início](../README.pt-BR.md) · [Primeiros passos com imagens](getting-started.pt-BR.md) · [Arquivos e recuperação](your-files.pt-BR.md) · [English guides](README.md)
+[English](manual.md) · [Início](../README.pt-BR.md) · [Primeiros passos com imagens](getting-started.pt-BR.md) · [Arquivos e recuperação](your-files.pt-BR.md) · [Todos os guias](README.pt-BR.md)
 
 <img align="right" src="../build/icon.png" width="96" height="96" alt="">
 
@@ -18,13 +18,13 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 | Ler e pesquisar | [Leitor de PDF](#leitor-de-pdf) · [Extrair texto de imagens](#recortar-imagens-e-extrair-texto) · [Busca](#buscar-notas-e-trechos) · [OCR](#gerenciar-o-ocr) · [Modo noturno](#modo-noturno) · [Somente leitura](#modo-somente-leitura) |
 | Trabalhar com várias notas | [Abas](#abas-e-navegação) · [Divisões da tela](#divisões-de-notas) · [Mover blocos](#mover-blocos-e-colar-tabelas) · [Copiar e colar](#colar-trechos-de-notas) |
 | Proteger e recuperar meu trabalho | [Salvamento automático](#salvamento-automático) · [Histórico](#histórico-de-versões-por-nota) · [Lixeira](#exclusão-e-restauração) · [Edições interrompidas](#recuperar-notas) · [Backup da biblioteca](#backup-automático-da-biblioteca) |
-| Personalizar o aplicativo | [Idioma](idiomas.md) · [Teclado](#teclado) · [Paleta de comandos](#paleta-de-comandos) · [Largura da nota](#largura-e-posição-da-nota) · [Plugins](#plugins) · [Exportar e importar configurações](#recuperar-configurações) |
+| Personalizar o aplicativo | [Idioma](languages.pt-BR.md) · [Teclado](#teclado) · [Paleta de comandos](#paleta-de-comandos) · [Largura da nota](#largura-e-posição-da-nota) · [Plugins](#plugins) · [Exportar e importar configurações](#recuperar-configurações) |
 | Conferir a versão instalada | [Versão, licenças e créditos](#consultar-a-versão-do-aplicativo) |
 | Automatizar ou desenvolver | [Criar notas por script](#criar-cadernos-e-notas-por-script) · [Arquitetura e dados](#arquitetura-e-dados) · [Testes e pacotes](#testar-e-empacotar) |
 
 ## Abrir o aplicativo
 
-**Se você já usa o ArvoTsuki ou o Notarium**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
+**Se você já usa o ArvoTsuki ou o Notarium**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.pt-BR.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
 
 ### Pelo código-fonte
 
@@ -52,7 +52,7 @@ Siga o [exemplo do clube do livro](getting-started.pt-BR.md) para criar um cader
 
 ![Caderno de Física com o gráfico de uma onda e a lista de tarefas.](media/notebook.pt-BR.png)
 
-Em **Ferramentas → Preferências → Idioma da interface**, escolha Português (Brasil), English, 简体中文, हिन्दी, Español ou 日本語, salve e reabra o ArvoTsuki. As notas e os exemplos existentes ficam como você os deixou. O **Guia rápido** no menu **Ferramentas** funciona offline nos seis idiomas. [Como mudar o idioma ou acrescentar uma tradução](idiomas.md)
+Em **Ferramentas → Preferências → Idioma da interface**, escolha Português (Brasil), English, 简体中文, हिन्दी, Español ou 日本語, salve e reabra o ArvoTsuki. As notas e os exemplos existentes ficam como você os deixou. O **Guia rápido** no menu **Ferramentas** funciona offline nos seis idiomas. [Como mudar o idioma ou acrescentar uma tradução](languages.pt-BR.md)
 
 Você pode escrever, pesquisar e consultar os arquivos locais sem internet. As fontes do aplicativo já vêm instaladas com ele. Sites, miniaturas e vídeos do YouTube, mídias por link e o download de idiomas adicionais do OCR usam a rede.
 
@@ -101,7 +101,7 @@ O conteúdo e os campos de cada nota são independentes. Links apontam para os d
 
 ## Plugins
 
-Abra **Ferramentas → Preferências → Plugins** para configurar o calendário, ajustar as estatísticas de leitura, personalizar modelos ou instalar um plugin local. Use **Ctrl+Shift+P** para buscar um comando. [Como instalar e criar plugins, com exemplos](plugins.md)
+Abra **Ferramentas → Preferências → Plugins** para configurar o calendário, ajustar as estatísticas de leitura, personalizar modelos ou instalar um plugin local. Use **Ctrl+Shift+P** para buscar um comando. [Como instalar e criar plugins, com exemplos](plugins.pt-BR.md)
 
 ### Propriedades e modelos de cabeçalho
 
@@ -109,17 +109,17 @@ Para deixar só o corpo da nota à vista, marque **Cabeçalho → Ocultar cabeç
 
 Clique em **+ Adicionar propriedade** abaixo do cabeçalho. Escolha texto, número, data, caixa de seleção, arquivo, link, fórmula ou nota. Para trocar a ordem, arraste as linhas pelas alças da esquerda ou use as setas em **Cabeçalho → Editar cabeçalho…**.
 
-Clique no material para [ler ao lado da nota](propriedades-midia.md), marcar uma página ou instante e criar uma referência. Para deixar o cabeçalho mais compacto, clique com o botão direito nele e desmarque **Mostrar seletores de miniatura ou link**. O botão direito na propriedade continua oferecendo as duas apresentações.
+Clique no material para [ler ao lado da nota](header-media.pt-BR.md), marcar uma página ou instante e criar uma referência. Para deixar o cabeçalho mais compacto, clique com o botão direito nele e desmarque **Mostrar seletores de miniatura ou link**. O botão direito na propriedade continua oferecendo as duas apresentações.
 
-Na aba **Texto**, escreva uma linha por campo, como `Autor: Machado de Assis` ou `Ano [número]: 1881`. Na aba **Modelos**, salve, edite ou reutilize um cabeçalho com texto opcional para a nota. Consulte [os exemplos e a prévia](page-date.md#propriedades-e-modelos).
+Na aba **Texto**, escreva uma linha por campo, como `Autor: Machado de Assis` ou `Ano [número]: 1881`. Na aba **Modelos**, salve, edite ou reutilize um cabeçalho com texto opcional para a nota. Consulte [os exemplos e a prévia](page-date.pt-BR.md#propriedades-e-modelos).
 
-Clique no [glifo da propriedade](page-date.md#glifos-e-busca-pelo-menu-da-propriedade) ou use o botão direito na linha para procurar todas as notas com o campo ou com o mesmo valor. Em **Escolher glifo…**, personalize o símbolo desse campo na biblioteca ou volte ao padrão do tipo.
+Clique no [glifo da propriedade](page-date.pt-BR.md#glifos-e-busca-pelo-menu-da-propriedade) ou use o botão direito na linha para procurar todas as notas com o campo ou com o mesmo valor. Em **Escolher glifo…**, personalize o símbolo desse campo na biblioteca ou volte ao padrão do tipo.
 
-Os campos das notas aparecem automaticamente na [busca da biblioteca](#buscar-notas-e-trechos) e na [busca de destinos de links](links-por-tags.md#encontrar-notas-pelos-campos-do-cabeçalho). Experimente digitar `[[Autor: Machado` em outra nota.
+Os campos das notas aparecem automaticamente na [busca da biblioteca](#buscar-notas-e-trechos) e na [busca de destinos de links](tag-links.pt-BR.md#encontrar-notas-pelos-campos-do-cabeçalho). Experimente digitar `[[Autor: Machado` em outra nota.
 
 ### Calendário
 
-Clique no ícone à direita da **Lixeira** para mostrar ou recolher o [calendário](plugins.md#calendário). O painel lembra sua escolha. Use as setas ao lado do mês e de **Hoje** para mudar o mês ou o dia. Clique no mês e ano para saltar para outra data.
+Clique no ícone à direita da **Lixeira** para mostrar ou recolher o [calendário](plugins.pt-BR.md#calendário). O painel lembra sua escolha. Use as setas ao lado do mês e de **Hoje** para mudar o mês ou o dia. Clique no mês e ano para saltar para outra data.
 
 Um ponto marca cada dia com notas. Selecione o dia e clique na contagem de notas para ver a lista ou vincular a nota aberta à data. O botão **+** cria uma nota com o título da data no caderno selecionado. A engrenagem permite escolher o início da semana e os destaques da grade.
 
@@ -237,7 +237,7 @@ No rodapé, clique no nome da linguagem para mudar o realce de sintaxe. **Texto 
 - Na seta ao lado de **Lista de tarefas** ou em **Ferramentas → Preferências → Formato da caixa de tarefa**, escolha **Quadrado** (padrão) ou **Circular**. O formato vale para todas as notas, inclusive as tarefas existentes. No formato circular, a tarefa concluída ganha um círculo verde com ✓. A escolha preserva o Markdown e o estado de cada tarefa.
 - A seta ao lado de **Lista de tarefas** oferece **Remover caixa de tarefa**, inclusive para caixas pendentes. Clique com o botão direito em uma linha para adicionar ou remover sua caixa. Ao clicar dentro de uma seleção, o menu oferece as ações de tarefa para as linhas selecionadas. **Ctrl+Z** restaura o estado anterior das caixas, inclusive a marca de conclusão.
 - Para **Organizar linhas…** (**Ctrl+Shift+O**), deixe o cursor no pai ou selecione as linhas desejadas, inclusive intercaladas com Ctrl+clique. Escolha o critério no diálogo. **Mover subitens com a linha** começa marcado. Para reunir tarefas ou mídias, escolha o tipo e se deve aparecer no início ou no fim. **Ctrl+Z** desfaz a organização em um passo.
-- **Editar → Apagar linhas em branco…** remove linhas vazias, mesmo com recuo, espaços ou tabulações. Mantém os itens com marcador ou caixa de tarefa e conserva as linhas vizinhas separadas, com seus recuos. A janela mostra quantas notas serão examinadas. Você pode escolher a nota atual, as notas diretamente no caderno dela, as notas selecionadas na árvore ou uma combinação de notas e cadernos. [Veja como escolher o alcance e desfazer a limpeza](lists.md#apagar-linhas-em-branco).
+- **Editar → Apagar linhas em branco…** remove linhas vazias, mesmo com recuo, espaços ou tabulações. Mantém os itens com marcador ou caixa de tarefa e conserva as linhas vizinhas separadas, com seus recuos. A janela mostra quantas notas serão examinadas. Você pode escolher a nota atual, as notas diretamente no caderno dela, as notas selecionadas na árvore ou uma combinação de notas e cadernos. [Veja como escolher o alcance e desfazer a limpeza](lists.pt-BR.md#apagar-linhas-em-branco).
 - Com o cursor na nota e sem seleção, o mesmo comando oferece **Linhas da nota inteira** e **Títulos da nota inteira**. Em um título pai, escolha **Subtítulos do título atual** para ordenar as seções abaixo dele, com seus textos e mídias. **Data no texto** usa a primeira data válida da linha ou do título (por exemplo, `15/03/2026` ou `2026-03-15`).
 - Por padrão, a caixa ocupa o lugar do bullet e o texto conserva seu recuo. Aplicar um bullet a uma tarefa troca a caixa pelo bullet. Nas listas numeradas, o número fica na posição original. A caixa entra onde começava o texto e só o texto daquela linha avança. Em **Ferramentas → Preferências → Substituir pela caixa de tarefa**, você pode escolher **Somente bullets**, **Bullets e numerais** ou **Nenhum**. Quando o numeral é ocultado, a tarefa continua contando.
 - Para trabalhar com várias linhas, selecione um intervalo ou acrescente trechos com **Ctrl+arraste**. Acione **Lista de tarefas** para acrescentar caixas nas linhas que ainda precisam delas. As tarefas já concluídas conservam sua marcação. Com caixas em todas as linhas selecionadas, o próximo acionamento conclui as pendentes. Quando todas estão concluídas, o botão remove as caixas.
@@ -247,17 +247,17 @@ No rodapé, clique no nome da linguagem para mudar o realce de sintaxe. **Texto 
 ### Tabelas
 
 - Para criar uma tabela, clique em **Inserir tabela** na barra ou clique com o botão direito no ponto da nota onde ela deve entrar. Escolha quantas linhas e colunas usar, a partir de **1 × 1**, e se a primeira linha será um cabeçalho. Dentro da tabela, o mesmo botão e o menu do botão direito permitem acrescentar ou excluir linhas e colunas.
-- Para [converter blocos da nota em tabela](tabelas.md#converter-blocos-da-nota-em-tabela), clique com o botão direito no marcador ou no texto da linha que tem subitens e escolha **Converter em tabela…**. Para reunir blocos distantes, clique no primeiro título e use **Ctrl+clique** ou **Ctrl+arraste** nos demais. Cada bloco vira uma coluna com o título no topo e os itens na célula de baixo. Confira a prévia pelo menu de contexto ou em **Editar** e escolha **Converter** ou **Criar cópia**.
+- Para [converter blocos da nota em tabela](tables.pt-BR.md#converter-blocos-da-nota-em-tabela), clique com o botão direito no marcador ou no texto da linha que tem subitens e escolha **Converter em tabela…**. Para reunir blocos distantes, clique no primeiro título e use **Ctrl+clique** ou **Ctrl+arraste** nos demais. Cada bloco vira uma coluna com o título no topo e os itens na célula de baixo. Confira a prévia pelo menu de contexto ou em **Editar** e escolha **Converter** ou **Criar cópia**.
 - Dentro de uma célula, **Ctrl+T** seleciona a linha de texto atual. O segundo toque inclui todas as linhas da célula, independentemente dos recuos. Os próximos toques selecionam a célula como parte da grade, a linha da tabela, a tabela e a nota inteira. Com uma única linha de texto, o segundo toque já seleciona a célula. Em uma célula vazia, o primeiro toque seleciona a célula. **Ctrl+Shift+T** começa diretamente pela célula e segue pela coluna, tabela e nota.
-- Para [alinhar o conteúdo das células](tabelas.md#alinhamento-das-células), use **Ctrl+Shift+L** (esquerda), **Ctrl+Shift+E** (centro) ou **Ctrl+Shift+R** (direita). O comando vale para a célula do cursor ou para as células selecionadas. Se você selecionar texto, o alinhamento se aplica aos parágrafos e às listas que a seleção alcança. Cada lista se move inteira, com marcadores, caixas de tarefa e subitens. A barra e o menu do botão direito também oferecem **Padrão**.
+- Para [alinhar o conteúdo das células](tables.pt-BR.md#alinhamento-das-células), use **Ctrl+Shift+L** (esquerda), **Ctrl+Shift+E** (centro) ou **Ctrl+Shift+R** (direita). O comando vale para a célula do cursor ou para as células selecionadas. Se você selecionar texto, o alinhamento se aplica aos parágrafos e às listas que a seleção alcança. Cada lista se move inteira, com marcadores, caixas de tarefa e subitens. A barra e o menu do botão direito também oferecem **Padrão**.
 - A posição vertical do conteúdo pode ser combinada com qualquer alinhamento horizontal. Pelo botão direito, escolha **Alinhar ao topo**, **Centralizar verticalmente** ou **Alinhar à base**. Em **Bordas e orientação…** você também pode girar o texto para os dois lados e escolher os separadores visíveis.
-- Para centralizar um título em várias colunas ou linhas, selecione células consecutivas com no máximo uma preenchida e escolha [**Agrupar visualmente**](tabelas.md#agrupar-visualmente). Para separar as mesclas de uma tabela antiga ou importada, confira a prévia em **Mais ações da tabela → Converter em grade regular…**.
-- Para consultar outra tabela, clique com o botão direito nela e escolha [**Copiar link da tabela**](tabelas.md#links-e-tabelas-internas). Cole o link no texto ou numa célula. Para colocar uma planilha copiada dentro de uma célula, escolha **Colar tabela → Colar como tabela interna**.
+- Para centralizar um título em várias colunas ou linhas, selecione células consecutivas com no máximo uma preenchida e escolha [**Agrupar visualmente**](tables.pt-BR.md#agrupar-visualmente). Para separar as mesclas de uma tabela antiga ou importada, confira a prévia em **Mais ações da tabela → Converter em grade regular…**.
+- Para consultar outra tabela, clique com o botão direito nela e escolha [**Copiar link da tabela**](tables.pt-BR.md#links-e-tabelas-internas). Cole o link no texto ou numa célula. Para colocar uma planilha copiada dentro de uma célula, escolha **Colar tabela → Colar como tabela interna**.
 - Clique com o botão direito em uma célula ou abra **Opções da tabela** para consultar as dimensões no topo do menu, em **linhas × colunas**.
 - Em qualquer célula, **Alt+Delete** exclui a linha e **Alt+Shift+Delete** exclui a coluna. Se você selecionou linhas ou colunas inteiras, o atalho correspondente exclui todas as escolhidas. Por padrão, o ArvoTsuki pede confirmação quando há conteúdo. A última linha e a última coluna ficam protegidas. **Ctrl+Z** desfaz a exclusão.
 - Para excluir uma linha vazia, pressione **Delete** duas vezes na célula mais à esquerda. Para excluir uma coluna vazia, pressione **Ctrl+Delete** duas vezes na célula do topo. Os atalhos de dois toques exigem que todas as células da faixa estejam vazias, sem espaços, quebras ou formatação personalizada.
 - Dentro da célula, **Enter** desce na mesma coluna e **Tab** avança em ordem de leitura. Na última linha, **Enter** acrescenta outra e mantém a coluna. Na última célula, **Tab** acrescenta uma linha e entra na primeira coluna. **Shift+Tab** volta e, na primeira célula, permite sair pelo início.
-- **Shift+Enter** quebra a linha na célula. No fim de um item preenchido, [sugere o próximo marcador](tabelas.md#listas-dentro-da-célula). Digite, cole texto ou clique no marcador para confirmar. **Esc** dispensa a sugestão. **Ctrl+Shift+Enter** quebra a linha dentro do mesmo item, inclusive no fim do texto.
+- **Shift+Enter** quebra a linha na célula. No fim de um item preenchido, [sugere o próximo marcador](tables.pt-BR.md#listas-dentro-da-célula). Digite, cole texto ou clique no marcador para confirmar. **Esc** dispensa a sugestão. **Ctrl+Shift+Enter** quebra a linha dentro do mesmo item, inclusive no fim do texto.
 - **↑/↓** percorrem as linhas visuais e as células da coluna. No topo ou na base da tabela, seguem para o conteúdo vizinho da nota.
 - Para recuar uma linha dentro da célula, use **Alt+→** ou **Alt+←**, os botões da barra ou o menu do botão direito. Após **Shift+Enter**, o recuo separa a continuação em um parágrafo próprio. Dentro de uma lista, **Alt+→** pode criar um subitem. Em colunas estreitas, o espaçamento entre níveis se adapta à largura disponível e volta ao normal ao alargar a coluna.
 - Em uma célula vazia, **←/→** percorrem a tabela em ordem de leitura. **←** no início da primeira célula e **→** no fim da última saem da tabela, mesmo quando há texto na célula.
@@ -271,14 +271,14 @@ No rodapé, clique no nome da linguagem para mudar o realce de sintaxe. **Texto 
 - Com células selecionadas, pressione **Ctrl+I** ou clique com o botão direito na seleção e escolha **Inverter seleção**. O comando desmarca essas células e seleciona todas as outras da mesma tabela, inclusive no cabeçalho. Se todas já estavam selecionadas, a seleção é desfeita. **Ctrl+Z** a recupera. Com o cursor no texto ou um trecho de texto selecionado, **Ctrl+I** continua alternando o itálico.
 - Para unir tabelas, use **Ctrl+clique** no canto superior esquerdo de cada uma, na ordem desejada. Confira os números abaixo das tabelas e clique com o botão direito em qualquer uma das selecionadas. Escolha **Mesclar uma abaixo da outra** ou **Mesclar lado a lado**. O resultado fica no lugar da primeira escolhida. **Ctrl+Z** desfaz a mesclagem em um passo.
 - A coluna automática começa com 128 px quando há espaço e cresce conforme o texto chega à margem, até 384 px ou o limite da nota. A quebra automática é apenas visual. O ajuste manual permite larguras de 36 a 4.096 px.
-- Para [igualar medidas](tabelas.md#igualar-medidas-e-restaurar-o-tamanho-automático), clique com o botão direito na célula de referência e escolha **Usar esta largura em todas as colunas** ou **Usar esta altura em todas as linhas**. Para limitar o ajuste, selecione antes as colunas ou linhas desejadas. **Restaurar tamanho automático da tabela** volta a ajustar a tabela inteira ao conteúdo.
+- Para [igualar medidas](tables.pt-BR.md#igualar-medidas-e-restaurar-o-tamanho-automático), clique com o botão direito na célula de referência e escolha **Usar esta largura em todas as colunas** ou **Usar esta altura em todas as linhas**. Para limitar o ajuste, selecione antes as colunas ou linhas desejadas. **Restaurar tamanho automático da tabela** volta a ajustar a tabela inteira ao conteúdo.
 - **Ctrl+Enter** insere uma linha abaixo. **Alt+Shift+←/→** insere uma coluna do lado escolhido. No menu de uma célula, **Inserir linhas…** e **Inserir colunas…** permitem escolher quantidade, posição e medidas. **Ctrl+Z** desfaz o lote inteiro. **Ctrl+V** recebe tabelas copiadas como HTML ou Markdown.
 - Os botões **+** à direita e abaixo da tabela acrescentam uma coluna ou linha no fim. Use **Shift+clique** para inserir depois da célula ativa ou **Alt+clique** para inserir antes. O botão direito mostra as três opções. Sem uma célula de referência nessa tabela, os botões aparecem ao passar o ponteiro sobre ela e os cliques sempre acrescentam no fim. Para ocultar os dois, desmarque **Mostrar botões para adicionar linhas e colunas** nas **Preferências**.
 - Arraste a borda direita de uma célula para ajustar a largura da coluna e a inferior para ajustar a altura mínima da linha. Para alterar várias com um só arraste, use **Selecionar linhas ou colunas…** e escolha todas, intercaladas ou por intervalo. Abra **Mais ações da tabela** para definir medidas, preencher, ordenar e subdividir.
-- Para [criar uma cópia abaixo da tabela](tabelas.md#criar-uma-cópia-abaixo-da-tabela), clique com o botão direito em uma célula selecionada e escolha **Criar tabela a partir da seleção…**. Para copiar as demais células, use **Inverter seleção** antes de abrir a janela. Em **Tamanho da grade**, escolha **Adaptar às células copiadas**, **Compactar à esquerda** ou **Manter todas as linhas e colunas**. Confira a prévia antes de criar.
+- Para [criar uma cópia abaixo da tabela](tables.pt-BR.md#criar-uma-cópia-abaixo-da-tabela), clique com o botão direito em uma célula selecionada e escolha **Criar tabela a partir da seleção…**. Para copiar as demais células, use **Inverter seleção** antes de abrir a janela. Em **Tamanho da grade**, escolha **Adaptar às células copiadas**, **Compactar à esquerda** ou **Manter todas as linhas e colunas**. Confira a prévia antes de criar.
 - Com células selecionadas, **Delete** ou **Apagar conteúdo das células** esvazia a seleção e preserva a grade e a área de transferência. **Ctrl+Z** restaura o conteúdo. Se você usou **Selecionar tabela** ou clicou no canto superior esquerdo, **Delete** exclui a tabela inteira. Para apenas esvaziá-la, use **Apagar conteúdo das células**.
 - O editor pede confirmação para excluir tabelas, linhas e colunas com conteúdo. Essa proteção pode ser desligada em **Ferramentas → Preferências → Confirmação de exclusões**. Para remover a última linha ou coluna, use **Excluir tabela**.
-- Em **Editar → [Localizar células…](tabelas.md#localizar-células-por-texto)**, procure parte do texto ou o texto exato nas tabelas da nota. Para pesquisar em uma só tabela, abra o mesmo comando com o botão direito em uma célula. Você pode copiar os resultados como tabela, coluna, linha ou texto em linhas. Limpar o conteúdo ou excluir linhas e colunas pela busca sempre exige confirmação. **Ctrl+Z** desfaz o lote inteiro.
+- Em **Editar → [Localizar células…](tables.pt-BR.md#localizar-células-por-texto)**, procure parte do texto ou o texto exato nas tabelas da nota. Para pesquisar em uma só tabela, abra o mesmo comando com o botão direito em uma célula. Você pode copiar os resultados como tabela, coluna, linha ou texto em linhas. Limpar o conteúdo ou excluir linhas e colunas pela busca sempre exige confirmação. **Ctrl+Z** desfaz o lote inteiro.
 - Clique numa célula ou selecione várias e abra **Fundo da tabela…** na barra de ferramentas ou pelo botão direito. Você pode preencher a seleção, a linha, a coluna, a tabela inteira ou só o cabeçalho. Os modelos de linhas alternadas, colunas alternadas e xadrez usam duas cores à sua escolha. A prévia mostra o padrão antes de aplicar. **Remover cor** limpa o fundo no alcance escolhido.
 - **Ctrl+C** copia o texto selecionado ou, se houver apenas o cursor, todo o conteúdo da célula. Com células selecionadas, copia os blocos em ordem de leitura, um abaixo do outro, com formatação, recuos e marcadores. Para manter os recuos e retirar os símbolos de lista, a numeração e as caixas de tarefa, use **Copiar conteúdo sem marcadores**.
 - Para levar a grade junto, escolha **Copiar seleção como tabela** no menu do botão direito. **Copiar tabela inteira** também está disponível no ícone de duas folhas que aparece ao manter o ponteiro sobre a tabela por meio segundo. Se selecionar a tabela pelo canto superior esquerdo, **Ctrl+C** copia a grade inteira.
@@ -296,7 +296,7 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 [Ver a lista depois do arraste](media/move-list.pt-BR.png)
 
 - Para mover uma tabela, imagem, vídeo ou áudio, clique com o botão direito e use **Selecionar tabela** ou **Selecionar mídia**. **Alt+↑/↓** move o elemento para cima ou para baixo na nota. **Alt+←/→** diminui ou aumenta o recuo. Isso vale também para GIFs e WebPs animados, anexados ou por link. Se uma imagem estiver no meio de uma frase, a linha inteira se move com ela.
-- Pelo mouse, pare o ponteiro sobre o objeto ou uma seleção de várias linhas e arraste a alça de quatro setas que aparece no alto à direita. O retângulo mostra o recuo e a linha com dois círculos indica o local de inserção. Use a roda ou mantenha o ponteiro na borda para rolar. Soltar confirma o destino permitido mais próximo, mesmo fora da nota. **Esc** cancela e **Ctrl+Z** desfaz o arraste completo. Para ocultar a alça, desmarque **Mostrar alças para mover blocos na nota** em **Ferramentas → Preferências**. [Movimentação pelo mouse](lists.md#movimentação-pelo-mouse)
+- Pelo mouse, pare o ponteiro sobre o objeto ou uma seleção de várias linhas e arraste a alça de quatro setas que aparece no alto à direita. O retângulo mostra o recuo e a linha com dois círculos indica o local de inserção. Use a roda ou mantenha o ponteiro na borda para rolar. Soltar confirma o destino permitido mais próximo, mesmo fora da nota. **Esc** cancela e **Ctrl+Z** desfaz o arraste completo. Para ocultar a alça, desmarque **Mostrar alças para mover blocos na nota** em **Ferramentas → Preferências**. [Movimentação pelo mouse](lists.pt-BR.md#movimentação-pelo-mouse)
 - Clique com o botão direito na alça para **Desfazer último movimento**. Após vários arrastes consecutivos do mesmo bloco, **Voltar à posição original** também fica disponível. Outra edição na nota encerra essa sequência. Se você limpar uma seleção com **Esc**, **Ctrl+Z** recupera a seleção e permite acessar o menu de novo.
 - Ao colar uma tabela de um site, de uma planilha ou do Joplin, o ArvoTsuki aproveita as dimensões e as cores de fundo que vierem na cópia. Uma célula pode ter cor própria sobre o fundo de uma linha ou coluna. Tabelas largas são ajustadas ao espaço disponível na nota, preservando as proporções informadas. Em uma tabela Markdown simples, a largura acompanha o conteúdo, por isso uma descrição longa pode ocupar mais espaço que uma coluna de códigos. Você pode ajustar as divisórias depois de colar.
 - Ao copiar uma grade, **Ctrl+V** cola uma tabela. Clique com o botão direito na nota e abra **Colar tabela** para reunir as células preenchidas em uma única coluna ou linha. Para colar como texto, escolha tabulação, travessão, uma célula por linha, lista hierárquica ou rótulos. Em **Personalizar…**, confira a prévia e escolha separadores, ordem de leitura e formatação. Essas escolhas valem apenas para a colagem personalizada.
@@ -370,7 +370,7 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 - Para sempre abrir o cartão no instante do link, desmarque **Retomar de onde parei**. Para sempre abrir em **0:00**, escolha **Sempre do início** e salve. Enquanto a retomada estiver desativada, o ArvoTsuki preserva o progresso anterior de cada trecho. Para recomeçar só desta vez, use **Reproduzir do início** ou **Reproduzir a partir de 3:11** no menu do cartão.
 - Para guardar vários trechos de um vídeo do YouTube, áudio ou vídeo local ou link direto de mídia, abra **⋯ → Marcar este instante** no cartão. Você também pode clicar com o botão direito na miniatura ou na legenda. O ArvoTsuki registra o tempo exibido ao abrir o menu. Ajuste o instante se quiser, dê um título opcional e clique em **Salvar**.
 - **⋯ → Marcadores desta mídia** mostra a lista em ordem de tempo. Clique no instante ou no título para reproduzir o trecho. Você pode editar ou excluir cada marcador e, nas mídias da web, copiar o link do trecho. A lista acompanha a mesma mídia em outras notas da biblioteca. Salvar um marcador preserva o início do cartão e a retomada.
-- No [leitor lateral de propriedades](propriedades-midia.md#vários-marcadores-de-tempo-para-a-mesma-mídia), use **⋯** para acessar a mesma lista, inclusive em episódios do Spotify. Nesse serviço, confira o tempo no player e preencha o campo manualmente. **Marcar instante** no leitor continua definindo a posição de abertura daquela propriedade.
+- No [leitor lateral de propriedades](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia), use **⋯** para acessar a mesma lista, inclusive em episódios do Spotify. Nesse serviço, confira o tempo no player e preencha o campo manualmente. **Marcar instante** no leitor continua definindo a posição de abertura daquela propriedade.
 - O tamanho escolhido acompanha o vídeo ao recolher, mover, copiar ou reabrir a nota. Clique com o botão direito no rodapé e escolha **Redimensionar → Restaurar tamanho automático** para recuperar o ajuste automático.
 - **Ferramentas → Preferências → Lembrar posição de leitura** vem ativada. Ao reabrir uma nota, o editor recupera o trecho visível e a rolagem horizontal da nota. Desativar essa opção apaga as posições guardadas.
 - Em **Exibir → Mídias abertas…** ou no menu **…** ao lado das abas, consulte o total de mídias abertas em todas as abas. A lista agrupa as ocorrências por nota. Clique no título para ir à posição exata. Use a busca e os filtros por tipo, **Em reprodução** ou **Pausadas**. Miniaturas e imagens estáticas ficam de fora.
@@ -390,11 +390,11 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 - Para ajustar a nota inteira, abra **Exibir → Expandir ou recolher títulos**. **Recolher a partir de H2**, por exemplo, expande os H1 e recolhe os títulos de H2 a H6 que tenham conteúdo. **Expandir todas as seções** volta a mostrar todo o texto.
 - A opção **Ferramentas → Preferências → Expandir ou recolher títulos** vem ativada. Desmarque-a para ocultar as setas e ler as notas por inteiro. Ao reativá-la, cada seção volta ao estado anterior.
 - **Ctrl+.** e **Ctrl+;** alternam bullets e numeração na linha do cursor ou nas linhas escolhidas pelo texto. Com **Ctrl+A**, os mesmos atalhos uniformizam a nota conforme o padrão de cada nível.
-- Use a seta ao lado do botão de numeração ou de bullets para escolher o marcador da linha do cursor. Para mudar vários juntos, clique primeiro no marcador. Os marcadores de mesmo recuo ficam destacados até o limite do ramo. **Ctrl+clique** em outro grupo para incluí-lo. Use **Tab** ou **Shift+Tab** para ajustar o recuo da seleção. Em **Personalizar Numeração**, escolha as sequências e os bullets padrão de cada nível. [Listas, atalhos e recuo](lists.md)
+- Use a seta ao lado do botão de numeração ou de bullets para escolher o marcador da linha do cursor. Para mudar vários juntos, clique primeiro no marcador. Os marcadores de mesmo recuo ficam destacados até o limite do ramo. **Ctrl+clique** em outro grupo para incluí-lo. Use **Tab** ou **Shift+Tab** para ajustar o recuo da seleção. Em **Personalizar Numeração**, escolha as sequências e os bullets padrão de cada nível. [Listas, atalhos e recuo](lists.pt-BR.md)
 - **Marcadores por nível**, na barra de formatação, começa marcado. Por padrão, os bullets seguem um ciclo de onze níveis (• ◦ ▪ ▫ ♦ ♢ ▶ ▷ – ▲ △). Desmarque a opção para usar o estilo do primeiro nível em qualquer recuo. No modelo padrão, cada sublista numerada usa decimais e cada sublista de bullets usa •. Os marcadores escolhidos manualmente continuam valendo.
 - Na seta **Escolher bullet**, a seção **Modelo da lista inteira** mostra quatro opções. **Padrão** usa onze níveis. **Xadrez** usa seis peças cheias e seis vazadas, com as coroas mais largas e o novo peão. **Xadrez 2** mantém a sequência com os desenhos originais. **Xadrez e naipes** combina as seis peças cheias de **Xadrez** com ♠ ♥ ♣ ♦. Em **Mais modelos**, você encontra **Xadrez (só cheias)** e as sequências personalizadas nas preferências ou na nota aberta. A numeração permanece como estava.
 - Ao selecionar texto ou marcadores, use **Modelo da seleção** para aplicar o glifo correspondente ao recuo de cada linha. Se você incluir todos os itens de uma lista ou sublista e seus descendentes, os próximos itens também seguirão o modelo. Para usar um único glifo em todas as linhas escolhidas, use **Bullet da seleção**.
-- Dê dois cliques em um número ou clique nele com o botão direito e escolha **Alterar marcador numérico…**. Digite `a`, `vii` ou `III` para escolher o formato e a posição. Marque **Aplicar o formato e a contagem aos itens numerados seguintes** para continuar nesse formato mesmo quando a numeração abaixo for diferente. O diálogo lembra a escolha. [Marcadores e contagem](lists.md#alterar-marcador-numérico)
+- Dê dois cliques em um número ou clique nele com o botão direito e escolha **Alterar marcador numérico…**. Digite `a`, `vii` ou `III` para escolher o formato e a posição. Marque **Aplicar o formato e a contagem aos itens numerados seguintes** para continuar nesse formato mesmo quando a numeração abaixo for diferente. O diálogo lembra a escolha. [Marcadores e contagem](lists.pt-BR.md#alterar-marcador-numérico)
 - **Backspace** antes do primeiro caractere retira o número ou bullet e conserva a coluna do texto. Sem marcador, cada **Backspace** reduz um nível de recuo. Na margem esquerda, a tecla apaga a quebra de linha e deixa o cursor no ponto de junção, inclusive quando a linha anterior está vazia. Desligar o marcador pelo botão ou pelo atalho também conserva a coluna. Use **Shift+Tab** para reduzir o recuo de um item que ainda tem marcador.
 - Ao quebrar a linha ou mudar seu recuo, o editor sugere a continuação da sequência acima no mesmo nível. Se faltar essa referência, ele procura abaixo o próximo marcador do mesmo nível, mesmo depois de vários subitens. Uma linha em branco ou de nível menos recuado interrompe a procura. Sem essas referências, a sugestão pode herdar o tipo do marcador de origem e usar o estilo do nível alcançado. Desfazer ou refazer o recuo também mostra a sugestão.
 - Fora das tabelas, **Ctrl+Enter** confirma a sugestão em qualquer posição da linha, sem mover o cursor. Também é possível clicar no marcador, digitar ou colar texto. Em uma linha preenchida, apagar um caractere ou sair da linha confirma o marcador. Se você digitar ou colar outro marcador no início, o editor adota o que você escolheu.
@@ -406,7 +406,7 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 - Na barra, **Espaçamento entre linhas** e [**Largura do texto**](#largura-e-posição-da-nota) têm controles deslizantes e um botão para restaurar o padrão.
 - **Zoom da nota** amplia ou reduz a nota na tela de 50% a 200%, em passos de 10 pontos, começando em 100%. O zoom vale para a biblioteca. Marque **Zoom só nesta nota** para guardar os próximos ajustes de ampliação apenas na nota aberta. Desmarque para voltar ao zoom geral.
 - Na barra de ferramentas, abra **Cabeçalho** para escolher o que aparece acima do texto. **Nome da nota**, **Data de criação** e **Tags da nota** começam marcados. Dê dois cliques no nome do cabeçalho para renomear a nota também na árvore e na aba. Marque **Caminho da nota** para ver a localização dentro da biblioteca, como `Projetos › Direito › Direito Administrativo`, abaixo da data. A linha de tags aparece depois desses campos quando a nota tem tags. Ocultá-la mantém os vínculos e o ícone ao lado das abas.
-- Em **Ferramentas → Preferências → Formato da data da nota**, escolha a região, o relógio e as partes visíveis. Para incluir a data no arquivo, marque **Incluir a data de criação no arquivo Markdown**. A escolha vale na criação ou no próximo salvamento de cada nota, inclusive com **Ctrl+S**. [Nome e data da nota](page-date.md)
+- Em **Ferramentas → Preferências → Formato da data da nota**, escolha a região, o relógio e as partes visíveis. Para incluir a data no arquivo, marque **Incluir a data de criação no arquivo Markdown**. A escolha vale na criação ou no próximo salvamento de cada nota, inclusive com **Ctrl+S**. [Nome e data da nota](page-date.pt-BR.md)
 - A barra inferior acompanha o salvamento automático. **Salvo** indica que o arquivo da nota recebeu as alterações. Se o arquivo mudar em outro editor, **Salvar cópia** conserva a edição local em uma nova nota e preserva a versão externa.
 
 ### Preferências de edição e tema
@@ -434,7 +434,7 @@ Em **Ferramentas → Preferências → Velocidade e quadros**, ative **Lembrar a
 | Vídeo por link direto | Estima o intervalo pelos quadros exibidos. |
 | YouTube | Oferece as velocidades confirmadas pelo player e tenta saltar cerca de 1/30 de segundo por comando. O serviço pode posicionar o vídeo em outro quadro. Os marcadores usam segundos inteiros. |
 
-Ajustar a velocidade, pausar ou mudar de quadro preserva o Markdown e o instante inicial do cartão. A marca de abertura de cada propriedade também continua independente. Veja [como funciona o leitor lateral](propriedades-midia.md#vários-marcadores-de-tempo-para-a-mesma-mídia).
+Ajustar a velocidade, pausar ou mudar de quadro preserva o Markdown e o instante inicial do cartão. A marca de abertura de cada propriedade também continua independente. Veja [como funciona o leitor lateral](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia).
 
 ### Divisões de notas
 
@@ -645,7 +645,7 @@ O Tesseract.js vem no aplicativo e lê a imagem no próprio computador. Portugu�
 
 Em **Opções de colagem**, você pode retirar apenas o marca-texto, manter o recuo sem os marcadores, colar somente os objetos ou combinar filtros em **Personalizar…**. Confira a prévia e salve uma predefinição para reutilizar a combinação. A escolha vale só para aquela colagem. **Ctrl+Z** desfaz a operação inteira.
 
-Uma tabela copiada junto com texto ou mídia permanece inteira, com o próprio recuo e a formatação das células. Para converter uma tabela avulsa, use **Colar tabela**. [Copiar e colar uma hierarquia](lists.md#copiar-e-colar-uma-hierarquia)
+Uma tabela copiada junto com texto ou mídia permanece inteira, com o próprio recuo e a formatação das células. Para converter uma tabela avulsa, use **Colar tabela**. [Copiar e colar uma hierarquia](lists.pt-BR.md#copiar-e-colar-uma-hierarquia)
 
 ### Salvamento automático
 
@@ -728,7 +728,7 @@ Com o backup automático ativado, o ArvoTsuki confere a pasta de destino poucos 
 
 Uma mudança só nas [configurações](#recuperar-configurações), nas marcações ou no progresso de leitura também conta. Cada backup inclui os arquivos e os dados de todas as leituras, mesmo quando várias delas usam um único PDF. Em discos compatíveis, os backups podem compartilhar espaço físico para anexos iguais e continuar independentes. Nos demais discos, reserve espaço para uma cópia completa por backup. Depois de uma sessão importante, use **Fazer backup agora** para guardar as alterações antes da próxima verificação.
 
-O backup automático inclui as preferências dos plugins. Guarde separadamente os projetos locais para [reinstalá-los](plugins.md) se precisar restaurar a biblioteca em outro computador.
+O backup automático inclui as preferências dos plugins. Guarde separadamente os projetos locais para [reinstalá-los](plugins.pt-BR.md) se precisar restaurar a biblioteca em outro computador.
 
 Se o backup falhar, você pode continuar escrevendo. O aviso e o painel de backup oferecem três opções.
 
@@ -763,7 +763,7 @@ Também é possível selecionar um trecho e pressionar **Alt+=**, clicar em **�
 
 - Use os botões abaixo do código para inserir fração, raiz, potência, índice, somatório, integral, matriz ou onda. Experimente selecionar `x+1` e clicar em **Raiz**. Para uma fração simples, digite `a/b` e pressione **Tab** dentro do editor de fórmulas.
 - Para editar ou **Copiar TeX**, clique com o botão direito na expressão. Com a fórmula em foco, **Enter** abre o editor e **Shift+F10** abre o menu. Se a expressão estiver incompleta, clique nela para corrigir o código. A busca da biblioteca também encontra o TeX.
-- Em **Ferramentas → Preferências**, desmarque **Ativar fórmulas matemáticas nas notas** para exibir o TeX sem renderização. Você pode reativar o recurso quando quiser. A [gravação em Markdown](markdown.md#fórmulas-matemáticas) preserva as fórmulas nas duas situações.
+- Em **Ferramentas → Preferências**, desmarque **Ativar fórmulas matemáticas nas notas** para exibir o TeX sem renderização. Você pode reativar o recurso quando quiser. A [gravação em Markdown](markdown.pt-BR.md#fórmulas-matemáticas) preserva as fórmulas nas duas situações.
 
 ### Formato e aparência das fórmulas
 
@@ -788,7 +788,7 @@ A prévia usa [KaTeX](https://katex.org/docs/supported) e funciona offline. O gr
 
 ## Tags nas notas
 
-Para [alternar entre link, tag e fórmula](links-por-tags.md#alternar-entre-tag-e-link), pressione **Ctrl+Espaço** com a sugestão de `[[`, `#` ou `$` aberta. O ciclo percorre **Link → Tag → Fórmula → Link** e pula recursos desativados. Você pode começar por `[[` e escolher depois. A troca mantém o texto digitado e aguarda a confirmação.
+Para [alternar entre link, tag e fórmula](tag-links.pt-BR.md#alternar-entre-tag-e-link), pressione **Ctrl+Espaço** com a sugestão de `[[`, `#` ou `$` aberta. O ciclo percorre **Link → Tag → Fórmula → Link** e pula recursos desativados. Você pode começar por `[[` e escolher depois. A troca mantém o texto digitado e aguarda a confirmação.
 
 Digite `#revisão` no texto da nota. **Espaço**, **Enter** ou **Tab** confirma a tag e deixa o cursor pronto para continuar. Para usar espaços, escreva `#"Direito Civil"` ou `#"Estudos/Direito Civil"` e confirme depois de fechar as aspas. Durante a digitação, use **↑** e **↓** para escolher uma sugestão ou clique nela. **Esc** mantém o texto comum. Um `#` sozinho seguido de espaço continua disponível para títulos Markdown.
 
@@ -804,7 +804,7 @@ As tags ficam abaixo do título. Clique com o botão direito no glifo de uma tag
 
 Use o botão direito na tag para **Localizar no texto**. Repita para avançar à próxima ocorrência. **Remover esta ocorrência** apaga apenas a tag clicada no texto. Ao apagar a última, a tag sai do cabeçalho, a menos que tenha um vínculo manual. Use **Manter no cabeçalho** ou **Manter só enquanto estiver no texto** para mudar essa escolha. **Remover desta nota** desfaz o vínculo de uma tag que está só no cabeçalho.
 
-Para [escolher uma nota por nome e tags ao criar um link](links-por-tags.md), digite `[[`, use **Ctrl+K** ou clique com o botão direito e escolha **Inserir link…**. Por exemplo, `artigo #"Direito Civil" #revisão` encontra notas com “artigo” no nome ou em um alias e com as duas tags. Você pode desligar e religar **Nome** ou **Tags** sem apagar a consulta.
+Para [escolher uma nota por nome e tags ao criar um link](tag-links.pt-BR.md), digite `[[`, use **Ctrl+K** ou clique com o botão direito e escolha **Inserir link…**. Por exemplo, `artigo #"Direito Civil" #revisão` encontra notas com “artigo” no nome ou em um alias e com as duas tags. Você pode desligar e religar **Nome** ou **Tags** sem apagar a consulta.
 
 Para organizar a biblioteca inteira, abra **Ferramentas → Gerenciar tags**.
 
@@ -826,7 +826,7 @@ Para organizar a biblioteca inteira, abra **Ferramentas → Gerenciar tags**.
 
 Para separar palavras já unidas, escolha um dos três últimos formatos. Por exemplo, **Separar por espaços** converte `revisãoDeProva` em `revisão de prova`.
 
-As tags fazem parte do backup da biblioteca. As [tags no texto](markdown.md) são salvas no Markdown com um identificador estável. Alterar o nome, a cor ou a hierarquia atualiza a exibição sem reescrever as notas. Excluir uma tag da biblioteca preserva no texto o rótulo gravado.
+As tags fazem parte do backup da biblioteca. As [tags no texto](markdown.pt-BR.md) são salvas no Markdown com um identificador estável. Alterar o nome, a cor ou a hierarquia atualiza a exibição sem reescrever as notas. Excluir uma tag da biblioteca preserva no texto o rótulo gravado.
 
 ## Buscar notas e trechos
 
@@ -1077,7 +1077,7 @@ Pressione **Ctrl+P**, clique em **Comandos** na barra superior ou abra **Ferrame
 - Para **abrir uma nota ou um caderno**, combine palavras do título e do caminho em qualquer ordem. Por exemplo, `revisao artigo` encontra a nota **Artigo** no caderno **Revisão**. Confira o caminho sob o título para distinguir notas com o mesmo nome. **Ctrl+Enter** ou **Ctrl+clique** abre o resultado em uma nova aba.
 - Para **ajustar uma preferência**, procure por algo como `lembrar posição de leitura`. A janela de preferências abre com a busca preenchida. Para procurar no texto das notas, execute **Pesquisar na biblioteca**.
 
-Use os filtros **Comandos**, **Notas**, **Cadernos**, **Preferências** e **Plugins** para restringir a busca. **Tudo** volta a mostrar todas as categorias. Com uma nota aberta, **Ctrl+Shift+P** continua disponível para os [comandos de plugins](plugins.md).
+Use os filtros **Comandos**, **Notas**, **Cadernos**, **Preferências** e **Plugins** para restringir a busca. **Tudo** volta a mostrar todas as categorias. Com uma nota aberta, **Ctrl+Shift+P** continua disponível para os [comandos de plugins](plugins.pt-BR.md).
 
 Se você já usava **Ctrl+P** para outra ação, o ArvoTsuki preserva essa escolha. Para definir um novo atalho, procure por **Paleta de comandos** em **Ferramentas → Atalhos de teclado**. Feche outras caixas de diálogo antes de abrir a paleta. Se um site incorporado capturar o teclado, use o botão **Comandos**.
 
@@ -1132,11 +1132,11 @@ Você também pode abrir o gerenciador em **Ferramentas → Preferências → At
 
 Cada passo de recuo equivale a `4ch`. Com a opção marcada, Tab aninha o item sob o anterior quando há um pai disponível. No primeiro item sem esse pai, Tab desloca o ramo um passo. Quando a linha mais profunda chega ao nível 16, o ramo para de avançar. Em uma nota estreita, a rolagem horizontal permite ler os itens mais recuados. Shift+Tab preserva o marcador ao chegar à margem inicial. Use Ctrl+. ou Ctrl+; para desligar o marcador correspondente.
 
-Alt+↑/↓ move uma linha ou seu ramo. Uma linha vazia encerra o ramo mesmo quando tem recuo. Para mover um trecho inteiro, selecione a faixa e use Alt+↑/↓ para mudar a ordem ou Alt+←/→ para mudar o recuo. A faixa pode incluir imagens, vídeos e linhas vazias. Para selecionar de uma mídia até outra, clique na primeira imagem ou no rodapé do vídeo e use Shift+clique na última. Mantenha Alt pressionado para atravessar outras linhas com o bloco original. O submenu **Ferramentas → Atalhos de teclado** mostra as combinações ativas. [Movimentação pelo teclado](lists.md#movimentação-pelo-teclado)
+Alt+↑/↓ move uma linha ou seu ramo. Uma linha vazia encerra o ramo mesmo quando tem recuo. Para mover um trecho inteiro, selecione a faixa e use Alt+↑/↓ para mudar a ordem ou Alt+←/→ para mudar o recuo. A faixa pode incluir imagens, vídeos e linhas vazias. Para selecionar de uma mídia até outra, clique na primeira imagem ou no rodapé do vídeo e use Shift+clique na última. Mantenha Alt pressionado para atravessar outras linhas com o bloco original. O submenu **Ferramentas → Atalhos de teclado** mostra as combinações ativas. [Movimentação pelo teclado](lists.pt-BR.md#movimentação-pelo-teclado)
 
 ## Arquitetura e dados
 
-**Folio** é a identidade técnica do aplicativo. O [guia de marca e compatibilidade](identidade.md) explica como trocar o nome público, o ícone e os executáveis e testar a reabertura da mesma biblioteca.
+**Folio** é a identidade técnica do aplicativo. O [guia de marca e compatibilidade](branding.pt-BR.md) explica como trocar o nome público, o ícone e os executáveis e testar a reabertura da mesma biblioteca.
 
 | Camada | Responsabilidade |
 | --- | --- |
@@ -1149,9 +1149,9 @@ Alt+↑/↓ move uma linha ou seu ramo. Uma linha vazia encerra o ramo mesmo qua
 | `src/editor/` | Esquema Tiptap/ProseMirror, conversão Markdown, comandos estruturais e sanitização |
 | `src/ui/` | Interface React, sessão da nota e fila de salvamento com controle de revisão |
 
-Para fazer backup, use **Arquivo → Backup da biblioteca…** em cada biblioteca. Para uma cópia manual do perfil, feche o aplicativo e copie o diretório de dados completo, incluindo pastas ocultas. Copie à parte as bibliotecas guardadas em outros locais. Em cada biblioteca, as notas ficam em `pages/` e os anexos locais em `assets/`. Em uma instalação nova, o caminho habitual do perfil é `~/.config/folio-local` no Linux ou `%APPDATA%\folio-local` no Windows. O aplicativo procura o perfil nas [pastas reconhecidas](storage.md#localização). A variável `FOLIO_LOCAL_DATA_DIR` seleciona o perfil. [Localizar o perfil e recuperar os dados](storage.md#localização)
+Para fazer backup, use **Arquivo → Backup da biblioteca…** em cada biblioteca. Para uma cópia manual do perfil, feche o aplicativo e copie o diretório de dados completo, incluindo pastas ocultas. Copie à parte as bibliotecas guardadas em outros locais. Em cada biblioteca, as notas ficam em `pages/` e os anexos locais em `assets/`. Em uma instalação nova, o caminho habitual do perfil é `~/.config/folio-local` no Linux ou `%APPDATA%\folio-local` no Windows. O aplicativo procura o perfil nas [pastas reconhecidas](storage.pt-BR.md#localização). A variável `FOLIO_LOCAL_DATA_DIR` seleciona o perfil. [Localizar o perfil e recuperar os dados](storage.pt-BR.md#localização)
 
-O codec converte CommonMark/GFM em nós do editor e verifica a semântica antes de gravar. Tabelas simples com cabeçalho usam GFM. Tabelas redimensionadas e formatações como cor e fonte usam HTML controlado. Trechos de sintaxe incompatível permanecem como blocos literais preservados. O salvamento pode normalizar a grafia do Markdown. [Subconjunto Markdown e limites de interoperabilidade](markdown.md) · [Comandos de listas e recuo](lists.md)
+O codec converte CommonMark/GFM em nós do editor e verifica a semântica antes de gravar. Tabelas simples com cabeçalho usam GFM. Tabelas redimensionadas e formatações como cor e fonte usam HTML controlado. Trechos de sintaxe incompatível permanecem como blocos literais preservados. O salvamento pode normalizar a grafia do Markdown. [Subconjunto Markdown e limites de interoperabilidade](markdown.pt-BR.md) · [Comandos de listas e recuo](lists.pt-BR.md)
 
 ## Testar e empacotar
 
@@ -1161,7 +1161,7 @@ Depois de instalar as dependências com `npm ci`, execute na raiz do projeto o c
 | --- | --- |
 | Executar os testes do Vitest | `npm test` |
 | Compilar e testar a interface no Electron | `npm run test:e2e` |
-| Testar imagens e PDFs com o [motor de OCR](ocr.md) | `npm run test:ocr` |
+| Testar imagens e PDFs com o [motor de OCR](ocr.pt-BR.md) | `npm run test:ocr` |
 | Gerar o AppImage para Linux | `npm run package:linux` |
 | Gerar o ZIP para Windows x64 | `npm run package:win` |
 
