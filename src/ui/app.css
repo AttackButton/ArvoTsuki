@@ -627,6 +627,13 @@ select option {
   font-size: 11px;
   color: var(--muted);
 }
+.empty-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 5px;
+  text-align: left;
+}
 .drop-hint {
   min-width: 0;
   color: var(--muted);
@@ -652,12 +659,6 @@ select option {
   border-top: 1px solid var(--faint-line);
   color: var(--faint);
   font-size: 11px;
-}
-.local-dot {
-  height: 6px;
-  width: 6px;
-  border-radius: 50%;
-  background: var(--green);
 }
 .resizer {
   width: 5px;
@@ -1627,7 +1628,6 @@ button.destructive {
   .library:has(.library-panel) .library-foot { height: 29px; }
 }
 @media (max-height: 532px) {
-  .library:has(.library-panel) .library-foot:has(.local-dot) { display: none; }
   .library:has(.library-panel) .library-bottom { margin-block: 1px; }
   @container library (max-width: 225px) {
     .library:has(.library-panel) .tree-label > span:not(.tree-count) { display: none; }

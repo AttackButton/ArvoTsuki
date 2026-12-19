@@ -54,6 +54,8 @@ To compile without launching the app, use `npm run build` after `npm ci`. You ca
 
 ## Licenses
 
+Open **Tools → About ArvoTsuki** to check the version, read both licenses offline and find the third-party credits.
+
 The [software](LICENSING.md#software) is licensed under the [GNU AGPL v3 or later](LICENSE). The [original documentation](LICENSING.md#documentation) is available under [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). These terms do not change the rights to your notes.
 
 [Name and icon](TRADEMARKS.md) · [Third-party credits](THIRD_PARTY.md)

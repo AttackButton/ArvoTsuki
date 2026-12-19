@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Library } from '../electron/storage'
+import { serializeSettings, settingsFileName } from '../electron/settings-file'
 
 vi.mock('node:fs/promises', async importOriginal => {
   const fs = await importOriginal<typeof import('node:fs/promises')>()
@@ -45,11 +46,14 @@ it('reabre o conjunto capturado com árvore, anexos, recuperação, lixeira e ap
   for (const name of ['backup-location.json', 'Preferences', 'Cookies', 'Local State', 'debug.json', 'pages/.temp.md', 'assets/.file.tmp'])
     await writeFile(join(root, name), 'ignorar')
   const before = await lib.list()
+  const settings = serializeSettings(await lib.preferences())
   const capture = await lib.captureBackup(signal)
   try {
     expect(await readdir(capture.directory)).toEqual([
-      'assets', 'library.sqlite', 'media-editing.json', 'pages', 'preferences.json', 'trash', 'window.json',
-    ])
+      settingsFileName, 'assets', 'library.sqlite', 'media-editing.json', 'pages', 'preferences.json', 'trash', 'window.json',
+    ].sort())
+    expect(await readdir(root)).not.toContain(settingsFileName)
+    expect(await readFile(join(capture.directory, settingsFileName), 'utf8')).toBe(settings)
     expect(await readdir(join(capture.directory, 'assets'))).toEqual([attachment])
     expect(await readdir(join(capture.directory, 'pages'))).not.toContain('.temp.md')
     await lib.rename(note.id, 'Agora')
@@ -81,10 +85,15 @@ it('libera a fila de gravação antes da cópia dos anexos em volumes sem links 
   await writeFile(file, 'material')
   const page = await lib.create('page', null, 'Conferência', 'Antes')
   const { revision } = await lib.readPage(page.id)
+  await lib.setPreferences({ theme: 'light' })
+  const original = await lib.portableSettings()
   vi.mocked(link).mockRejectedValue(Object.assign(Error('Sem suporte'), { code: 'EPERM' }))
   const fs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
   vi.mocked(open).mockImplementation(async (path, ...args) => {
-    if (path === file) await lib.savePage(page.id, 'Depois', revision)
+    if (path === file) {
+      await lib.savePage(page.id, 'Depois', revision)
+      await lib.setPreferences({ theme: 'dark' })
+    }
     return fs.open(path, ...args)
   })
   const capture = await lib.captureBackup(signal)
@@ -92,6 +101,8 @@ it('libera a fila de gravação antes da cópia dos anexos em volumes sem links 
     expect(await readFile(join(capture.directory, 'assets', basename(file)), 'utf8')).toBe('material')
     expect(await readFile(join(capture.directory, 'pages', page.id + '.md'), 'utf8')).toBe('Antes')
     expect((await lib.readPage(page.id)).markdown).toBe('Depois')
+    expect(await readFile(join(capture.directory, settingsFileName), 'utf8')).toBe(original)
+    expect(await lib.portableSettings()).not.toBe(original)
   } finally { await capture.dispose() }
 })
 

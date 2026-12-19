@@ -12,13 +12,14 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 
 | Quero… | Onde encontrar |
 | --- | --- |
-| Organizar meus estudos | [Cadernos e notas](#usar-a-biblioteca) · [Templates](#templates-de-notas) · [Tags](#tags-nas-notas) · [Calendário](#calendário) · [Ordenação](#ordenar-notas-e-cadernos) |
+| Organizar meus estudos | [Bibliotecas](#alternar-bibliotecas) · [Cadernos e notas](#usar-a-biblioteca) · [Templates](#templates-de-notas) · [Tags](#tags-nas-notas) · [Calendário](#calendário) · [Ordenação](#ordenar-notas-e-cadernos) |
 | Editar uma nota | [Texto](#selecionar-e-formatar-texto) · [Links e notas de rodapé](#links-e-notas-de-rodapé) · [Tarefas](#listas-de-tarefas) · [Tabelas](#tabelas) · [Títulos e listas](#títulos-e-listas) · [Fórmulas](#fórmulas-matemáticas) |
 | Reunir materiais | [Arquivos e anexos](#arquivos-e-anexos) · [Imagens e vídeos](#imagens-áudios-e-vídeos) · [Sites](#sites-e-documentos) · [Projetos do Aseprite e LDtk](#projetos-do-aseprite-e-ldtk) |
 | Ler e pesquisar | [Leitor de PDF](#leitor-de-pdf) · [Extrair texto de imagens](#recortar-imagens-e-extrair-texto) · [Busca](#buscar-notas-e-trechos) · [OCR](#gerenciar-o-ocr) · [Modo noturno](#modo-noturno) · [Somente leitura](#modo-somente-leitura) |
 | Trabalhar com várias notas | [Abas](#abas-e-navegação) · [Divisões da tela](#divisões-de-notas) · [Mover blocos](#mover-blocos-e-colar-tabelas) · [Copiar e colar](#colar-trechos-de-notas) |
 | Proteger e recuperar meu trabalho | [Salvamento automático](#salvamento-automático) · [Histórico](#histórico-de-versões-por-nota) · [Lixeira](#exclusão-e-restauração) · [Edições interrompidas](#recuperar-notas) · [Backup da biblioteca](#backup-automático-da-biblioteca) |
-| Personalizar o aplicativo | [Idioma](idiomas.md) · [Teclado](#teclado) · [Paleta de comandos](#paleta-de-comandos) · [Largura da nota](#largura-e-posição-da-nota) · [Plugins](#plugins) |
+| Personalizar o aplicativo | [Idioma](idiomas.md) · [Teclado](#teclado) · [Paleta de comandos](#paleta-de-comandos) · [Largura da nota](#largura-e-posição-da-nota) · [Plugins](#plugins) · [Exportar e importar configurações](#recuperar-configurações) |
+| Conferir a versão instalada | [Versão, licenças e créditos](#consultar-a-versão-do-aplicativo) |
 | Automatizar ou desenvolver | [Criar notas por script](#criar-cadernos-e-notas-por-script) · [Arquitetura e dados](#arquitetura-e-dados) · [Testes e pacotes](#testar-e-empacotar) |
 
 ## Abrir o aplicativo
@@ -34,7 +35,7 @@ npm ci
 npm run dev
 ```
 
-O primeiro comando instala as dependências. O segundo compila o ArvoTsuki e abre a janela. Use `npm start` para reabrir a biblioteca habitual. Para reabrir a [biblioteca de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste), repita o comando que inclui o caminho da pasta. Se quiser apenas compilar, use `npm run build` depois de `npm ci`.
+O primeiro comando instala as dependências. O segundo compila o ArvoTsuki e abre a janela. Use `npm start` para reabrir a última biblioteca do perfil habitual. Para reabrir o [perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste), repita o comando que inclui o caminho da pasta. Se quiser apenas compilar, use `npm run build` depois de `npm ci`.
 
 ### Com um pacote local
 
@@ -45,7 +46,7 @@ Se você já tem o pacote do aplicativo, pode abri-lo sem instalar o Node.js. Qu
 
 ### Primeira nota
 
-Em uma biblioteca nova, você pode escolher uma pasta para o [backup automático](#backup-automático-da-biblioteca) ou clicar em **Configurar depois**. Na primeira abertura em português, o ArvoTsuki usa o tema escuro e mostra **Comece por aqui**, no caderno **Exemplos do ArvoTsuki**. Em **Modelos → Exemplo de lista**, há um roteiro de leitura para experimentar. Você pode editar ou excluir esse caderno. Os exemplos são criados uma única vez por biblioteca.
+Na primeira abertura com um perfil novo, escolha uma pasta para o [backup automático](#backup-automático-da-biblioteca) ou clique em **Configurar depois**. Em português, o ArvoTsuki usa o tema escuro e mostra **Comece por aqui**, no caderno **Exemplos do ArvoTsuki**. Em **Modelos → Exemplo de lista**, há um roteiro de leitura para experimentar. Você pode editar ou excluir esse caderno. Os exemplos são criados uma única vez na biblioteca original.
 
 Siga o [exemplo do clube do livro](getting-started.pt-BR.md) para criar um caderno, incluir uma imagem e reencontrar a nota pela busca. Para praticar a recuperação, veja [como restaurar uma nota da Lixeira](your-files.pt-BR.md#restaurar-uma-nota-excluída).
 
@@ -54,6 +55,24 @@ Siga o [exemplo do clube do livro](getting-started.pt-BR.md) para criar um cader
 Em **Ferramentas → Preferências → Idioma da interface**, escolha Português (Brasil), English, 简体中文, हिन्दी, Español ou 日本語, salve e reabra o ArvoTsuki. As notas e os exemplos existentes ficam como você os deixou. O **Guia rápido** no menu **Ferramentas** funciona offline nos seis idiomas. [Como mudar o idioma ou acrescentar uma tradução](idiomas.md)
 
 Você pode escrever, pesquisar e consultar os arquivos locais sem internet. As fontes do aplicativo já vêm instaladas com ele. Sites, miniaturas e vídeos do YouTube, mídias por link e o download de idiomas adicionais do OCR usam a rede.
+
+### Alternar bibliotecas
+
+O nome da biblioteca aberta aparece na parte inferior do painel **Cadernos**. Clique nele ou abra **Arquivo → Bibliotecas** e escolha outra biblioteca. O ArvoTsuki salva suas edições antes da troca. Se a gravação falhar, a janela atual fica aberta.
+
+- **Nova biblioteca…** cria uma biblioteca vazia dentro de `libraries/` no perfil. Marque **Escolher outra pasta** para criar a subpasta com o nome da biblioteca em outro lugar.
+- **Abrir biblioteca…** permite selecionar uma pasta que já contém uma biblioteca do ArvoTsuki. Confirme apenas se conhecer a origem dos arquivos. Mídias vinculadas podem acessar a internet e backups agendados podem ser retomados.
+- **Gerenciar bibliotecas…** permite mostrar a pasta, alterar o nome exibido ou confirmar **Remover da lista**. Os arquivos permanecem no lugar. A biblioteca original e a atual sempre ficam na lista.
+
+O perfil local guarda a lista e a última biblioteca usada. Se ela estiver indisponível ao iniciar, o ArvoTsuki abre a original e mostra um aviso. Reconecte a unidade e selecione a biblioteca novamente.
+
+O ArvoTsuki usa a conta do sistema operacional, dispensa senha adicional e não criptografa as notas nem os backups. Se várias pessoas usam o computador, cada uma pode entrar com sua própria conta do sistema.
+
+### Consultar a versão do aplicativo
+
+Abra **Ferramentas → Sobre o ArvoTsuki**. Pelo teclado, pressione **Ctrl+P**, digite `versão` e escolha **Sobre o ArvoTsuki**. O número da versão aparece ao lado do ícone. Em inglês, o caminho é **Tools → About ArvoTsuki**.
+
+Em **Licenças e créditos**, expanda **Código do aplicativo** ou **Guias originais** para ler a licença completa em inglês, mesmo sem internet. **Créditos de terceiros** indica onde encontrar os avisos dos componentes instalados.
 
 ## Templates de notas
 
@@ -72,7 +91,7 @@ Notas novas pelo Calendário ou por links também usam o padrão do destino. Có
 ### Criar e reutilizar um template
 
 - **A partir da nota aberta**, escolha **Arquivo → Salvar como template…**. Se houver um trecho selecionado, você pode salvar só a **Seleção**. Para a nota inteira, escolha se deseja levar também o cabeçalho com os valores das propriedades e as tags manuais. Tags escritas no corpo acompanham o texto.
-- **Do zero**, clique em **Novo template** na galeria. Escreva texto ou Markdown e confira o resultado ao lado. Use `{{data}}`, `{{hora}}` e `{{caderno}}` no texto para preencher a data local, a hora e o nome do caderno de destino. Na raiz aparece **Minha biblioteca**. Variáveis em código e endereços permanecem literais.
+- **Do zero**, clique em **Novo template** na galeria. Escreva texto ou Markdown e confira o resultado ao lado. Use `{{data}}`, `{{hora}}` e `{{caderno}}` no texto para preencher a data local, a hora e o nome do caderno de destino. Na raiz aparece o nome da biblioteca atual. Variáveis em código e endereços permanecem literais.
 - **Para atualizar**, edite uma cópia como qualquer nota e escolha **Arquivo → Salvar como template…**. Em **Salvar em**, selecione o modelo pessoal a substituir e confirme. Também é possível renomear e excluir modelos pessoais na galeria. As notas anteriores continuam como estavam.
 - **Para inserir em uma nota aberta**, use **Editar → Inserir template…**. O corpo entra no cursor ou logo depois do trecho selecionado. O cabeçalho atual permanece intacto. **Esc** cancela e **Ctrl+Z** desfaz uma inserção em um passo. Em modo somente leitura você ainda pode salvar um modelo e criar outra nota.
 
@@ -677,17 +696,27 @@ Os rascunhos ficam em `pages/.recovery/` na própria biblioteca. Inclua as pasta
 
 ### Recuperar configurações
 
+Para guardar seus ajustes, abra **Ferramentas → Preferências → Exportar configurações…** e escolha um local fora das bibliotecas e dos backups existentes. A exportação inclui as mudanças em andamento no painel sem aplicá-las à biblioteca. Cada nova pasta datada de [backup](#backup-automático-da-biblioteca) também traz um `arvotsuki-settings.json` com as preferências já salvas.
+
+Para recuperar só os ajustes ou levá-los a outra biblioteca, abra a biblioteca de destino e siga estes passos.
+
+1. Em **Ferramentas → Preferências → Importar configurações…**, selecione o arquivo JSON exportado ou o de um backup.
+2. Marque os grupos que deseja usar. **Conexões externas** e **Exclusão e histórico** começam desmarcados. Confira essas opções com cuidado. Elas podem permitir o carregamento automático de mídias da internet ou apagar versões antigas se você reduzir os limites do histórico.
+3. Clique em **Revisar alterações**, confira os valores no painel e use **Salvar** para aplicar ou **Cancelar** para descartar o rascunho. Se mudar o idioma da interface, reabra o ArvoTsuki.
+
+O JSON contém preferências pessoais, inclusive as dos plugins integrados. Ele deixa de fora notas, abas abertas, identificadores de notas e cadernos e caminhos de backup. Os plugins externos mantêm os ajustes da biblioteca de destino. Se algum idioma de OCR não estiver instalado, a seleção atual é preservada e o aplicativo não baixa modelos.
+
 Ao abrir a biblioteca, o ArvoTsuki verifica as preferências, os atalhos e a posição da janela. Se algum arquivo estiver danificado, o programa guarda o original com a marca `.invalid-` no nome e procura a última cópia válida daquele arquivo. Se a recuperação for impossível, apenas as configurações afetadas voltam aos padrões. Um aviso identifica os arquivos envolvidos. Remover um arquivo de configuração intencionalmente continua redefinindo suas opções.
 
 ### Backup automático da biblioteca
 
-Na primeira abertura de uma biblioteca nova, use **Escolher pasta…** para iniciar o primeiro backup ou **Configurar depois** para continuar sem ativá-lo. Você pode voltar a essa configuração em **Arquivo → Backup da biblioteca…**. Para uma biblioteca existente, a atualização preserva sua configuração e dispensa esse convite inicial.
+Na primeira abertura do perfil, use **Escolher pasta…** para iniciar o primeiro backup ou **Configurar depois** para continuar sem ativá-lo. Nas demais bibliotecas, abra **Arquivo → Backup da biblioteca…** para configurar a cópia. Cada biblioteca tem seu próprio agendamento. Só a biblioteca aberta executa backups automáticos. A atualização preserva as configurações existentes.
 
 Escolha uma pasta privada fora da biblioteca, de preferência em outro disco físico. Se o ArvoTsuki identificar que a pasta fica no mesmo volume ou disco da biblioteca, você pode manter a escolha, selecionar outra pasta ou cancelar. Uma falha nessa unidade pode atingir tanto as notas quanto o backup.
 
 A primeira cópia começa após a confirmação do destino. Você também pode usar **Fazer backup agora**. É possível fechar o diálogo e continuar trabalhando. Mantenha o aplicativo aberto até aparecer **Último backup completo**.
 
-Durante a cópia, o painel bloqueia a troca de destino, a desativação e a limpeza do histórico. Espere o backup terminar antes de mover a pasta ou desconectar a unidade. Se o ArvoTsuki detectar que o destino desapareceu ou foi substituído, ele avisa que a operação falhou e conserva o registro da última cópia concluída. Esse registro indica onde a cópia foi feita. Se alguém a excluir pelo sistema operacional, o ArvoTsuki não poderá recuperá-la.
+Durante a cópia, o ArvoTsuki bloqueia a troca de biblioteca ou de destino, a desativação e a limpeza do histórico. Espere o backup terminar antes de mover a pasta ou desconectar a unidade. Se o ArvoTsuki detectar que o destino desapareceu ou foi substituído, ele avisa que a operação falhou e conserva o registro da última cópia concluída. Esse registro indica onde a cópia foi feita. Se alguém a excluir pelo sistema operacional, o ArvoTsuki não poderá recuperá-la.
 
 Com a opção ativa, o ArvoTsuki verifica a cada 24 horas se a biblioteca mudou. Se o prazo vencer com o aplicativo fechado, a verificação ocorre na próxima abertura.
 
@@ -697,7 +726,7 @@ Com o backup automático ativado, o ArvoTsuki confere a pasta de destino poucos 
 - Se moveu a pasta, clique em **Escolher outra pasta…** e selecione o novo local. Ao confirmar, o ArvoTsuki inicia uma nova cópia e mantém as anteriores.
 - **Depois** oculta esse aviso até a próxima abertura. O aplicativo continua conferindo a pasta a cada hora. Para verificar antes, abra **Arquivo → Backup da biblioteca…**.
 
-Uma mudança só nas marcações ou no progresso também conta. Cada backup inclui os arquivos e os dados de todas as leituras, mesmo quando várias delas usam um único PDF. Em discos compatíveis, os backups podem compartilhar espaço físico para anexos iguais e continuar independentes. Nos demais discos, reserve espaço para uma cópia completa por backup. Depois de uma sessão importante, use **Fazer backup agora** para guardar as alterações antes da próxima verificação.
+Uma mudança só nas [configurações](#recuperar-configurações), nas marcações ou no progresso de leitura também conta. Cada backup inclui os arquivos e os dados de todas as leituras, mesmo quando várias delas usam um único PDF. Em discos compatíveis, os backups podem compartilhar espaço físico para anexos iguais e continuar independentes. Nos demais discos, reserve espaço para uma cópia completa por backup. Depois de uma sessão importante, use **Fazer backup agora** para guardar as alterações antes da próxima verificação.
 
 O backup automático inclui as preferências dos plugins. Guarde separadamente os projetos locais para [reinstalá-los](plugins.md) se precisar restaurar a biblioteca em outro computador.
 
@@ -724,7 +753,7 @@ Para retomar, confira **Pastas recentes**. O ArvoTsuki guarda até três pastas 
 
 Use o **×** ao lado de uma pasta para remover o caminho da lista ou **Limpar histórico** para remover todos os caminhos sugeridos. As pastas e os arquivos no disco continuam intactos. Com o backup ativado, expanda **Pastas recentes** para limpar destinos anteriores. A pasta em uso fica separada. Para esquecer esse caminho também, desative o backup primeiro.
 
-Para conferir uma versão sem alterar sua biblioteca atual, feche o ArvoTsuki e **duplique a subpasta datada** para uma pasta de teste. Siga as instruções para [abrir a duplicata pelo código-fonte](your-files.pt-BR.md#conferir-um-backup-completo). Depois de conferir os arquivos, feche o aplicativo e o terminal antes de voltar à biblioteca habitual.
+Para conferir uma versão sem alterar sua biblioteca atual, feche o ArvoTsuki e **duplique a subpasta datada** para uma pasta de teste. Siga as instruções para [abrir a duplicata em um perfil separado pelo código-fonte](your-files.pt-BR.md#conferir-um-backup-completo). Depois de conferir os arquivos, feche o aplicativo e o terminal antes de voltar à biblioteca habitual.
 
 ## Fórmulas matemáticas
 
@@ -933,7 +962,9 @@ Campos já presentes no YAML original têm prioridade. Propriedades especiais po
 
 ## Criar cadernos e notas por script
 
-Um script pode descrever a biblioteca em JSON e passá-la ao ArvoTsuki. O [exemplo pronto](../exemplos/estrutura.json) cria **Curso de História → Brasil → Aula 1** e preenche a nota com Markdown. Com a janela aberta, use **Arquivo → Importar estrutura…** e selecione o JSON. Pelo terminal, feche a janela que usa a mesma biblioteca e execute o comando na raiz do projeto após `npm run build`.
+Um script pode descrever a biblioteca em JSON e passá-la ao ArvoTsuki. O [exemplo pronto](../exemplos/estrutura.json) cria **Curso de História → Brasil → Aula 1** e preenche a nota com Markdown. Com a janela aberta, use **Arquivo → Importar estrutura…** e selecione o JSON.
+
+O comando de terminal usa a última biblioteca selecionada no perfil. Confira o nome no painel **Cadernos** e feche o ArvoTsuki. Se a biblioteca estiver indisponível, a importação é interrompida. Execute o comando na raiz do projeto após `npm run build`.
 
 ```sh
 npm run --silent importar -- exemplos/estrutura.json
@@ -978,7 +1009,7 @@ print(resultado["created"], resultado["items"][0]["id"])
 - Para acrescentar itens a um caderno existente, use o campo opcional `parentId` junto de `items`, com o UUID do caderno. Também é possível repetir o caminho de cadernos pelos nomes.
 - A saída do comando é um JSON com `created`, `reused` e `items`. Cada item traz seu UUID, pai, nome, tipo e posição. Os novos irmãos entram no final, na ordem declarada.
 - Reexecutar o mesmo arquivo preserva os UUIDs. O nome identifica o item dentro do mesmo caderno e diferencia maiúsculas de minúsculas. Se houver nomes ambíguos, tipos incompatíveis ou diferença entre o Markdown fornecido e o corpo da nota existente, a importação inteira é recusada. A comparação preserva a distinção entre quebras de linha e ignora a data de criação gerada pelo aplicativo. Omita `markdown` para referenciar uma nota independentemente do conteúdo atual. Em uma nota nova, a omissão cria um corpo vazio.
-- Em caso de erro, o comando termina com código diferente de zero e descreve a causa na saída de erro. Para experimentar em outra biblioteca, defina `FOLIO_LOCAL_DATA_DIR` antes de executar o comando.
+- Em caso de erro, o comando termina com código diferente de zero e descreve a causa na saída de erro. Para experimentar em um [perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste), defina `FOLIO_LOCAL_DATA_DIR` antes de executar o comando.
 
 ## Exclusão e restauração
 
@@ -1118,7 +1149,7 @@ Alt+↑/↓ move uma linha ou seu ramo. Uma linha vazia encerra o ramo mesmo qua
 | `src/editor/` | Esquema Tiptap/ProseMirror, conversão Markdown, comandos estruturais e sanitização |
 | `src/ui/` | Interface React, sessão da nota e fila de salvamento com controle de revisão |
 
-Para fazer backup, use **Arquivo → Backup da biblioteca…**. Se preferir fazer uma cópia manual do perfil, feche a janela e copie o diretório de dados completo, incluindo pastas ocultas. As notas ficam em `pages/` e os anexos locais em `assets/`. Em uma instalação nova, o caminho habitual é `~/.config/folio-local` no Linux ou `%APPDATA%\folio-local` no Windows. A atualização reutiliza a primeira biblioteca que encontrar nas [pastas reconhecidas](storage.md#localização). A variável `FOLIO_LOCAL_DATA_DIR` seleciona uma biblioteca independente. [Localizar o perfil e recuperar os dados](storage.md#localização)
+Para fazer backup, use **Arquivo → Backup da biblioteca…** em cada biblioteca. Para uma cópia manual do perfil, feche o aplicativo e copie o diretório de dados completo, incluindo pastas ocultas. Copie à parte as bibliotecas guardadas em outros locais. Em cada biblioteca, as notas ficam em `pages/` e os anexos locais em `assets/`. Em uma instalação nova, o caminho habitual do perfil é `~/.config/folio-local` no Linux ou `%APPDATA%\folio-local` no Windows. O aplicativo procura o perfil nas [pastas reconhecidas](storage.md#localização). A variável `FOLIO_LOCAL_DATA_DIR` seleciona o perfil. [Localizar o perfil e recuperar os dados](storage.md#localização)
 
 O codec converte CommonMark/GFM em nós do editor e verifica a semântica antes de gravar. Tabelas simples com cabeçalho usam GFM. Tabelas redimensionadas e formatações como cor e fonte usam HTML controlado. Trechos de sintaxe incompatível permanecem como blocos literais preservados. O salvamento pode normalizar a grafia do Markdown. [Subconjunto Markdown e limites de interoperabilidade](markdown.md) · [Comandos de listas e recuo](lists.md)
 

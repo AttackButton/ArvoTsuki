@@ -20,6 +20,8 @@ import { TagChip } from './TagChip'
 import { TAG_COLORS } from '../shared/tags'
 import { PluginFields, type PluginManager } from './PluginPreferences'
 import { PreferenceSearch } from './PreferenceSearch'
+import { SettingsFile, type SettingsApi } from './SettingsFile'
+import type { PortableSettings } from '../shared/settings-file'
 import { FileAssociations } from './FileAssociations'
 import { OcrPreferences, type OcrApi, type OcrOptions } from './OcrPreferences'
 import { nightOptions, nightScopeLabels, nightScopes, preferenceFields as fields, tagStyleOptions } from './palette-preferences'
@@ -308,19 +310,8 @@ function PlaybackSetting({ label, value, onChange, remote = false, hint }: {
   </label>
 }
 
-export function WorkspaceDialog({
-  removalReferences,
-  backupSettings,
-  pluginManager,
-  ocrApi,
-  form,
-  prefs,
-  items,
-  busy,
-  formError,
-  submit,
-  close,
-}: {
+interface WorkspaceProps {
+  settingsApi: SettingsApi
   removalReferences?: React.ReactNode
   backupSettings?: React.ReactNode
   form: Form
@@ -332,7 +323,31 @@ export function WorkspaceDialog({
   formError: string
   submit: (form: Form, values: DialogValues) => Promise<void>
   close: () => void
+}
+
+export function WorkspaceDialog(props: WorkspaceProps) {
+  // Rebuild only the draft when importing. The original preferences remain
+  // active until the usual Save action succeeds, including during a second import.
+  const [draft, setDraft] = useState<{ revision: number; patch: PortableSettings }>({ revision: 0, patch: {} })
+  return <Dialog title={dialogLabels(props.form)[0]} close={props.close}>
+    <WorkspaceFields {...props} key={draft.revision} imported={draft.patch}
+      prefs={draft.revision ? { ...props.prefs, ...draft.patch } : props.prefs}
+      savedLanguages={props.prefs.ocrLanguages}
+      review={patch => setDraft({ revision: draft.revision + 1, patch })} />
+  </Dialog>
+}
+
+function WorkspaceFields({
+  removalReferences, backupSettings, pluginManager, ocrApi, settingsApi, form, prefs, items,
+  busy, formError, submit, close, imported, savedLanguages, review,
+}: WorkspaceProps & {
+  imported: PortableSettings
+  savedLanguages: string[]
+  review: (patch: PortableSettings) => void
 }) {
+  const reviewing = Object.keys(imported).length > 0
+  const reviewNotice = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => { reviewNotice.current?.focus() }, [])
   const moveRoots =
     form.type === 'move' ? selectionRoots(items, form.targets.map((item) => item.id)) : []
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -470,102 +485,102 @@ export function WorkspaceDialog({
     confirmTrashSinglePage: prefs.confirmTrashSinglePage,
     confirmTrashMultiplePages: prefs.confirmTrashMultiplePages,
   }))
-  const [formTitle, action] = dialogLabels(form)
+  const [, action] = dialogLabels(form)
   const addressField = form.type === 'video' || form.type === 'webImage'
+  function draft(): DialogValues['preferences'] {
+    return {
+      ...imported,
+      language,
+      plugins,
+      fontFamily: term,
+      fontSize: Number(draftSize),
+      pageAlignment,
+      lineHeight,
+      ...width,
+      rememberReadingPosition,
+      ...night,
+      restoreTabsOnStartup,
+      showTabCount,
+      tabCountMode,
+      ...splits,
+      showSelectionIndicator,
+      showMoveHandles,
+      highlightCurrentPage,
+      showCurrentPageIcon,
+      autoHideLibraryScrollbars,
+      autoHideHorizontalScrollbars,
+      treeIconStyle,
+      showPageOutline,
+      showHeadingFoldControls,
+      showTableExpandButtons,
+      enableFootnotes,
+      enableMath,
+      shortcuts,
+      showPagePath,
+      openLinksOnClick,
+      autoLinkWebUrls,
+      linkNoteFolder,
+      confirmExternalLinks,
+      linkSuggestionsExplicit,
+      linkSuggestionsProse,
+      reviewLinksOnRename,
+      showLinkCounts,
+      showTagCounts,
+      tagStyle,
+      typedTags,
+      linkCountMode,
+      linkColors,
+      includeImageSourceLink,
+      showSelectedImageInfo,
+      localAnimationMode,
+      webAnimationMode,
+      localMediaMode,
+      webMediaMode,
+      showLocalVideoThumbnails,
+      showWebVideoThumbnails,
+      showOpenMediaInDefaultApp,
+      ...documentPreviews,
+      fileAssociations, storageIndicators,
+      pasteWebsiteCards,
+      pastePdfCards,
+      ...ocr,
+      enableConversationImport,
+      downloadConversationImages,
+      pasteYoutubeCards,
+      includeYoutubeSourceLink,
+      rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
+      resumeYoutubeOnReturn,
+      ...continuity,
+      confirmTableDeletion,
+      confirmMediaDeletion,
+      confirmSingleMediaDeletion,
+      pageDateFormat,
+      includePageDateInMarkdown,
+      markdownTyping,
+      markdownTrimSpaces,
+      listFormat,
+      listMarkersByLevel,
+      autoRenumberFollowing,
+      taskCheckboxPosition,
+      taskCheckboxShape,
+      taskMarkerReplacement,
+      confirmMoveMultiple: confirmMove,
+      showActionNotices,
+      ...versions,
+      backupSetupReminder,
+      backupSetupMonths,
+      backupDriveReminder,
+      backupDriveMonths,
+      ...deletion,
+    }
+  }
   return (
-    <Dialog title={formTitle} close={close}>
+    <>
         <form
           className={form.type === 'preferences' ? 'preferences-form' : undefined}
           onSubmit={(e) => {
             e.preventDefault()
-            void submit(form, {
-              term,
-              videoTitle,
-              preferences: {
-                language,
-                plugins,
-                fontFamily: term,
-                fontSize: Number(draftSize),
-                pageAlignment,
-                lineHeight,
-                ...width,
-                rememberReadingPosition,
-                ...night,
-                restoreTabsOnStartup,
-                showTabCount,
-                tabCountMode,
-                ...splits,
-                showSelectionIndicator,
-                showMoveHandles,
-                highlightCurrentPage,
-                showCurrentPageIcon,
-                autoHideLibraryScrollbars,
-                autoHideHorizontalScrollbars,
-                treeIconStyle,
-                showPageOutline,
-                showHeadingFoldControls,
-                showTableExpandButtons,
-                enableFootnotes,
-                enableMath,
-                shortcuts,
-                showPagePath,
-                openLinksOnClick,
-                autoLinkWebUrls,
-                linkNoteFolder,
-                confirmExternalLinks,
-                linkSuggestionsExplicit,
-                linkSuggestionsProse,
-                reviewLinksOnRename,
-                showLinkCounts,
-                showTagCounts,
-                tagStyle,
-                typedTags,
-                linkCountMode,
-                linkColors,
-                includeImageSourceLink,
-                showSelectedImageInfo,
-                localAnimationMode,
-                webAnimationMode,
-                localMediaMode,
-                webMediaMode,
-                showLocalVideoThumbnails,
-                showWebVideoThumbnails,
-                showOpenMediaInDefaultApp,
-                ...documentPreviews,
-                fileAssociations, storageIndicators,
-                pasteWebsiteCards,
-                pastePdfCards,
-                ...ocr,
-                enableConversationImport,
-                downloadConversationImages,
-                pasteYoutubeCards,
-                includeYoutubeSourceLink,
-                rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
-                resumeYoutubeOnReturn,
-                ...continuity,
-                confirmTableDeletion,
-                confirmMediaDeletion,
-                confirmSingleMediaDeletion,
-                pageDateFormat,
-                includePageDateInMarkdown,
-                markdownTyping,
-                markdownTrimSpaces,
-                listFormat,
-                listMarkersByLevel,
-                autoRenumberFollowing,
-                taskCheckboxPosition,
-                taskCheckboxShape,
-                taskMarkerReplacement,
-                confirmMoveMultiple: confirmMove,
-                showActionNotices,
-                ...versions,
-                backupSetupReminder,
-                backupSetupMonths,
-                backupDriveReminder,
-                backupDriveMonths,
-                ...deletion,
-              },
-            })
+            void submit(form, { term, videoTitle, preferences: draft() })
           }}
         >
           {form.type === 'delete' ? (
@@ -598,7 +613,7 @@ export function WorkspaceDialog({
               </select>
             </label>
           ) : form.type === 'preferences' ? (
-            <PreferenceSearch initialQuery={form.initialQuery}>
+            <PreferenceSearch initialQuery={reviewing ? undefined : form.initialQuery}>
               <label data-preference-keywords={fields.language.keywords}>
                 {fields.language.label}
                 <select aria-describedby="language-hint" value={language}
@@ -616,6 +631,8 @@ export function WorkspaceDialog({
                   <Keyboard /> {t('Atalhos de teclado')}
                 </button>
               </label>
+              <SettingsFile api={settingsApi} busy={busy} current={() => ({ ...prefs, ...draft() })}
+                review={patch => review({ ...draft(), ...patch })} />
               <PluginFields manager={pluginManager} preferences={plugins} change={setPlugins} expanded={form.pluginsOpen} />
               <label data-preference-keywords={fields.pageAlignment.keywords}>
                 {fields.pageAlignment.label}
@@ -997,7 +1014,7 @@ export function WorkspaceDialog({
                   </label>
                 ))}
               </fieldset>
-              <OcrPreferences api={ocrApi} options={ocr} change={setOcr} saved={prefs.ocrLanguages} previewPdf={documentPreviews.previewPdf} />
+              <OcrPreferences api={ocrApi} options={ocr} change={setOcr} saved={savedLanguages} previewPdf={documentPreviews.previewPdf} />
               <fieldset className="confirm-options">
                 <legend>{t('Imagens e vídeos')}</legend>
                 <label className="pref-check pref-switch" data-preference-keywords={fields.showSelectedImageInfo.keywords}>
@@ -1375,6 +1392,9 @@ export function WorkspaceDialog({
               )}
             </>
           )}
+          {reviewing && <p className="settings-review-notice" role="status" ref={reviewNotice} tabIndex={-1}>
+            {t('Configurações importadas. Clique em Salvar para aplicar ou em Cancelar para descartar.')}
+          </p>}
           {formError && (
             <p role="alert" className="danger">
               {formError}
@@ -1397,6 +1417,6 @@ export function WorkspaceDialog({
             setShortcuts(next)
             editShortcuts(false)
           }} />, document.body)}
-    </Dialog>
+    </>
   )
 }

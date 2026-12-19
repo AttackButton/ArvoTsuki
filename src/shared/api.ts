@@ -1,4 +1,5 @@
 import type { Language } from '../i18n/languages'
+import type { PortableSettings, SettingsImport } from './settings-file'
 import type { OcrReviewAction, OcrReviewState } from './ocr-review'
 import type { SearchEntry, SearchKind } from './search-content'
 import type { ChangedLinkPage, LinkIndexUpdate, LinkQuery, LinkResponse } from './link-occurrences'
@@ -368,8 +369,30 @@ export interface ImportedImage {
   alt: string
 }
 
+export interface LibraryEntry {
+  id: string
+  name: string
+  path: string
+  original: boolean
+}
+
+export interface LibraryCatalogState {
+  currentId: string
+  entries: LibraryEntry[]
+  warning?: string
+}
+
+// Only Main may accept a new filesystem location, through the native folder picker.
+export type LibraryAction =
+  | { type: 'create'; name: string; chooseParent?: boolean }
+  | { type: 'open' }
+  | { type: 'switch' | 'forget' | 'show'; id: string }
+  | { type: 'rename'; id: string; name: string }
+
 export interface DesktopAPI {
   readonly interfaceLanguage: Language
+  libraryCatalog(): Promise<LibraryCatalogState>
+  libraryAction(action: LibraryAction): Promise<LibraryCatalogState | null>
   list(): Promise<TreeItem[]>
   headers(): Promise<HeaderState>
   updateHeaders(revision: number, action: HeaderAction): Promise<HeaderState>
@@ -444,6 +467,8 @@ export interface DesktopAPI {
   /** Captures the previous session once per window, before reading the current tabs. */
   beginTabSession(): Promise<TabSession>
   preferences(): Promise<Preferences>
+  exportSettings(settings: PortableSettings): Promise<boolean>
+  importSettings(): Promise<SettingsImport | null>
   preferenceWarning(): Promise<string | null>
   setPreferences(patch: Partial<Preferences>): Promise<void>
   listPlugins(): Promise<PluginCatalog>

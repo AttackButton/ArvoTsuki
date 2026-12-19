@@ -8,7 +8,9 @@ export function allowWebsiteCards(host: WebContents, entry: string) {
   sites.setPermissionCheckHandler(() => false)
   sites.setPermissionRequestHandler((_wc, _permission, done) => done(false))
   sites.setDevicePermissionHandler(() => false)
-  sites.on('will-download', event => event.preventDefault())
+  function blockDownload(event: Electron.Event) { event.preventDefault() }
+  sites.on('will-download', blockDownload)
+  host.once('destroyed', () => sites.removeListener('will-download', blockDownload))
   sites.webRequest.onBeforeRequest(({ url, resourceType }, done) => {
     const allowed = resourceType === 'mainFrame' ? webAddress(url) : /^(https?|wss?|data|blob):/i.test(url)
     done({ cancel: !allowed })

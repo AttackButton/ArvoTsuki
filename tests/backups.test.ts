@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Backups } from '../electron/backups'
+import { serializeSettings, settingsFileName } from '../electron/settings-file'
 import { Library } from '../electron/storage'
 
 let root: string, folder: string, library: Library, backups: Backups
@@ -50,6 +52,32 @@ it('não procura uma pasta nem avisa na abertura quando o usuário não configur
   expect(await backups.recheck()).toMatchObject({ folder: null, destinationError: null, error: null })
   expect(changed).not.toHaveBeenCalled()
   expect(warn).not.toHaveBeenCalled()
+})
+
+it('exclui a troca durante a cópia e permite retomar backups após uma troca cancelada', async () => {
+  expect((await backups.configure(folder)).running).toBe(true)
+  expect(() => backups.pauseForLibrarySwitch()).toThrow('Aguarde a conclusão do backup')
+  await completed()
+  const resume = backups.pauseForLibrarySwitch()
+  await expect(backups.configure(null)).rejects.toThrow('Aguarde a conclusão do backup')
+  expect(backups.start()).toMatchObject({ running: false })
+  resume()
+  expect(backups.start()).toMatchObject({ running: true })
+  expect((await completed()).error).toBeNull()
+})
+
+it('recusa backups dentro de uma segunda biblioteca inclusive pelo histórico de pastas', async () => {
+  const path = join(folder, 'assets')
+  await mkdir(path)
+  await backups.configure(path)
+  await completed()
+  await backups.configure(null)
+  const other = await Library.open(folder)
+  try {
+    await expect(backups.configure(folder)).rejects.toThrow('fora de outras bibliotecas')
+    await expect(backups.configure(path)).rejects.toThrow('fora de outras bibliotecas')
+    await expect(backups.checkFolder(await realpath(path), true)).rejects.toThrow('indisponível')
+  } finally { await other.close() }
 })
 
 it('guarda os três últimos destinos distintos sem agendar cópias ao reabrir com o backup desativado', async () => {
@@ -238,6 +266,109 @@ it('agenda cópias após 24 horas, ignora a biblioteca inalterada e preserva as 
   expect(backups.status().folder).toBeNull()
   expect(await readdir(folder)).toHaveLength(2)
   expect(warn).not.toHaveBeenCalled()
+})
+
+it('inclui configurações portáteis e detecta mudanças só nas preferências, ignorando exportações na origem', async () => {
+  await library.setPreferences({ theme: 'light' })
+  const original = serializeSettings(await library.preferences())
+  await backups.configure(folder)
+  const first = await completed()
+  const settings = (path: string) => readFile(join(path, settingsFileName), 'utf8')
+  expect(await settings(first.lastBackup!)).toBe(original)
+  expect(await readdir(root)).not.toContain(settingsFileName)
+
+  // A library restored from a full snapshot might still contain the old export.
+  await writeFile(join(root, settingsFileName), 'Arquivo antigo')
+  backups.start(false)
+  expect(await completed()).toEqual(first)
+  await library.setPreferences({ theme: 'dark' })
+  backups.start(false)
+  const second = await completed()
+  expect(second.error).toBeNull()
+  expect(second.lastBackup).not.toBe(first.lastBackup)
+  const updated = await settings(second.lastBackup!)
+  expect(updated).toBe(serializeSettings(await library.preferences()))
+  expect(updated).not.toBe(original)
+  expect(await settings(first.lastBackup!)).toBe(original)
+  expect(await settings(root)).toBe('Arquivo antigo')
+  await backups.close()
+  await library.close()
+  library = await Library.open(root)
+  backups = new Backups(library, warn)
+  await backups.open()
+  backups.start(false)
+  expect(await completed()).toEqual(second)
+  expect(await readdir(folder)).toHaveLength(2)
+  expect(warn).not.toHaveBeenCalled()
+})
+
+it('percebe padrões de outra geração da biblioteca mesmo sem preferences.json', async () => {
+  await backups.configure(folder)
+  const first = await completed()
+  const initial = await library.portableSettings()
+  await backups.close()
+  await library.close()
+  // The initialization version selects the layout for libraries without saved preferences.
+  const db = new DatabaseSync(join(root, 'library.sqlite'))
+  try { db.exec('UPDATE initialization SET version=1') } finally { db.close() }
+  library = await Library.open(root)
+  backups = new Backups(library, warn)
+  await backups.open()
+  expect(await readdir(root)).not.toContain('preferences.json')
+  const legacy = await library.portableSettings()
+  expect(legacy).not.toBe(initial)
+  backups.start(false)
+  const second = await completed()
+  expect(second.lastBackup).not.toBe(first.lastBackup)
+  expect(await readFile(join(second.lastBackup!, settingsFileName), 'utf8')).toBe(legacy)
+  backups.start(false)
+  expect(await completed()).toEqual(second)
+})
+
+it('preserva backups antigos e cria outra cópia quando as configurações portáteis faltam ou estão corrompidas', async () => {
+  await library.setPreferences({ theme: 'light' })
+  await backups.configure(folder)
+  const first = await completed()
+  const expected = await library.portableSettings()
+  const legacy = join(first.lastBackup!, settingsFileName)
+  await rm(legacy)
+  backups.start(false)
+  const second = await completed()
+  expect(second.lastBackup).not.toBe(first.lastBackup)
+  await expect(readFile(legacy)).rejects.toMatchObject({ code: 'ENOENT' })
+  const restored = await Library.open(first.lastBackup!)
+  try {
+    expect((await restored.preferences()).theme).toBe('light')
+  } finally { await restored.close() }
+
+  const damaged = join(second.lastBackup!, settingsFileName)
+  expect(await readFile(damaged, 'utf8')).toBe(expected)
+  const corrupt = '!' + expected.slice(1)
+  await writeFile(damaged, corrupt)
+  backups.start(false)
+  const third = await completed()
+  expect(third.lastBackup).not.toBe(second.lastBackup)
+  expect(await readFile(damaged, 'utf8')).toBe(corrupt)
+  expect(await readFile(join(third.lastBackup!, settingsFileName), 'utf8')).toBe(expected)
+  backups.start(false)
+  expect(await completed()).toEqual(third)
+  expect(await readdir(folder)).toHaveLength(3)
+  expect(warn).not.toHaveBeenCalled()
+})
+
+it.skipIf(process.platform === 'win32')('não aceita um link simbólico como cópia válida das configurações', async () => {
+  await backups.configure(folder)
+  const first = await completed()
+  const original = join(first.lastBackup!, settingsFileName)
+  const moved = original + '.old'
+  await rename(original, moved)
+  await symlink(moved, original)
+  backups.start(false)
+  const current = await completed()
+  expect(current.error).toBeNull()
+  expect(current.lastBackup).not.toBe(first.lastBackup)
+  expect(await realpath(original)).toBe(moved)
+  expect(await readFile(join(current.lastBackup!, settingsFileName), 'utf8')).toBe(await library.portableSettings())
 })
 
 it('detecta edições só no SQLite e restaura duas leituras independentes com um único PDF', async () => {

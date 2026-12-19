@@ -131,3 +131,36 @@ dialog:is([open], [data-leaving]):has(> .preferences-form) {
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
+
+.settings-file { margin: 12px 0; }
+.settings-file > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-file button {
+  display: flex;
+  flex: 1 1 max-content;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--field);
+  text-align: start;
+  font-size: 12px;
+}
+.settings-file svg { flex: none; width: 16px; color: var(--accent); }
+.settings-file small, .settings-review small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.settings-file p, .settings-review-notice {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.settings-file [role='status'], .settings-review-notice { color: var(--accent); }
+dialog:has(> .settings-review) { width: min(440px, 92vw); max-height: 90dvh; }
+.settings-review p { margin: 8px 0; line-height: 1.45; }
+.settings-review small { margin: -5px 0 8px 23px; }
+.settings-review input { flex: none; }

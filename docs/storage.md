@@ -1,10 +1,10 @@
 # Arquitetura e armazenamento local
 
-O processo Main abre uma biblioteca por perfil. O bloqueio de instância do Electron traz a janela existente para frente quando o usuário tenta abrir o aplicativo novamente. O Renderer edita em memória e usa a interface TypeScript em `src/shared/api.ts`. O Preload expõe as operações dessa interface usando `contextBridge`. Somente a janela principal, na URL local do aplicativo, pode chamar os canais de IPC. A janela usa sandbox, isolamento de contexto e integração com Node desativada.
+O processo Main mantém uma biblioteca ativa de cada vez no perfil local. O bloqueio de instância do Electron traz a janela existente para frente quando o usuário tenta abrir o aplicativo novamente. O Renderer edita em memória e usa a interface TypeScript em `src/shared/api.ts`. O Preload expõe as operações dessa interface usando `contextBridge`. Somente a janela principal, na URL local do aplicativo, pode chamar os canais de IPC. A janela usa sandbox, isolamento de contexto e integração com Node desativada.
 
 ## Localização
 
-Cada usuário do sistema tem sua própria biblioteca e preferências na pasta de perfil [`userData` do Electron](https://www.electronjs.org/docs/latest/api/app#appgetpathname). Essa pasta é separada da instalação do programa.
+Cada usuário do sistema tem seu próprio perfil local. A biblioteca original fica na pasta [`userData` do Electron](https://www.electronjs.org/docs/latest/api/app#appgetpathname). Essa pasta é separada da instalação do programa.
 
 | Sistema | Perfil novo | Perfis anteriores mantidos na atualização |
 | --- | --- | --- |
@@ -13,11 +13,23 @@ Cada usuário do sistema tem sua própria biblioteca e preferências na pasta de
 
 No Linux, se `XDG_CONFIG_HOME` estiver definido, use esse diretório no lugar de `~/.config`. O aplicativo procura automaticamente bibliotecas apenas nas pastas da tabela. Se outra versão usava uma pasta ou um protocolo diferente, guarde o original e confira os [links internos](markdown.md) em uma cópia da biblioteca antes de migrar.
 
-Ao abrir a janela ou importar pelo terminal, o aplicativo procura `library.sqlite` em `folio-local`, `ArvoTsuki` e `Notarium`, nessa ordem. Abre a primeira biblioteca encontrada e mantém as demais separadas. Se nenhum catálogo existir, procura nessas pastas, por ordem de preferência, `pages/` (incluindo a recuperação), `assets/`, `trash/` e `preferences.json`. Esse cuidado preserva o caminho do perfil, mas não reconstrói a hierarquia de uma biblioteca que perdeu o catálogo. Para recuperar a estrutura original, restaure uma cópia completa da biblioteca.
+Para localizar o perfil ao abrir a janela ou importar pelo terminal, o aplicativo procura `library.sqlite` em `folio-local`, `ArvoTsuki` e `Notarium`, nessa ordem. Usa o primeiro perfil encontrado e consulta a lista de bibliotecas desse perfil. Se nenhum catálogo existir, procura nessas pastas, por ordem de preferência, `pages/` (incluindo a recuperação), `assets/`, `trash/` e `preferences.json`. Esse cuidado preserva o caminho do perfil, mas não reconstrói a hierarquia de uma biblioteca que perdeu o catálogo. Para recuperar a estrutura original, restaure uma cópia completa da biblioteca.
 
 Se nenhum desses dados existir, o programa cria a biblioteca em `folio-local`. Essa pasta usa a [identidade técnica do projeto](../config/identity.json) e independe do nome exibido na interface.
 
 Para escolher um perfil específico, defina `FOLIO_LOCAL_DATA_DIR` antes de iniciar o programa. Isso tem prioridade sobre a busca automática. Os scripts existentes continuam funcionando com `ARVOTSUKI_DATA_DIR` e `NOTARIUM_DATA_DIR`, nessa ordem de preferência após a variável nova. Para testes, use uma pasta temporária vazia ou uma cópia de um perfil com o programa fechado.
+
+## Bibliotecas no mesmo perfil
+
+A biblioteca original permanece onde já estava. As criadas pelo [seletor](manual.pt-BR.md#alternar-bibliotecas) começam vazias, no idioma atual. Cada uma ocupa uma subpasta de `libraries/` ou uma nova subpasta no local escolhido. Cada pasta tem suas próprias notas, preferências, anexos, índice de pesquisa, dados de OCR, plugins e plano de backup.
+
+O arquivo `library-catalog.json` do perfil registra os nomes de exibição, caminhos absolutos, identificadores das pastas e a última biblioteca escolhida. O backup automático inclui somente os dados da biblioteca ativa. A lista e as demais bibliotecas ficam fora dessa cópia. Renomear uma entrada ou removê-la da lista preserva a pasta.
+
+Na troca, o Main aguarda a confirmação de gravação das abas e verifica a pasta de destino antes de fechar a janela. A transação exclusiva em `library-session.sqlite` impede que outro perfil desta versão edite a mesma pasta ao mesmo tempo. O sistema libera a trava quando o processo termina. Isso não restringe a leitura de arquivos por quem tem acesso à pasta.
+
+Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e abre a original sem recriar a pasta ausente. A importação pelo terminal usa a biblioteca selecionada e interrompe a operação se ela estiver indisponível. Para importar em outra biblioteca, escolha-a primeiro e feche o aplicativo.
+
+## Arquivos de cada biblioteca
 
 | Entrada | Conteúdo |
 | --- | --- |
@@ -88,7 +100,7 @@ Para escolher um perfil específico, defina `FOLIO_LOCAL_DATA_DIR` antes de inic
 | `window.json` | Dimensões e posição normal da janela |
 | `trash/<uuid>.md` | Markdown de notas removidas pelo usuário |
 
-Para copiar ou restaurar toda a biblioteca, feche o aplicativo e copie o diretório de dados completo, inclusive quaisquer arquivos auxiliares do SQLite. Abra a cópia com o mesmo aplicativo. O ArvoTsuki cria o caderno **Exemplos do ArvoTsuki** e suas duas notas apenas na primeira abertura de uma biblioteca nova.
+Para restaurar uma biblioteca isolada, use uma [cópia completa do backup](your-files.pt-BR.md#conferir-um-backup-completo). Uma cópia manual da pasta do perfil pode incluir outras bibliotecas e uma lista com caminhos que ainda apontam para os originais. Ao testar uma cópia manual, feche o aplicativo, preserve os arquivos auxiliares do SQLite e deixe o arquivo de lista fora da cópia.
 
 ## Largura e posição da nota
 

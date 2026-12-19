@@ -6,7 +6,21 @@
 
 **To keep your library intact**, make a backup. It includes your notebook tree, local attachments, PDF annotations, version history, preferences, and Trash.
 
+## Manage libraries
+
+Click the library name at the bottom of **Notebooks** or open **File → Libraries**. Select a name to switch. ArvoTsuki saves your edits first. Your local profile remembers the list and the last library you opened.
+
+- **New library…** creates an empty library in a subfolder named after it. The default location is `libraries/` in your profile. Use **Choose another folder** to pick a different parent folder.
+- **Open library…** adds an existing ArvoTsuki library. Choose the folder containing `library.sqlite`. Only open libraries you trust. Linked media can access the internet and scheduled backups can resume.
+- **Manage libraries…** lets you open the folder in your file manager or rename a library in the list. **Remove from list** leaves the files on disk. The original and current libraries always stay on the list.
+
+If the last library is unavailable at startup, ArvoTsuki opens the original and displays a warning. Reconnect the drive and select the library again.
+
+The `--importar-arvore` command imports into the last library selected in the profile. Close ArvoTsuki first. If that library is unavailable, the import stops.
+
 ## Back up your library
+
+Set up backups separately for each library. Only the open library runs scheduled backups. Wait for a backup to finish before switching.
 
 Open **File → Library backup…** after your note shows **Saved**. You can also search for **backup** in **Tools → Preferences**. Click **Library backup…** above the reminders to open the same panel.
 
@@ -27,6 +41,14 @@ ArvoTsuki checks for changes every 24 hours while open. Use **Back up now** befo
 In **Recent folders**, click **×** to remove one path or **Clear history** to remove all suggestions. Your backup files stay on disk. The active backup folder stays in use until you change it or turn off backups.
 
 **Linked files need their own backup.** An amber chain means you’re using the original file. The backup saves its path. When prompted, choose **Copy to ArvoTsuki** to keep a copy in the library.
+
+**To reuse your settings in another library**, look for `arvotsuki-settings.json` next to `library.sqlite` in any new dated backup. You can also choose **Tools → Preferences → Export settings…** and save a copy outside your libraries and existing backups. The export includes changes you’ve made in the panel, even if you haven’t applied them yet.
+
+1. Open the destination library and choose **Tools → Preferences → Import settings…**. Select the JSON file.
+2. Check the groups you want to bring over. **External connections** and **Deletion and history** are unchecked by default.
+3. Click **Review changes**. You can still edit the settings before clicking **Save**, or click **Cancel** to discard the draft. A change of interface language takes effect when you reopen ArvoTsuki.
+
+The file contains personal preferences, including settings for built-in plugins. It leaves out notes, open tabs, note and notebook IDs, and backup paths. External plugins keep their settings. If an OCR language is missing, ArvoTsuki keeps your current OCR languages without downloading anything.
 
 ## Restore a deleted note
 
@@ -54,7 +76,9 @@ These copies reference existing attachments. They can’t bring back a missing f
 
 ## Where your notes live
 
-| System | Default folder for a new library |
+Your profile folder also holds the original library. ArvoTsuki uses your operating system account without an extra password. It stores notes and backups without encryption. Anyone with read access to the folders can read the notes.
+
+| System | Default profile folder |
 | --- | --- |
 | Linux | `~/.config/folio-local` or `$XDG_CONFIG_HOME/folio-local` if set |
 | Windows | `%APPDATA%\folio-local` |
@@ -69,7 +93,7 @@ You can write, search and recognize text in local images offline. English and Po
 2. Close ArvoTsuki. **Duplicate that dated folder** in a separate location, including hidden files. Keep the backup and your current library untouched.
 3. Open the duplicate in your file manager. You should see `library.sqlite` alongside `pages/` and `assets/`. If you see a list of dated folders, go one level deeper.
 
-Replace the example path with the full path to the folder containing the duplicate’s `library.sqlite`.
+Open the duplicate as a separate profile using one of the commands below. Leave the dated backup out of your library list. Replace the example path with the full path to the folder containing the duplicate’s `library.sqlite`.
 
 After [building from source](../README.md#build-and-run), open a new terminal in the project folder.
 
@@ -86,6 +110,6 @@ $env:FOLIO_LOCAL_DATA_DIR = 'C:\path\to\duplicate'
 npm start
 ```
 
-Check that the notes match the backup date before making edits. Open a few attachments. If you see only the examples, close the app and double-check the path. An empty folder opens a new library.
+Check that the notes match the backup date before making edits. Open a few attachments. If you see only the examples, close the app and double-check the path. An empty folder starts a new profile.
 
-Edits in this session go to the duplicate. Close the app and that terminal, then launch normally or [reopen your test library](getting-started.md#use-a-test-library).
+Edits in this session go to the duplicate. Close the app and that terminal, then launch normally or [reopen your test profile](getting-started.md#use-a-test-library).

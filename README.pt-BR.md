@@ -54,6 +54,8 @@ Para compilar sem abrir a janela, execute `npm run build` depois de `npm ci`. Ve
 
 ## Licenças
 
+Abra **Ferramentas → Sobre o ArvoTsuki** para conferir a versão, ler as duas licenças offline e consultar os créditos de terceiros.
+
 O [aplicativo](LICENSING.md#software) usa a [GNU AGPL v3 ou posterior](LICENSE). A [documentação original](LICENSING.md#documentation) está disponível sob [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Essas licenças não alteram os direitos sobre suas notas.
 
 [Nome e ícone](TRADEMARKS.md) · [Créditos de terceiros](THIRD_PARTY.md)

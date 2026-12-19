@@ -58,6 +58,7 @@ export function Popup({
   children,
   label,
   id,
+  above = false,
   focusFirst = false,
   focusVisible,
   trigger,
@@ -69,6 +70,7 @@ export function Popup({
   children: ReactNode
   label: string
   id?: string
+  above?: boolean
   focusFirst?: boolean
   focusVisible?: boolean
   trigger?: HTMLElement
@@ -90,12 +92,12 @@ export function Popup({
   }, [focusFirst, focusSlider, focusVisible])
   useLayoutEffect(() => {
     const box = ref.current!.getBoundingClientRect()
-    const y = Math.max(4, Math.min(at.y, innerHeight - box.height - 6))
+    const y = Math.max(4, Math.min(above ? at.y - box.height : at.y, innerHeight - box.height - 6))
     setPos({
       x: Math.max(4, Math.min(at.x, innerWidth - box.width - 6)),
       y, above: at.y > y + box.height / 2,
     })
-  }, [at])
+  }, [at, above])
   useEffect(() => {
     const click = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node) && !trigger?.contains(e.target as Node)) close()

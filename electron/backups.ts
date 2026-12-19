@@ -4,6 +4,7 @@ import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { BackupStatus } from '../src/shared/api'
 import { atomicWrite, isSettingFile, type Library } from './storage'
+import { readSettingsFile, settingsFileName } from './settings-file'
 import { copyBackup } from './backup-copy'
 import { compareBackupDrives } from './backup-drives'
 import { saveBackupNoticeClock, startupBackupNotice } from './backup-notices'
@@ -50,6 +51,15 @@ async function destination(profile: string, path: string) {
     throw new DestinationMismatch(t('Escolha uma pasta fora da biblioteca do {app}.'))
   const info = await lstat(folder, { bigint: true })
   if (!info.isDirectory()) throw new DestinationMismatch(t('O destino do backup precisa ser uma pasta.'))
+  // Another library (even one absent from the picker) may occupy a
+  // previously valid destination. Never write a backup into its data.
+  for (let parent = folder; ; parent = dirname(parent)) {
+    const database = await lstat(join(parent, 'library.sqlite')).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (database) throw new DestinationMismatch(t('Escolha uma pasta fora de outras bibliotecas e de cópias de segurança.'))
+    if (dirname(parent) === parent) break
+  }
   // A mount point can still exist as a different directory after unplugging.
   return { folder, identity: info.ino + '-' + info.birthtimeNs }
 }
@@ -98,11 +108,13 @@ async function fingerprint(library: Library, signal: AbortSignal) {
 
 // A dated directory may still exist after an accidental partial deletion.
 // Keep the daily check cheap even for large videos on a removable disk.
-async function hasDocuments(folder: string, assets: Map<string, bigint>, signal: AbortSignal) {
+async function hasCompleteBackup(folder: string, assets: Map<string, bigint>, settings: string, signal: AbortSignal) {
   try {
     if (!(await lstat(folder)).isDirectory()) return false
     const catalog = await lstat(join(folder, 'library.sqlite'))
     if (!catalog.isFile() || !catalog.size) return false
+    // Old snapshots lack the export. Never repair them in place.
+    if (await readSettingsFile(join(folder, settingsFileName)) !== settings) return false
     const files = join(folder, 'assets')
     if (!(await lstat(files)).isDirectory()) return false
     for (const [name, size] of assets) {
@@ -268,6 +280,14 @@ export class Backups {
     this.shutdown.signal.throwIfAborted()
   }
 
+  // Use the same exclusion as a folder change, including a daily timer
+  // becoming due while the renderer is saving its tabs.
+  pauseForLibrarySwitch() {
+    this.assertConfigurable()
+    this.configuring = true
+    return () => { this.configuring = false }
+  }
+
   async checkFolder(path: string, fromHistory = false) {
     this.assertConfigurable()
     // A renderer-supplied path can only refer to a known, inactive destination.
@@ -298,7 +318,8 @@ export class Backups {
     const completed = plan?.lastBackup
     const verify = plan && completed && completed !== this.plan?.lastBackup ? async () => {
       await verifyDestination(plan.profile, plan)
-      if (!(await lstat(completed)).isDirectory() || !(await lstat(join(completed, 'library.sqlite'))).isFile())
+      if (!(await lstat(completed)).isDirectory() || !(await lstat(join(completed, 'library.sqlite'))).isFile() ||
+          !(await lstat(join(completed, settingsFileName))).isFile())
         throw Error(t('A pasta de destino mudou. Verifique a unidade ou escolha a pasta novamente.'))
     } : undefined
     await atomicWrite(this.path, JSON.stringify(saved) + '\n', verify)
@@ -365,7 +386,7 @@ export class Backups {
     await verifyDestination(plan.profile, plan)
     const { signature, assets } = await fingerprint(this.library, signal)
     if (!manual && plan.fingerprint === signature && plan.lastBackup &&
-        await hasDocuments(plan.lastBackup, assets, signal)) return
+        await hasCompleteBackup(plan.lastBackup, assets, await this.library.portableSettings(), signal)) return
     signal.throwIfAborted()
     const capture = await this.library.captureBackup(signal)
     try {

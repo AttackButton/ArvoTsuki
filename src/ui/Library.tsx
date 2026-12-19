@@ -148,6 +148,8 @@ type Props = {
   canRestoreLastSession: boolean
   recentContext: (item: TreeItem, at: Anchor) => void
   favoritesPanel: React.ReactNode
+  libraryName: string
+  librarySwitcher: React.ReactNode
   toggleFavorites: () => void
   favoritesContext: (at: Anchor) => void
   dropOnFavorites: (ids: string[]) => void
@@ -284,6 +286,8 @@ export function Library({
   canRestoreLastSession,
   recentContext,
   favoritesPanel,
+  libraryName,
+  librarySwitcher,
   toggleFavorites,
   favoritesContext,
   dropOnFavorites,
@@ -727,7 +731,7 @@ export function Library({
           <span className="tree-count" role="status" title={t('{0} selecionados', selected.length)}>
             {t('{0} selecionados', selected.length)}</span>
         ) : (
-          <span title={t('Minha biblioteca')}>{t('Minha biblioteca')}</span>
+          <span title={libraryName}>{t('Conteúdo')}</span>
         )}
         <div className="tree-actions">
           <div className="tree-step-actions">
@@ -800,7 +804,7 @@ export function Library({
             focusRow(visibleRows().at(e.key === 'ArrowDown' ? 0 : -1))
           }
         }}
-        aria-label={t('Minha biblioteca')}
+        aria-label={libraryName}
         // After scrolling, Chromium can enter the new row on release
         // without sending another dragover before the drop.
         onDragEnter={over}
@@ -850,7 +854,7 @@ export function Library({
               <small>{t('Nível')} {drop.depth + 1} {t('· posição')} {drop.index + 1}</small>
             </>}
           </div>
-        ) : <><span className="local-dot" />{t('Biblioteca local')}</>}
+        ) : librarySwitcher}
       </div>
     </aside>
   )

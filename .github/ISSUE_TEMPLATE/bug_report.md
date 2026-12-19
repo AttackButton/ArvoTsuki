@@ -17,7 +17,7 @@ about: Report a non-security issue using a fictional example
 
 ### Setup
 
-- ArvoTsuki version or commit
+- ArvoTsuki version (Tools → About ArvoTsuki) or commit
 - Operating system and architecture
 - Interface language
 - Does it happen in a new library?

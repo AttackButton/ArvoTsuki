@@ -29,3 +29,17 @@ test('Sobre mostra os créditos e as licenças completas sem acesso à rede', as
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 })
+
+test('a paleta encontra a versão do aplicativo e devolve o foco ao editor', async ({ page }) => {
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  await editor.focus()
+  await page.keyboard.press('Control+p')
+  const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
+  await palette.getByRole('combobox').fill('versão')
+  await palette.getByRole('option').filter({ hasText: 'Sobre o ' + displayName }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sobre o ' + displayName })
+  await expect(dialog).toContainText('Versão ' + metadata.version)
+  await dialog.locator('.dialog-actions').getByRole('button', { name: 'Fechar' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(editor).toBeFocused()
+})

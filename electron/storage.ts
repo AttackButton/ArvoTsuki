@@ -39,6 +39,7 @@ import { childrenByParent, normalizeName, selectionRoots, siblingStepOrders, val
 import { examples } from './example'
 import { baseLanguage, type Language } from '../src/i18n/languages'
 import { defaults, isId, validatePrefs, type WindowBounds } from './preferences'
+import { serializeSettings, settingsFileName } from './settings-file'
 import { projectAssociations } from '../src/shared/file-associations'
 import { withPageDate, withoutPageDate } from './page-date-header'
 import { PageRecovery, emptyBody, hash, noteBody, syncDirectory, writeExclusive } from './recovery'
@@ -367,13 +368,13 @@ export class Library {
     this.versions = new PageVersions(db, work => this.transaction(work))
   }
 
-  static async open(root: string, initialLanguage: Language = baseLanguage) {
+  static async open(root: string, initialLanguage: Language = baseLanguage, options: { examples?: boolean } = {}) {
     await Promise.all(
       ['pages', 'assets', 'trash'].map((dir) => mkdir(join(root, dir), { recursive: true })),
     )
     const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')))
     try {
-      await lib.initialize(initialLanguage)
+      await lib.initialize(initialLanguage, options.examples !== false)
       return lib
     } catch (error) {
       lib.db.close()
@@ -381,7 +382,7 @@ export class Library {
     }
   }
 
-  private async initialize(initialLanguage: Language) {
+  private async initialize(initialLanguage: Language, includeExamples: boolean) {
     await cleanInterruptedCaptures(this.root).catch(error => console.warn('Limpeza de backups pendente.', error))
     this.db.exec(`
       PRAGMA foreign_keys = ON;
@@ -549,7 +550,8 @@ export class Library {
     try { this.versions.prune(this.prefs) }
     catch (error) { console.warn('Limpeza do histórico de versões pendente.', error) }
     if (!initialized) {
-      const { exampleItems, examplePages } = examples(this.prefs.language)
+      const { exampleItems, examplePages } = includeExamples
+        ? examples(this.prefs.language) : { exampleItems: [], examplePages: {} }
       if (this.prefs.language !== baseLanguage) {
         const files = preferenceFiles(this.prefs)
         await this.writeSettings('language', files.language)
@@ -842,6 +844,10 @@ export class Library {
     })
   }
 
+  portableSettings() {
+    return this.run(() => serializeSettings(this.prefs))
+  }
+
   backupMetadataDigest() {
     // Hash the committed rows, including WAL changes. The database file's
     // timestamp can miss recent changes or reflect just a checkpoint.
@@ -897,6 +903,9 @@ export class Library {
         await mkdir(directory, { mode: 0o700 })
         // Snapshot the open database, including committed changes in its WAL.
         await backup(this.db, join(directory, 'library.sqlite'))
+        // Export inside the same queue as the database and preference files.
+        // A portable file left in a restored library is never a source.
+        await writeExclusive(join(directory, settingsFileName), serializeSettings(this.prefs))
         const requiredAssets = new Set(this.db.prepare(`
           SELECT src FROM attachment_documents
           UNION SELECT source FROM media_bookmarks WHERE source LIKE '../assets/%'

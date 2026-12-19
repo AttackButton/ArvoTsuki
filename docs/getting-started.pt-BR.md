@@ -4,15 +4,15 @@
 
 Vamos anotar uma pergunta para o clube do livro e encontrá-la de novo depois de fechar o aplicativo.
 
-Uma biblioteca nova usa o idioma do sistema quando há tradução disponível. Para mudar, abra **Ferramentas → Preferências → Idioma da interface**, salve a escolha e reabra o aplicativo.
+Na primeira abertura com um perfil novo, o ArvoTsuki usa o idioma do sistema quando há tradução disponível. Para mudar, abra **Ferramentas → Preferências → Idioma da interface**, salve a escolha e reabra o aplicativo.
 
-Ao abrir uma biblioteca nova, o ArvoTsuki pergunta onde guardar os [backups](your-files.pt-BR.md#fazer-backup-da-biblioteca). Clique em **Escolher pasta…**, selecione uma pasta em outro disco e clique em **Concluir**. Para ir direto ao editor, escolha **Configurar depois**.
+Nessa primeira abertura, o ArvoTsuki pergunta onde guardar os [backups](your-files.pt-BR.md#fazer-backup-da-biblioteca). Clique em **Escolher pasta…**, selecione uma pasta em outro disco e clique em **Concluir**. Para ir direto ao editor, escolha **Configurar depois**.
 
-Para experimentar o editor, abra **Exemplos do ArvoTsuki → Comece por aqui**. Segure **Ctrl** e clique em **Exemplo de lista**. Você pode marcar uma tarefa ou trocar uma pergunta do roteiro de leitura.
+Na biblioteca original, abra **Exemplos do ArvoTsuki → Comece por aqui**. Segure **Ctrl** e clique em **Exemplo de lista**. Você pode marcar uma tarefa ou trocar uma pergunta do roteiro de leitura.
 
 ## Crie um caderno de leituras
 
-1. Clique em um espaço vazio no painel **Cadernos**. Assim, o novo caderno fica no mesmo nível que o de exemplos.
+1. Clique em um espaço vazio no painel **Cadernos** para criar o caderno no primeiro nível da biblioteca.
 2. Clique em **Novo caderno** (a pasta com o sinal de mais). Digite `Leituras` e clique em **Criar**.
 3. Selecione **Leituras** e clique em **Nova nota** (a folha com o sinal de mais). Digite `Clube do livro` e pressione **Enter**.
 4. Clique no corpo da nota e escreva *Por que o narrador volta à estação de trem?*
@@ -22,7 +22,7 @@ O ArvoTsuki salva enquanto você escreve. Aguarde **Salvo** na barra inferior e 
 
 ## Encontre a nota de novo
 
-1. Se criou uma [biblioteca de teste](#usar-uma-biblioteca-de-teste), reabra a mesma biblioteca. Caso contrário, abra o ArvoTsuki como de costume.
+1. Se criou um [perfil de teste](#usar-uma-biblioteca-de-teste), reabra o mesmo perfil. Caso contrário, abra o ArvoTsuki como de costume. Confira o nome da biblioteca na parte inferior do painel **Cadernos**.
 2. Pressione **Ctrl+F**. No menu ao lado do campo de busca, escolha **Biblioteca inteira** e digite `estação de trem`.
 3. Nos resultados, clique em **Clube do livro** no caderno **Leituras**. Pressione **Esc** para fechar a busca e confira se a pergunta e a imagem continuam lá.
 
@@ -36,11 +36,13 @@ Agora você pode [restaurar a nota da Lixeira](your-files.pt-BR.md#restaurar-uma
 
 ## Usar uma biblioteca de teste
 
-Feche o ArvoTsuki antes de começar. Os comandos abaixo criam a pasta `ArvoTsuki-test` na sua pasta pessoal ou a reabrem se já existir. A biblioteca de teste tem suas próprias preferências de idioma e backup.
+Para começar com uma biblioteca vazia, clique no nome da biblioteca na parte inferior do painel **Cadernos** e escolha **Nova biblioteca…**. Para voltar, abra o mesmo menu e escolha a biblioteca original. Cada biblioteca tem suas próprias [configurações de backup](your-files.pt-BR.md#fazer-backup-da-biblioteca).
+
+Para testar a primeira abertura com os exemplos, use um perfil separado. Feche o ArvoTsuki antes de começar. Os comandos abaixo criam ou reabrem a pasta `ArvoTsuki-test` na sua pasta pessoal. Esse perfil tem sua própria [lista de bibliotecas](your-files.pt-BR.md#gerenciar-bibliotecas).
 
 ### Execução pelo código-fonte
 
-Confira os [requisitos de compilação](../README.pt-BR.md#como-compilar). Na pasta do projeto, execute `npm ci` e depois `npm run build` uma vez. Sempre que quiser abrir a biblioteca de teste, execute nessa pasta o comando completo do seu sistema.
+Confira os [requisitos de compilação](../README.pt-BR.md#como-compilar). Na pasta do projeto, execute `npm ci` e depois `npm run build` uma vez. Sempre que quiser abrir o perfil de teste, execute nessa pasta o comando completo do seu sistema.
 
 **Linux**
 
@@ -48,7 +50,7 @@ Confira os [requisitos de compilação](../README.pt-BR.md#como-compilar). Na pa
 FOLIO_LOCAL_DATA_DIR="$HOME/ArvoTsuki-test" npm start
 ```
 
-No Linux, a pasta indicada vale só para essa execução. Repita o comando inteiro para reabrir a biblioteca de teste. Executar `npm start` sozinho normalmente abre a biblioteca habitual.
+No Linux, a pasta indicada vale só para essa execução. Repita o comando inteiro para reabrir o perfil de teste. Executar `npm start` sozinho normalmente abre a última biblioteca do perfil habitual.
 
 **Windows (PowerShell)**
 
@@ -57,6 +59,6 @@ $env:FOLIO_LOCAL_DATA_DIR = Join-Path $HOME 'ArvoTsuki-test'
 npm start
 ```
 
-No PowerShell, repita as duas linhas em um terminal novo. Para voltar à biblioteca habitual, feche o aplicativo e esse terminal e abra o ArvoTsuki como de costume.
+No PowerShell, repita as duas linhas em um terminal novo. Para voltar ao perfil habitual, feche o aplicativo e esse terminal e abra o ArvoTsuki como de costume.
 
 [Voltar ao início do guia](#sua-primeira-nota)

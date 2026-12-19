@@ -2,6 +2,7 @@ import { getLanguage, t } from '../i18n'
 import { useEffect, useState } from 'react'
 import { CalendarClock, ChevronRight, CircleAlert, CircleCheck, FolderOpen, HardDrive, X } from 'lucide-react'
 import type { BackupStatus, DesktopAPI } from '../shared/api'
+import { settingsFileName } from '../shared/settings-file'
 import { Dialog, Tool } from './Controls'
 import { surfaceRef } from './motion'
 import './backup-dialog.css'
@@ -197,6 +198,7 @@ export function BackupDialog({ api, close, intro = false }: { api: DesktopAPI; c
             <span>{status.lastBackup}</span>
           </div>}
           <p>{t('Cada subpasta datada contém a biblioteca completa, incluindo os cadernos, as notas e seus identificadores, os anexos locais, as preferências e a lixeira.')}</p>
+          <p>{t('Cada backup da biblioteca inclui uma cópia das configurações salvas em {0}.', settingsFileName)}</p>
           <p className="backup-tip"><HardDrive /><span>{t('Prefira uma pasta privada em outra unidade. Quem tiver acesso a ela poderá ler suas notas. Verifique o espaço disponível, pois o {app} mantém todas as cópias, mesmo após desativar os backups.')}</span></p>
           {copying && !error && <p role="status">{t('Backup em andamento… Você pode fechar esta janela sem interromper a cópia.')}</p>}
         </> : !error && <p role="status">{t('Consultando o backup…')}</p>}

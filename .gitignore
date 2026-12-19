@@ -9,6 +9,7 @@ coverage/
 .env
 .env.*
 .DS_Store
+.npmrc
 
 # Private libraries, test media and local captures
 *.sqlite
@@ -27,3 +28,14 @@ coverage/
 /tests/**/*.mp4
 /tests/**/*.webm
 /tests/**/*.mkv
+
+# Local profiles, exported preferences and dated library copies
+arvotsuki-settings.json
+library-catalog.json
+backup-location.json
+backup-notice.json
+preferences.json
+.folio-local-partial-*/
+folio-local-????-??-??-??-??-??-*/
+.backup-*/
+ArvoTsuki-test/

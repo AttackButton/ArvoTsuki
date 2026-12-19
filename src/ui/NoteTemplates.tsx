@@ -24,6 +24,7 @@ export interface TemplateSource {
 }
 interface Props {
   api: DesktopAPI
+  libraryName: string
   initial: NoteTemplateState
   mode: TemplateMode
   destination?: TreeItem
@@ -48,11 +49,11 @@ function capture(source: TemplateSource, selection: boolean) {
   catch (e) { return { error: String(e instanceof Error ? e.message : e) } }
 }
 
-export function NoteTemplates({ api, initial, mode, destination, path, tags, source, create, insert, close }: Props) {
+export function NoteTemplates({ api, libraryName, initial, mode, destination, path, tags, source, create, insert, close }: Props) {
   const [catalog, setCatalog] = useState(initial)
   const [screen, setScreen] = useState<Screen>(mode)
   const [query, setQuery] = useState('')
-  const notebook = destination?.name ?? t('Minha biblioteca')
+  const notebook = destination?.name ?? libraryName
   const parent = destination?.id ?? null
   const preferred = defaultNoteTemplate(catalog, parent)
   const [choice, setChoice] = useState(preferred?.id ?? initial.templates[0]?.id ?? builtinNoteTemplates[0].id)

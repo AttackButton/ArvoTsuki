@@ -32,6 +32,7 @@ async function open(initialQuery?: string, submit = vi.fn(), ocrApi = {
     catalog: { packages: [], errors: [] }, update: vi.fn(),
   }
   await act(() => root.render(<WorkspaceDialog form={{ type: 'preferences', initialQuery }}
+    settingsApi={{ exportSettings: vi.fn(), importSettings: vi.fn() }}
     prefs={defaults} items={[]} busy={false} formError="" pluginManager={manager} ocrApi={ocrApi} submit={submit} close={vi.fn()} />))
   return host.querySelector<HTMLInputElement>('input[type=search]')!
 }

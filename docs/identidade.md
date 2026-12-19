@@ -24,7 +24,7 @@ Edite apenas os campos de `config/branding.json` para mudar a apresentação do 
 
 Use letras e números no nome público, com espaços ou hifens entre palavras. O comando Linux começa com uma letra minúscula e pode conter letras minúsculas, números e hifens. O caminho do PNG é relativo à raiz do projeto. Mantenha o arquivo disponível ao compilar.
 
-1. Execute `npm run build` e `npm start` com um [perfil temporário](storage.md#localização). Confira a janela, o ícone, o guia e a tela de preferências. Em textos traduzidos, use [`{app}`](idiomas.md#escrever-uma-mensagem).
+1. Execute `npm run build` e `npm start` com um [perfil temporário](storage.md#localização). Confira a janela, o ícone, o guia, a tela de preferências e o nome na [janela Sobre](manual.pt-BR.md#consultar-a-versão-do-aplicativo). Em textos traduzidos, use [`{app}`](idiomas.md#escrever-uma-mensagem).
 2. Gere os pacotes com `npm run package:linux` e `npm run package:win`. O [Electron Builder](../electron-builder.js) lê a configuração ao gerar os nomes do AppImage, do ZIP, dos executáveis e da entrada de menu Linux.
 3. Antes de distribuir, revise os atalhos existentes, a página do projeto, os exemplos de plugins publicados separadamente, a documentação e as capturas de tela. A compilação mantém esses materiais como foram escritos.
 

@@ -1,9 +1,11 @@
 import { execFile } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rename, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { ImportResult } from '../../electron/tree-manifest'
+import { LibraryCatalog } from '../../electron/library-catalog'
+import { Library } from '../../electron/storage'
 import { expect, launch, test, testLaunchOptions } from './studyFixture'
 import { childNames, treeRow } from './tree'
 
@@ -65,6 +67,21 @@ test('importa uma hierarquia uma única vez e reabre suas páginas no desktop', 
   } finally {
     await app.close()
   }
+})
+
+test('importa apenas na biblioteca selecionada e recusa redirecionar a importação se ela sumir', async ({ dataDir }) => {
+  const catalog = await LibraryCatalog.open(dataDir)
+  const target = await catalog.create('Coleção')
+  await catalog.activate(target.id)
+  const manifest = JSON.stringify({ items: [{ kind: 'page', name: 'Do terminal', markdown: 'Texto importado' }] })
+  const result: ImportResult = JSON.parse((await runImport(dataDir, '-', manifest)).stdout)
+  const name = result.items[0].id + '.md'
+  expect(await readFile(join(target.path, 'pages', name), 'utf8')).toContain('Texto importado')
+  await rename(target.path, target.path + '-offline')
+  await expect(runImport(dataDir, '-', manifest)).rejects.toMatchObject({ code: 1, stdout: '' })
+  const original = await Library.open(dataDir)
+  try { expect((await original.list()).some(item => item.name === 'Do terminal')).toBe(false) }
+  finally { await original.close() }
 })
 
 test('recusa importar no perfil aberto no desktop e conserva seus itens', async ({ dataDir, page }) => {

@@ -2,8 +2,9 @@
 
 ## Unreleased
 
+- Export your settings from **Tools → Preferences** or use `arvotsuki-settings.json` from a new library backup. Choose which groups to restore in this library or another one and review the changes before saving.
+- Click the library name at the bottom of the sidebar to create, open or switch local libraries. Each keeps its own notes, preferences and backup settings.
 - Open **Tools → About ArvoTsuki** to see the app version, credits and both project licenses offline.
-
 - If your backup folder has moved, you can select its new location from the notice that appears when you open the app.
 - Search results stay visible as you refine a phrase. Opening a match brings the text or object to the center of the note when there’s room to scroll.
 - You can skip the confirmation when removing a single media item or document. ArvoTsuki still asks before removing several items or deleting text with them.

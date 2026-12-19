@@ -209,6 +209,7 @@ import { parseDocument, serializeMarkdown } from '../editor/codec'
 import { anchorAt, Dialog, MenuItem, Popup, Tool, type Anchor } from './Controls'
 import { surfaceRef } from './motion'
 import { Library, describeItems, notebookPath, siblings, trail, type TreeAction } from './Library'
+import { useLibrarySwitcher } from './LibrarySwitcher'
 import { Favorites } from './Favorites'
 import { FootnoteDialog, type FootnoteDialogValue } from './FootnoteDialog'
 import { FootnoteIcon, FootnoteSection } from './FootnoteSection'
@@ -733,6 +734,7 @@ export function App({ api }: { api: DesktopAPI }) {
   const creationPath = useMemo(() => trail(items, creationParent), [items, creationParent])
   const canAddNotebook = creationPath.length < MAX_NOTEBOOK_DEPTH
   const notify = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), [])
+  const libraries = useLibrarySwitcher(api, notify)
   const tagLibrary = useLibraryTags(api, notify, locked)
   const { tags } = tagLibrary.state
   const headerPlugin = plugins.find(plugin => plugin.config.enabled && plugin.bundled?.header)
@@ -2001,7 +2003,7 @@ export function App({ api }: { api: DesktopAPI }) {
     }
     const { template, revision } = choice
     if (!template) return
-    const notebook = latestTree.current.find(item => item.id === parentId)?.name ?? t('Minha biblioteca')
+    const notebook = latestTree.current.find(item => item.id === parentId)?.name ?? libraries.name
     const { markdown } = templateContent(template.markdown, notebook)
     return { parentId, id: template.id, revision, markdown: markdown === template.markdown ? undefined : markdown }
   }
@@ -2504,8 +2506,12 @@ export function App({ api }: { api: DesktopAPI }) {
     async function boot() {
       if (!api) throw Error(t('A biblioteca precisa do aplicativo desktop. Inicie com npm run dev.'))
       const previous = await api.beginTabSession()
-      const [initial, tree, warning, history] = await Promise.all([api.preferences(), api.list(), api.preferenceWarning(), api.trashHistory()])
+      const [initial, tree, preferenceIssue, history, libraryCatalog] = await Promise.all([
+        api.preferences(), api.list(), api.preferenceWarning(), api.trashHistory(), api.libraryCatalog(),
+      ])
       if (disposed) return
+      libraries.setCatalog(libraryCatalog)
+      const warning = [libraryCatalog.warning, preferenceIssue].filter(Boolean).join(' ') || null
       setTrashHistory(history)
       setPreferenceWarning(warning)
       setLastTabSession(previous)
@@ -3039,6 +3045,8 @@ export function App({ api }: { api: DesktopAPI }) {
         await stepSiblings(form.targets.map(node => node.id), form.direction)
       } else if (form.type === 'preferences') {
         try {
+          // An imported layout can hide an in-progress page title or sidebar edit.
+          if ('panelCollapsed' in preferences || 'hidePageHeader' in preferences || 'showPageName' in preferences) await flush()
           // Main checks the saved preview setting when a card requests its thumbnail.
           const trashChanged = prefRef.current?.useTrash !== preferences.useTrash
           await commitPreferences(preferences.rememberReadingPosition ? preferences : { ...preferences, readingPositions: {} })
@@ -3250,16 +3258,24 @@ export function App({ api }: { api: DesktopAPI }) {
       add(<Table2 />, t('Inserir tabela'), page.name, showTableDialog, undefined, t('criar linhas colunas'))
     add(<Search />, t('Pesquisar na biblioteca'), t('Busca'), () => openSearch('library', emptyNotebook), 'findLibrary', t('buscar localizar'))
     add(<Settings2 />, t('Preferências'), t('Ferramentas'), () => showForm({ type: 'preferences' }), undefined, t('configurações ajustes opções'))
+    for (const label of [t('Exportar configurações…'), t('Importar configurações…')]) {
+      add(<Settings2 />, label, t('Preferências'), () => showForm({ type: 'preferences', initialQuery: label }))
+    }
     if (canAddNotebook) add(<FolderPlus />, t('Novo caderno'), creationLocation, () => addItem('notebook'), undefined, t('criar pasta adicionar'))
     add(<Keyboard />, t('Atalhos de teclado'), t('Ferramentas'), () => showForm({ type: 'shortcuts' }), undefined, t('teclas configurar paleta de comandos'))
     add(<BookOpenText />, t('Guia rápido'), t('Ferramentas'), () => showForm({ type: 'guide' }), undefined, t('Ajuda'))
-    add(<Info />, t('Sobre o {app}'), t('Ferramentas'), () => showForm({ type: 'about' }), undefined, t('Licenças e créditos'))
+    add(<Info />, t('Sobre o {app}'), t('Ferramentas'), () => showForm({ type: 'about' }),
+      undefined, [t('Versão'), t('Licenças e créditos')].join(' '))
     add(<TagGlyph />, t('Gerenciar tags'), t('Ferramentas'), () => showForm({ type: 'tagManager' }), undefined, 'etiquetas')
     add(<Puzzle />, t('Comandos de plugins'), t('Ferramentas'), () => showForm({ type: 'pluginCommands' }), 'pluginCommands')
     add(<Puzzle />, t('Gerenciar plugins'), t('Preferências'), () => showForm({ type: 'preferences', pluginsOpen: true }), undefined, t('extensões instalar'))
     add(<Link />, t('Revisar links'), t('Ferramentas'), () => showForm({ type: 'linkReview' }), undefined, t('vínculos quebrados pendentes'))
     add(<Search />, t('Notas órfãs'), t('Ferramentas'), () => showForm({ type: 'orphanNotes' }), undefined, t('sem links'))
     add(<Replace />, t('Localizar e aplicar'), t('Busca'), () => openFindApply(), 'findApply', 'substituir')
+    add(<LibraryBig />, t('Alternar biblioteca'), t('Arquivo'), () => libraries.picker())
+    add(<SquarePlus />, t('Nova biblioteca'), t('Arquivo'), libraries.create)
+    add(<FolderOpen />, t('Abrir biblioteca'), t('Arquivo'), libraries.open)
+    add(<Settings2 />, t('Gerenciar bibliotecas'), t('Arquivo'), libraries.manage)
     add(<HardDrive />, t('Backup da biblioteca'), t('Arquivo'), openBackups, undefined, t('cópia segurança restaurar'))
     add(<FileClock />, t('Recuperar notas'), t('Arquivo'), () => void exclusive(async () => setRecoveries(await api.listRecoveries())))
     add(<FileInput />, t('Importar notas'), t('Arquivo'), () => transferNotes('import'), undefined, 'markdown md pasta obsidian joplin evernote onenote html txt')
@@ -3584,6 +3600,8 @@ export function App({ api }: { api: DesktopAPI }) {
         {!prefs.panelCollapsed && (
           <>
             <Library
+              libraryName={libraries.name}
+              librarySwitcher={libraries.button()}
               panels={sidePanels}
               prefs={prefs}
               items={items}
@@ -3983,6 +4001,7 @@ export function App({ api }: { api: DesktopAPI }) {
             }} />}
       </div>
       <footer className="statusbar">
+        {prefs.panelCollapsed && libraries.button(true)}
         <span aria-live="polite" className={'save-state ' + status}>
           {status === 'saved' ? <CircleCheck /> : <CircleAlert />}
           {stateText[status]}
@@ -4016,7 +4035,7 @@ export function App({ api }: { api: DesktopAPI }) {
         <Popup key={menu.name} label={t(menu.name)} at={menu.at} close={() => setMenu(null)} trigger={menu.tableTrigger}
           focusVisible={menu.expansion || menu.math || menu.name === 'Opções da nota' || menu.name === 'Tabelas selecionadas' ? !!menu.keyboard : undefined}
           keepMarkerSelection={!!menu.moveTarget || mediaMenu || menu.name === 'Editar' || colorMenu || menu.name === 'Colar tabela' || menu.name === 'Opções de colagem' || menu.name === 'Tabelas selecionadas'}
-          focusFirst={!!bookmark || !!menu.math || !!menu.moveTarget || !!menu.expansion || colorMenu || ['Editar', 'item', 'Nota de rodapé', 'Colar tabela', 'Opções de colagem', 'Opções da tabela', 'Tabelas selecionadas', 'Opções da nota recente', 'Opções dos Favoritos', 'Encontrar nos Favoritos', 'Expandir ou recolher títulos'].includes(menu.name) || mediaMenu}>
+          focusFirst={!!bookmark || !!menu.math || !!menu.moveTarget || !!menu.expansion || colorMenu || ['Arquivo', 'Editar', 'item', 'Nota de rodapé', 'Colar tabela', 'Opções de colagem', 'Opções da tabela', 'Tabelas selecionadas', 'Opções da nota recente', 'Opções dos Favoritos', 'Encontrar nos Favoritos', 'Expandir ou recolher títulos'].includes(menu.name) || mediaMenu}>
           {menu.name === 'Opções da nota' && card && <StorageIndicator summary {...mediaReference(card.node)} />}
           {menu.math && editor && <MathMenu draft={menu.math} readOnly={readOnly || !prefs.enableMath}
             activate={action => {
@@ -4324,6 +4343,11 @@ export function App({ api }: { api: DesktopAPI }) {
               {choice(t('Recuperar notas…'), () => void exclusive(async () => {
                 setRecoveries(await api.listRecoveries())
               }), <FileClock />)}
+              <button type="button" className="menu-item" aria-haspopup="true"
+                onKeyDown={event => { if (event.key === 'ArrowRight') event.currentTarget.click() }}
+                onClick={() => { setMenu(null); libraries.picker(menu.at) }}>
+                <LibraryBig aria-hidden="true" />{t('Bibliotecas')}<ChevronRight aria-hidden="true" className="favorite-menu-arrow" />
+              </button>
               {choice(t('Backup da biblioteca…'), openBackups, <HardDrive />)}
               <hr />
               {choice(t('Importar notas…'), () => transferNotes('import'), <FileInput />)}
@@ -4539,6 +4563,7 @@ export function App({ api }: { api: DesktopAPI }) {
           {menu.name === 'Opções da nota' && readOnly && modeCommand}
         </Popup>
       )}
+      {libraries.overlay()}
       {pendingTabs && <Dialog title={t('Abrir {0} novas abas?', pendingTabs.count)} close={() => setPendingTabs(null)}>
         <p>{t('As notas que já estão abertas permanecerão nas suas abas.')}</p>
         <div className="dialog-actions">
@@ -4784,7 +4809,7 @@ export function App({ api }: { api: DesktopAPI }) {
           }}
           close={closeEditorForm} />
       ) : form?.type === 'noteTemplates' ? (
-        <NoteTemplates {...form} api={api} tags={tags} close={closeEditorForm}
+        <NoteTemplates {...form} api={api} libraryName={libraries.name} tags={tags} close={closeEditorForm}
           create={(template, revision) => {
             setForm(null)
             addItem('page', undefined, { template, revision, destination: form.destination })
@@ -4829,6 +4854,7 @@ export function App({ api }: { api: DesktopAPI }) {
           }, true)} />
       ) : form && form.type !== 'link' && (
         <WorkspaceDialog
+          settingsApi={api}
           ocrApi={api}
           backupSettings={<BackupPreference api={api} open={openBackups} />}
           removalReferences={form.type === 'delete' && <RemovalReferences api={api} items={items} targets={form.targets}

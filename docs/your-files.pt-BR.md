@@ -6,7 +6,21 @@
 
 **Para guardar a biblioteca inteira**, faça um backup. Ele inclui a árvore de cadernos, os anexos locais, as marcações de PDFs, o histórico de versões, as preferências e a Lixeira.
 
+## Gerenciar bibliotecas
+
+Clique no nome da biblioteca na parte inferior do painel **Cadernos** ou abra **Arquivo → Bibliotecas**. Selecione outro nome para trocar de biblioteca. O ArvoTsuki salva suas edições antes da troca. O perfil local guarda a lista e lembra qual biblioteca você abriu por último.
+
+- **Nova biblioteca…** cria uma biblioteca vazia em uma subpasta com o nome escolhido. Por padrão, ela fica em `libraries/` no perfil. Use **Escolher outra pasta** para criar a subpasta em outro local.
+- **Abrir biblioteca…** adiciona uma biblioteca existente do ArvoTsuki. Escolha a pasta que contém `library.sqlite`. Abra apenas bibliotecas de origem confiável. Mídias vinculadas podem acessar a internet e backups agendados podem ser retomados.
+- **Gerenciar bibliotecas…** permite mostrar a pasta ou mudar o nome exibido na lista. **Remover da lista** mantém os arquivos no disco. A biblioteca original e a atual sempre ficam na lista.
+
+Se a última biblioteca estiver indisponível ao iniciar, o ArvoTsuki abre a original e mostra um aviso. Reconecte a unidade e selecione a biblioteca novamente.
+
+O comando `--importar-arvore` usa a última biblioteca selecionada no perfil. Feche o ArvoTsuki antes de executá-lo. Se essa biblioteca estiver indisponível, a importação é interrompida.
+
 ## Fazer backup da biblioteca
+
+Configure o backup separadamente em cada biblioteca. Só a biblioteca aberta executa os backups agendados. Aguarde o fim da cópia antes de trocar de biblioteca.
 
 Quando aparecer **Salvo** na barra inferior, abra **Arquivo → Backup da biblioteca…**. Você também pode procurar **backup** em **Ferramentas → Preferências**. Clique em **Backup da biblioteca…** acima dos lembretes para abrir o mesmo painel.
 
@@ -27,6 +41,14 @@ Com o aplicativo aberto, o ArvoTsuki verifica se houve alterações a cada 24 ho
 Em **Pastas recentes**, clique em **×** para remover um caminho ou em **Limpar histórico** para remover todas as sugestões. Os backups ficam no disco. A pasta em uso continua ativa até você mudar o destino ou desativar o backup.
 
 **Arquivos vinculados precisam de backup próprio.** Uma corrente âmbar indica que você está usando o arquivo original. O backup guarda o caminho dele. Quando o aplicativo perguntar, escolha **Copiar para o ArvoTsuki** para guardar uma cópia na biblioteca.
+
+**Para usar suas configurações em outra biblioteca**, procure `arvotsuki-settings.json` ao lado de `library.sqlite` na pasta datada de um novo backup. Você também pode usar **Ferramentas → Preferências → Exportar configurações…** e salvar uma cópia fora das bibliotecas e dos backups existentes. A exportação inclui os ajustes do painel, mesmo que você ainda não os tenha aplicado.
+
+1. Abra a biblioteca de destino, escolha **Ferramentas → Preferências → Importar configurações…** e selecione o arquivo JSON.
+2. Marque os grupos que deseja importar. **Conexões externas** e **Exclusão e histórico** começam desmarcados.
+3. Clique em **Revisar alterações**. Você ainda pode ajustar as opções antes de clicar em **Salvar** ou usar **Cancelar** para descartar o rascunho. Se trocar o idioma da interface, a mudança vale ao reabrir o ArvoTsuki.
+
+O arquivo contém preferências pessoais, inclusive as dos plugins integrados. Notas, abas abertas, identificadores de notas e cadernos e caminhos de backup ficam de fora. Os plugins externos mantêm seus ajustes. Se faltar algum idioma do OCR, o ArvoTsuki mantém a seleção atual sem baixar nada.
 
 ## Restaurar uma nota excluída
 
@@ -54,7 +76,9 @@ Essas cópias guardam referências aos anexos. Se o arquivo desapareceu, você p
 
 ## Onde ficam as notas
 
-| Sistema | Pasta padrão de uma biblioteca nova |
+A pasta do perfil também contém a biblioteca original. O ArvoTsuki usa a conta do sistema operacional sem pedir outra senha. O aplicativo não criptografa notas nem backups. Quem tiver permissão de leitura nas pastas poderá ler as notas.
+
+| Sistema | Pasta padrão do perfil |
 | --- | --- |
 | Linux | `~/.config/folio-local` ou `$XDG_CONFIG_HOME/folio-local` se a variável estiver definida |
 | Windows | `%APPDATA%\folio-local` |
@@ -69,7 +93,7 @@ Você pode escrever, pesquisar e reconhecer texto em imagens locais sem internet
 2. Feche o ArvoTsuki. **Duplique essa pasta datada** em outro local, incluindo os arquivos ocultos. Preserve o backup original e a biblioteca atual.
 3. Abra a duplicata no gerenciador de arquivos. O arquivo `library.sqlite` deve aparecer ao lado das pastas `pages/` e `assets/`. Se encontrar várias pastas com datas, entre na que deseja conferir.
 
-Substitua o caminho de exemplo pelo caminho completo da pasta que contém o `library.sqlite` da duplicata.
+Use um dos comandos abaixo para abrir a duplicata como um perfil separado. Mantenha a pasta datada do backup fora da lista de bibliotecas. Substitua o caminho de exemplo pelo caminho completo da pasta que contém o `library.sqlite` da duplicata.
 
 Se você [compilou o aplicativo a partir do código-fonte](../README.pt-BR.md#como-compilar), abra um novo terminal na pasta do projeto.
 
@@ -86,8 +110,8 @@ $env:FOLIO_LOCAL_DATA_DIR = 'C:\caminho\da\duplicata'
 npm start
 ```
 
-Antes de editar, confira se as notas correspondem à data do backup. Abra alguns anexos. Se aparecerem apenas os exemplos, feche o aplicativo e confira o caminho. Uma pasta vazia abre uma biblioteca nova.
+Antes de editar, confira se as notas correspondem à data do backup. Abra alguns anexos. Se aparecerem apenas os exemplos, feche o aplicativo e confira o caminho. Uma pasta vazia inicia um perfil novo.
 
-As edições dessa sessão ficam na duplicata. Feche o aplicativo e esse terminal. Depois, abra o ArvoTsuki como de costume ou [volte à biblioteca de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
+As edições dessa sessão ficam na duplicata. Feche o aplicativo e esse terminal. Depois, abra o ArvoTsuki como de costume ou [volte ao perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
 
 Consulte também o [manual completo](manual.pt-BR.md#backup-automático-da-biblioteca) e a [descrição do armazenamento](storage.md#localização).

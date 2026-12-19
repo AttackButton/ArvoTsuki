@@ -21,13 +21,17 @@ import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import { profileDirectory, profileEnvironment } from './profile'
 import { pathToFileURL } from 'node:url'
-import { Library } from './storage'
+import { LibraryCatalog } from './library-catalog'
+import { libraryActions, lockLibrary, openLibrarySession, type LibrarySession } from './library-session'
+import { websitePartition } from '../src/shared/website'
 import { ocrModels, changeOcrModel } from './ocr-models'
 import { validOcrRegions } from '../src/shared/ocr'
 import { NoteTransfers } from './note-transfers'
 import { PluginStore } from './plugins'
 import { pluginPermissions } from '../src/shared/plugins'
 import { Backups } from './backups'
+import { atomicWrite } from './storage'
+import { parseSettings, readSettingsFile, serializeSettings, settingsDestination, settingsFileName } from './settings-file'
 import { SessionShutdown } from './session-shutdown'
 import { exportNoteImage } from './image-export'
 import { AnnotatedPdfExporter } from './pdf-export'
@@ -54,7 +58,7 @@ import { allowWebsiteCards } from './website-session'
 import { playerOrigin, youtubeEmbed, youtubeExternalLink, youtubePlayerResponse } from './youtube-player'
 import { displayName, executableName } from '../src/shared/branding'
 import identity from '../config/identity.json' with { type: 'json' }
-import type { DesktopAPI, Preferences, TabSession } from '../src/shared/api'
+import type { DesktopAPI, LibraryEntry, Preferences, TabSession } from '../src/shared/api'
 import { assetURL } from '../src/shared/image-asset'
 import { isLibraryId, libraryDestination, notebookLink, noteLink } from '../src/shared/note-link'
 import { escapeHTML } from '../src/shared/escape-html'
@@ -90,9 +94,6 @@ protocol.registerSchemesAsPrivileged([
 ])
 const entry = join(__dirname, '../dist/index.html')
 let window: BrowserWindow | null = null
-let library: Library
-let listening = false
-let closing = false
 
 function validSender(event: IpcMainEvent | IpcMainInvokeEvent) {
   return (
@@ -104,9 +105,24 @@ function validSender(event: IpcMainEvent | IpcMainInvokeEvent) {
 }
 
 async function initialize() {
-  const initialLanguage = languageForLocale(profileEnvironment(process.env, 'LANGUAGE') || app.getLocale())
-  setLanguage(initialLanguage)
-  library = await Library.open(app.getPath('userData'), initialLanguage)
+  setLanguage(languageForLocale(profileEnvironment(process.env, 'LANGUAGE') || app.getLocale()))
+  const catalog = await LibraryCatalog.open(app.getPath('userData'))
+  const active = await openLibrarySession(catalog.current).catch(error => {
+    if (catalog.current.original) throw error
+    return openLibrarySession(catalog.fallbackToOriginal())
+  })
+  await openWindow(catalog, active)
+}
+
+// A switch gets a new renderer and a fresh set of per-library services.
+// Keep the old bindings local: a late result cannot mutate the next library.
+async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
+  const { library } = active
+  let listening = false
+  let closing = false
+  const release: Array<() => void> = []
+  const current = catalog.current
+  const ses = current.original ? session.defaultSession : session.fromPartition('persist:library-' + current.id)
   const initialPreferences = await library.preferences()
   setLanguage(initialPreferences.language)
   let frameKeys = initialPreferences.mediaFrameKeys
@@ -115,7 +131,7 @@ async function initialize() {
   const compatibleVideos = new CompatibleVideos(dataRoot)
   const frameTimes = new VideoFrameTimes(dataRoot, compatibleVideos)
   const thumbnails = new MkvThumbnails(dataRoot)
-  protocol.handle('folio-asset', async request => {
+  ses.protocol.handle('folio-asset', async request => {
     if (request.url.startsWith('folio-asset://video-thumbnail/frame?'))
       return closing || !window ? new Response(null, { status: 410 }) : thumbnails.response(request)
     const name = assetURL.exec(request.url)?.[1]
@@ -133,11 +149,17 @@ async function initialize() {
     }
     return net.fetch(pathToFileURL(join(dataRoot, 'assets', name)).href)
   })
-  protocol.handle('folio-player', request => youtubePlayerResponse(request, () =>
+  ses.protocol.handle('folio-player', request => youtubePlayerResponse(request, () =>
     net.fetch(pathToFileURL(join(__dirname, 'youtube-bridge.js')).href)))
-  protocol.handle('folio-media', request => new URL(request.url).hostname === 'compatible'
+  ses.protocol.handle('folio-media', request => new URL(request.url).hostname === 'compatible'
     ? compatibleVideos.response(request) : mediaResponse(dataRoot, request))
-  const ses = session.defaultSession
+  release.push(() => {
+    for (const scheme of ['folio-asset', 'folio-player', 'folio-media']) ses.protocol.unhandle(scheme)
+    ses.webRequest.onBeforeRequest(null)
+    ses.webRequest.onBeforeSendHeaders(null)
+    ses.setPermissionCheckHandler(null)
+    ses.setPermissionRequestHandler(null)
+  })
   // Chromium supplies a resource type here even for custom-scheme requests.
   // A vector attachment may only be loaded in its isolated image mode.
   ses.webRequest.onBeforeRequest({ urls: ['folio-asset://local/*.svg', 'folio-asset://video-thumbnail/*', 'folio-media://*/*'] }, (details, done) => {
@@ -198,6 +220,7 @@ async function initialize() {
     icon: join(__dirname, 'icon.png'),
     backgroundColor: '#181a1d',
     webPreferences: {
+      session: ses,
       preload: join(__dirname, 'preload.cjs'),
       additionalArguments: ['--folio-ui=' + getLanguage()],
       sandbox: true,
@@ -264,7 +287,11 @@ async function initialize() {
   const mediaCache = new MediaCache(dataRoot, fetch, fetchWebImage)
   const documentReads = new DocumentReads(dataRoot)
   let externalOpens = new AbortController()
-  ipcMain.on('notes:begin-copy', event => {
+  function listen(channel: string, listener: (event: IpcMainEvent, ...args: unknown[]) => void) {
+    ipcMain.on(channel, listener)
+    release.push(() => ipcMain.off(channel, listener))
+  }
+  listen('notes:begin-copy', event => {
     if (validSender(event)) {
       copyGeneration++
       imageTextCopy?.abort(Error(t('Leitura da imagem cancelada por uma cópia mais recente.')))
@@ -290,12 +317,13 @@ async function initialize() {
   let cleanup: Promise<void> | undefined
   function closeLibrary(interactive = false) {
     if (cleanup) return cleanup
+    copyGeneration++
     pageWatcher?.close()
     search?.abort()
     imageTextCopy?.abort()
     imageExtraction?.abort()
     conversations.close()
-    cleanup = Promise.all([clearMedia(), backups.close()]).finally(() => library.close(interactive)).then(() => {})
+    cleanup = Promise.all([clearMedia(), backups.close()]).finally(() => active.close(interactive)).then(() => {})
     return cleanup
   }
   win.webContents.on('render-process-gone', () => {
@@ -342,6 +370,36 @@ async function initialize() {
     if (!canceled) return filePath
   })
   const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
+    libraryCatalog: async () => catalog.state(),
+    libraryAction: libraryActions(catalog, {
+      checkReady(switching) {
+        if (closing || win.isDestroyed() || saveDelayed || !listening)
+          throw Error(t('Aguarde o salvamento das notas antes de trocar de biblioteca.'))
+        if (switching) backups.assertConfigurable()
+      },
+      async chooseFolder(create) {
+        const result = await dialog.showOpenDialog(win, {
+          title: create ? t('Escolha onde criar a biblioteca') : t('Abrir biblioteca'),
+          properties: create ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
+        })
+        if (!result.canceled) return result.filePaths[0]
+      },
+      async confirmOpen(path) {
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'question',
+          message: t('Você confia nesta biblioteca?'),
+          detail: path + '\n\n' + t('Abra apenas bibliotecas de origem conhecida. Mídias vinculadas podem acessar a internet e backups configurados podem ser retomados.'),
+          buttons: [t('Cancelar'), t('Abrir')],
+          defaultId: 0, cancelId: 0,
+        })
+        return response === 1
+      },
+      async showFolder(path) {
+        const error = await shell.openPath(path)
+        if (error) throw Error(error)
+      },
+      switchTo,
+    }),
     list: () => library.list(),
     headers: () => library.headers(),
     updateHeaders: (revision, action) => library.updateHeaders(revision, action),
@@ -453,6 +511,25 @@ async function initialize() {
       })
     },
     preferences: () => library.preferences(),
+    async exportSettings(settings) {
+      const content = serializeSettings(settings)
+      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+        title: t('Exportar configurações…'), defaultPath: settingsFileName,
+        filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['showOverwriteConfirmation', 'createDirectory'],
+      })
+      if (canceled || !filePath) return false
+      const target = await settingsDestination(filePath)
+      await atomicWrite(target, content).catch(() => { throw Error(t('Não foi possível gravar o arquivo de configurações.')) })
+      return true
+    },
+    async importSettings() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+        title: t('Importar configurações…'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }],
+      })
+      if (canceled || !filePaths.length) return null
+      const text = await readSettingsFile(filePaths[0])
+      return parseSettings(text, await ocrModels(dataRoot))
+    },
     async preferenceWarning() {
       const { folder, error } = backups.status()
       return [library.preferenceWarning, !folder && error].filter(Boolean).join(' ') || null
@@ -709,6 +786,7 @@ async function initialize() {
       if (!validSender(event)) throw Error(t('Origem inválida.'))
       return Reflect.apply(method, undefined, args)
     })
+    release.push(() => ipcMain.removeHandler('notes:' + key))
   }
   const host = win.webContents
   let lastBounds = win.getNormalBounds()
@@ -719,8 +797,29 @@ async function initialize() {
   let generation = 0
   let requestId = 0
   let awaiting: number | undefined
+  let transition: {
+    entry: LibraryEntry
+    resumeBackups(): void
+    resolve(): void
+    reject(error: unknown): void
+  } | undefined
+  let replacement: LibrarySession | undefined
 
-  function resume() {
+  function switchTo(entry: LibraryEntry) {
+    const resumeBackups = backups.pauseForLibrarySwitch()
+    return new Promise<void>((resolve, reject) => {
+      transition = { entry, resumeBackups, resolve, reject }
+      startClose()
+    })
+  }
+
+  function resume(reason?: unknown) {
+    if (transition) {
+      transition.resumeBackups()
+      transition.reject(reason ?? Error(t('Não foi possível salvar as notas. A biblioteca atual continua aberta.')))
+      transition = undefined
+      saveConfirmed = false
+    }
     if (awaiting !== undefined && !host.isDestroyed() && !host.isCrashed())
       host.send('notes:close-cancelled', awaiting)
     awaiting = undefined
@@ -773,36 +872,71 @@ async function initialize() {
   win.on('session-end', () => endSession(true))
   // Electron 45 declares a zero-argument listener, but passes the cancellable
   // event on platforms that can delay shutdown.
-  powerMonitor.on('shutdown', (event?: Electron.Event) => {
+  const onShutdown = (event?: Electron.Event) => {
     event?.preventDefault()
     endSession(true)
-  })
-  powerMonitor.on('suspend', () => {
+  }
+  const onSuspend = () => {
     if (!closing && listening && !host.isDestroyed() && !host.isCrashed()) host.send('notes:suspend')
+  }
+  powerMonitor.on('shutdown', onShutdown)
+  powerMonitor.on('suspend', onSuspend)
+  release.push(() => {
+    powerMonitor.off('shutdown', onShutdown)
+    powerMonitor.off('suspend', onSuspend)
   })
   if (process.platform !== 'win32') {
-    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
-      process.on(signal, () => endSession(false))
+    const onSignal = () => endSession(false)
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+      process.on(signal, onSignal)
+      release.push(() => process.off(signal, onSignal))
+    }
   }
 
   function interactive(id: number) {
     return generation === id && !shutdown.active && !win.isDestroyed()
   }
   async function finishClose(id: number) {
-    await clearMedia()
-    await library.idle()
-    if (!interactive(id)) return
+    let next: LibrarySession | undefined
+    try {
+      await clearMedia()
+      await library.idle()
+      if (!interactive(id)) return
+      if (transition) {
+        const { entry } = transition
+        if (!saveConfirmed || !listening || host.isCrashed()) return resume()
+        // Keep the current window alive until the new database is usable
+        // and the selection has been durably recorded.
+        next = await openLibrarySession(await catalog.resolve(entry.id))
+        if (!interactive(id)) return await next.close(false)
+        await catalog.activate(entry.id)
+        if (!interactive(id)) return await next.close(false)
+        replacement = next
+        transition.resolve()
+        transition = undefined
+      }
+    } catch (error) {
+      if (next) await next.close(false).catch(console.error)
+      if (!interactive(id)) return
+      if (transition) return resume(error)
+      console.warn('Limpeza de mídia pendente.', error)
+    }
     approved = true
     win.close()
   }
   async function prepareClose(id: number) {
     // Give the renderer's close handshake a chance to confirm files already applied.
-    await mediaCache.cancelActive()
+    try { await mediaCache.cancelActive() }
+    catch (error) {
+      if (transition && interactive(id)) return resume(error)
+      console.warn('Cancelamento de mídia:', error)
+    }
     if (!interactive(id)) return
     try {
       await library.saveBounds(win.getNormalBounds())
     } catch (error) {
       if (!interactive(id)) return
+      if (transition) return resume(error)
       const { response } = await dialog.showMessageBox(win, {
         type: 'warning',
         title: t('Posição da janela'),
@@ -820,16 +954,17 @@ async function initialize() {
     }
     if (interactive(id)) requestSave()
   }
-  ipcMain.on('notes:close-ready', (event, value) => {
+  listen('notes:close-ready', (event, value) => {
     if (validSender(event)) listening = value === true
   })
-  ipcMain.on('notes:close-result', (event, saved, id) => {
+  listen('notes:close-result', (event, saved, id) => {
     if (!validSender(event) || !closing || awaiting === undefined || id !== awaiting) return
-    awaiting = undefined
+    if (!transition || shutdown.active) awaiting = undefined
     saveConfirmed = saved === true
     if (shutdown.active) return shutdown.saved(saved === true)
     const attempt = generation
     if (saved === true) void finishClose(attempt)
+    else if (transition) resume()
     else {
       resume()
       void dialog
@@ -848,7 +983,7 @@ async function initialize() {
   })
   // An interactive close disables the window even while saveBounds is
   // waiting behind a stalled note. Keep the emergency copy accessible.
-  ipcMain.on('notes:save-delayed', (event, delayed) => {
+  listen('notes:save-delayed', (event, delayed) => {
     if (!validSender(event) || typeof delayed !== 'boolean') return
     saveDelayed = delayed
     if (delayed && closing && !approved && !saveConfirmed && !shutdown.active) {
@@ -876,17 +1011,23 @@ async function initialize() {
   })
   // app.quit() can bypass window-all-closed. Let the normal window close
   // handle the save first, then quit once the storage queue has drained.
-  app.on('before-quit', event => {
+  const onQuit = (event: Electron.Event) => {
     if (!window) return
     event.preventDefault()
     startClose()
-  })
-  app.on('window-all-closed', () => {
+  }
+  app.on('before-quit', onQuit)
+  release.push(() => app.off('before-quit', onQuit))
+  app.once('window-all-closed', () => {
     if (shutdown.active) return
-    void closeLibrary(saveConfirmed).then(() => app.quit(), error => {
-      console.error('Falha ao encerrar a biblioteca:', error)
-      app.exit(1)
-    })
+    for (const dispose of release) dispose()
+    void closeLibrary(saveConfirmed).then(async () => {
+      if (!replacement) return app.quit()
+      const sites = session.fromPartition(websitePartition)
+      await sites.closeAllConnections()
+      await Promise.all([sites.clearStorageData(), sites.clearCache(), sites.clearAuthCache()])
+      await openWindow(catalog, replacement)
+    }).catch(openError)
   })
   await win.loadFile(entry)
 }
@@ -904,14 +1045,25 @@ async function importFromCommandLine(args: string[]) {
       )
     }
     await app.whenReady()
-    const result = await runImport(app.getPath('userData'), args[0])
-    await writeCommandOutput(JSON.stringify(result) + '\n')
+    const catalog = await LibraryCatalog.open(app.getPath('userData'))
+    const { warning } = catalog.state()
+    if (warning) throw Error(warning)
+    const release = await lockLibrary(catalog.current.path)
+    try {
+      const result = await runImport(catalog.current.path, args[0])
+      await writeCommandOutput(JSON.stringify(result) + '\n')
+    } finally { release() }
     return 0
   } catch (error) {
     await writeCommandOutput((error instanceof Error ? error.message : String(error)) + '\n', true)
     return 1
   }
 }
+function openError(error: unknown) {
+  dialog.showErrorBox(t('Não foi possível abrir o {app}'), String(error))
+  app.exit(1)
+}
+
 if (importing) {
   void importFromCommandLine(process.argv.slice(commandIndex + 1)).then(
     (code) => app.exit(code),
@@ -934,8 +1086,5 @@ if (importing) {
   app
     .whenReady()
     .then(initialize)
-    .catch((error) => {
-      dialog.showErrorBox(t('Não foi possível abrir o {app}'), String(error))
-      app.exit(1)
-    })
+    .catch(openError)
 }

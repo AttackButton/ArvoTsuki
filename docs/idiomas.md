@@ -13,15 +13,15 @@ Em **Ferramentas → Preferências**, escolha **Idioma da interface**, clique em
 | Español | Herramientas → Preferencias → Idioma de la interfaz | Guía rápida |
 | 日本語 | ツール → 設定 → 表示言語 | クイックガイド |
 
-**Ferramentas → Guia rápido** reúne os primeiros passos e um atalho para o seletor. A ajuda e os catálogos acompanham o programa, inclusive nas instalações sem internet.
+**Ferramentas → Guia rápido** reúne os primeiros passos e um atalho para o seletor. A [janela Sobre](manual.pt-BR.md#consultar-a-versão-do-aplicativo) mostra a versão e os créditos no idioma da interface. Os textos completos das licenças estão em inglês. A ajuda e as licenças funcionam sem internet.
 
 ## Bibliotecas e conteúdo
 
-Uma biblioteca nova começa no idioma do sistema quando houver uma versão compatível. O português do Brasil é o idioma de base e também a escolha para bibliotecas anteriores sem uma preferência salva. A escrita simplificada do chinês é oferecida como `zh-Hans`. Um sistema com chinês tradicional pode escolher a versão simplificada manualmente.
+Ao criar um perfil, o ArvoTsuki usa o idioma do sistema se houver uma tradução compatível. Cada biblioteca criada pelo [seletor](manual.pt-BR.md#alternar-bibliotecas) começa no idioma atual da interface e guarda sua própria escolha. O português do Brasil é o idioma de base e também a escolha para bibliotecas anteriores sem uma preferência salva. A escrita simplificada do chinês é oferecida como `zh-Hans`. Um sistema com chinês tradicional pode escolher a versão simplificada manualmente.
 
 Em japonês e chinês, o contador de palavras reconhece limites entre palavras mesmo quando a frase não contém espaços. A contagem é uma estimativa e pode variar de acordo com a segmentação do texto.
 
-Os exemplos só são criados na inicialização da biblioteca. Depois disso são notas comuns. Mudar a interface mantém o texto original, as edições, os nomes, os vínculos e as exclusões. Os modelos incluídos no aplicativo seguem o idioma atual. O conteúdo já inserido nas notas e os modelos pessoais permanecem como foram gravados.
+Só a biblioteca original do perfil recebe as notas de exemplo. As criadas pelo seletor começam vazias. Mudar o idioma mantém os textos, as edições, os nomes, os vínculos e as exclusões. Os modelos incluídos no aplicativo seguem o idioma atual. O conteúdo já inserido nas notas e os modelos pessoais permanecem como foram gravados.
 
 O [formato da data](page-date.md) começa com uma região correspondente em bibliotecas novas. Depois, pode ser escolhido independentemente do idioma da interface. Os modelos do Tesseract, as teclas configuradas, as fórmulas, a sintaxe Markdown, os nomes de campos personalizados e as diretivas textuais dos modelos permanecem independentes da tradução. Plugins externos podem fornecer seus próprios textos.
 
