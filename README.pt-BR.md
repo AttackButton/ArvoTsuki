@@ -4,7 +4,7 @@
 
 O ArvoTsuki é um **aplicativo de notas para Linux e Windows**. Escreva no editor visual, arraste um PDF para a nota e pesquise nos cadernos mesmo offline. Cada nota fica em um arquivo Markdown no seu computador.
 
-**Disponível pelo código-fonte.** O ArvoTsuki está em desenvolvimento e ainda não oferece pacotes oficiais. Testamos o aplicativo no Linux x64. Falta validar uma instalação limpa no Windows x64.
+**Disponível pelo código-fonte.** O ArvoTsuki está em desenvolvimento e ainda não oferece pacotes oficiais. Testamos o aplicativo no Linux x64.
 
 [![Caderno de Física com o gráfico de uma onda, dois pontos marcados na curva e uma lista de tarefas para o experimento.](docs/media/notebook.pt-BR.png)](docs/media/notebook.pt-BR.png)
 

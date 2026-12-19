@@ -4,7 +4,7 @@
 
 ArvoTsuki is a **note-taking app for Linux and Windows**. Write in a visual editor, drag a PDF into a note, and search your notebooks offline. Each note is saved as a Markdown file on your computer.
 
-**Build from source.** ArvoTsuki is in development. There are no official binaries yet. We’ve tested the app on Linux x64. A clean install on Windows x64 still needs testing.
+**Build from source.** ArvoTsuki is in development. There are no official binaries yet. We’ve tested the app on Linux x64.
 
 [![A physics notebook with a graph of a sine wave, two points on the curve, and a checklist for the experiment.](docs/media/notebook.png)](docs/media/notebook.png)
 
