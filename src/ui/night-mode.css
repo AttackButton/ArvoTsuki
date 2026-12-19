@@ -1,0 +1,160 @@
+.night-switch {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.night-switch .tool:first-child { border-radius: 6px 0 0 6px; padding-inline: 7px }
+.night-switch .tool:first-child svg { width: 19px; height: 19px }
+.night-switch .tool:last-of-type {
+  border-radius: 0 6px 6px 0;
+  border-inline-start: 1px solid var(--line);
+  min-width: 24px;
+  padding: 0 4px;
+}
+.night-switch .tool:last-of-type svg { width: 15px; height: 15px }
+.night-switch .tool[aria-expanded=true] { background: var(--hover) }
+.night-switch .tool[aria-expanded=true] svg { transform: rotate(180deg) }
+.night-options { width: min(294px, calc(100vw - 26px)) }
+.night-options > .menu-item[aria-pressed] { align-items: flex-start; line-height: 1.45 }
+.night-scopes .menu-item { padding-block: 6px }
+.night-scopes .menu-item[aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+.night-radio {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+[aria-pressed=true] .night-radio {
+  border-color: currentColor;
+  background: currentColor;
+  background-clip: content-box;
+  padding: 2px;
+}
+.night-options .menu-item small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.night-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--muted);
+}
+.night-options [aria-pressed=true] .night-check { background: var(--accent); border-color: var(--accent) }
+.night-check svg { color: var(--bg); width: 12px; height: 12px; stroke-width: 2.7 }
+@media (max-width: 640px) {
+  .menubar .brand, .menubar .menu-divider { display: none }
+  .menubar { padding-inline: 8px; gap: 3px }
+  .menubar nav button { padding-inline: 6px }
+}
+
+/* Keep the window, library, menus and toolbar in the user's interface theme.
+   The active tab shares the paper's palette so its title and controls remain legible. */
+html[data-night-mode][data-night-notes] :is(.paper-scroll, .cached-paper, .reader-scroll, .page-tab.current),
+html[data-night-mode][data-night-pdf] .document-pdf {
+  color-scheme: dark;
+  --bg: #19191f;
+  --side: #15151b;
+  --panel: #212129;
+  --toolbar: #25252e;
+  --field: #2b2b36;
+  --line: #494852;
+  --faint-line: #363540;
+  --text: #f3f0eb;
+  --body: #e2e1e9;
+  --muted: #bab8c5;
+  --faint: #a5a3b0;
+  --accent: #efc581;
+  --accent-soft: #413629;
+  --hover: #343441;
+  --green: #93d7ba;
+  --danger: #ffaca8;
+  --level-lightness: 76%;
+  --quote: #272730;
+  --internal-link-color: #f2ca89;
+  --external-link-color: #97d5f6;
+  --night-chroma: .13;
+  --night-search: #493921;
+  --night-match: #60441f;
+  --night-selected: #504875;
+  color: var(--body);
+  background-color: var(--bg);
+}
+
+html[data-night-mode][data-night-notes][data-night-monochrome] :is(.paper-scroll, .cached-paper, .reader-scroll, .page-tab.current),
+html[data-night-mode][data-night-pdf][data-night-monochrome] .document-pdf {
+  --bg: #181818;
+  --side: #151515;
+  --panel: #212121;
+  --toolbar: #252525;
+  --field: #2c2c2c;
+  --line: #505050;
+  --faint-line: #393939;
+  --text: #f5f5f5;
+  --body: #e3e3e3;
+  --muted: #bdbdbd;
+  --faint: #a7a7a7;
+  --accent: #ebebeb;
+  --accent-soft: #3d3d3d;
+  --hover: #373737;
+  --green: #dedede;
+  --danger: #efefef;
+  --quote: #272727;
+  --internal-link-color: #fff;
+  --external-link-color: #dedede;
+  --night-chroma: 0;
+  --night-search: #383838;
+  --night-match: #484848;
+  --night-selected: #515151;
+}
+html[data-night-mode][data-night-notes][data-night-monochrome] .paper :is(.inline-tag, .page-tag) {
+  --tag-color: #c2c2c2 !important;
+}
+
+/* The lightness bands keep colored text legible even on a highlight inside
+   a colored cell. The alpha of translucent cell fills stays intact. */
+html[data-night-mode][data-night-notes] .paper .tiptap {
+  & [data-night-ink] {
+    color: oklch(from attr(data-night-ink type(<color>), #ddd) calc(.81 + l * .13) min(c, var(--night-chroma)) h) !important;
+  }
+  & :is(td, th, .math-expression)[data-night-fill] {
+    --cell-ink: var(--body);
+    background-color: oklch(from attr(data-night-fill type(<color>), #333) calc(.26 + l * .09) min(c, .085, var(--night-chroma)) h) !important;
+  }
+  & .math-expression[data-night-fill] { color: var(--body) !important }
+  & mark {
+    --mark-source: attr(data-color type(<color>), #ffe082);
+    color: inherit !important;
+    background-color: oklch(from var(--mark-source) .39 min(c, .09, var(--night-chroma)) h) !important;
+    box-shadow: inset 0 -.1em oklch(from var(--mark-source) .76 min(c, var(--night-chroma)) h);
+  }
+  & a[data-library-link] { color: var(--internal-link-color) }
+  & a:is([href^="https:" i], [href^="http:" i], [href^="mailto:" i]):not(.youtube-card a) {
+    color: var(--external-link-color);
+  }
+  & a:has([data-link-state=unavailable]) { color: var(--danger) }
+  & .search-hit {
+    background-color: var(--night-search);
+    outline-color: var(--accent);
+    color: var(--text);
+  }
+  & .search-hit-current { background-color: var(--night-match) }
+  & :not(.pdf-text-layer, .pdf-text-layer *)::selection { background: var(--night-selected); color: #fff }
+}
+
+/* Keep colors in embedded sites, live players and media controls. A PDF's
+   canvas and its selectable text layer are handled by the PDF viewer. */
+html[data-night-mode][data-night-notes]:not([data-night-preserve-images]) :is(.paper, .reader-scroll) {
+  --night-image: brightness(.72) saturate(.85);
+  & :is(img, .material-thumb canvas) { filter: var(--night-image) }
+}
+html[data-night-mode][data-night-notes][data-night-monochrome]:not([data-night-preserve-images]) :is(.paper, .reader-scroll) {
+  --night-image: grayscale(1) brightness(.72);
+}

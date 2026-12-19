@@ -1,0 +1,47 @@
+.split-workspace:not([data-split]),
+.split-workspace:not([data-split]) > .split-surface {
+  display: contents;
+}
+.split-workspace[data-split] {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.split-workspace[data-split] > .split-surface {
+  position: relative;
+  height: 100%;
+}
+.split-workspace[data-split] > .split-surface > [data-pane] {
+  position: absolute;
+  padding-inline: 16px;
+}
+.split-workspace[data-split] .empty-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  overflow: auto;
+}
+.split-separator {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  user-select: none;
+  touch-action: none;
+  cursor: col-resize;
+}
+.split-separator::before {
+  content: '';
+  width: 1px;
+  height: 100%;
+  background: var(--line);
+}
+.split-separator[aria-orientation='horizontal'] { cursor: row-resize }
+.split-separator[aria-orientation='horizontal']::before { width: 100%; height: 1px }
+.split-separator:is(:hover, :focus-visible, [data-drag]) {
+  background: var(--accent-soft);
+  &::before { background: var(--accent) }
+}

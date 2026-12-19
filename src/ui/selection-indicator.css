@@ -1,0 +1,73 @@
+.selection-indicator {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 25px;
+  max-width: min(32%, 255px);
+  border-radius: 6px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.selection-indicator button {
+  padding: 0 6px;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+}
+.selection-indicator .selection-count {
+  padding-inline-start: 9px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.selection-indicator button:last-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.selection-indicator button:is(:hover, [aria-expanded=true]) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.popup[aria-label="Opções da seleção"] {
+  width: max-content;
+  max-width: calc(100vw - 12px);
+}
+dialog:has(.selection-transfer) {
+  width: min(480px, 90vw);
+}
+.selection-transfer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.selection-transfer p { margin: 0; }
+.selection-transfer input[type=search] {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--field);
+  font: inherit;
+  color: var(--text);
+}
+.transfer-choices {
+  display: grid;
+  gap: 2px;
+  max-height: min(35vh, 320px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: auto;
+}
+.transfer-choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 6px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.transfer-choices label:hover { background: var(--hover) }
+.transfer-choices label:has(:checked) { background: color-mix(in srgb, var(--accent) 13%, transparent) }

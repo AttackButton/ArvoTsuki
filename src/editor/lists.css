@@ -1,0 +1,359 @@
+/* Resolve this distance in the editor font so a heading or code block can
+   offset its parent's movement by exactly the same number of pixels. */
+@property --folio-line-step {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+/* Resolve the leading space in the marker's font even when the first block
+   is a heading with a different font size. */
+@property --folio-task-head-space {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.tiptap {
+  --folio-indent-step: 4ch;
+  --folio-line-step: var(--folio-indent-step);
+  --folio-marker-gap: 0.24em;
+  --folio-task-size: .875em;
+  --folio-task-space: 1.125em;
+  --folio-picked-marker: color-mix(in srgb, var(--accent) 16%, var(--bg));
+}
+.tiptap :where(p, ul, ol) {
+  margin-block: 0;
+}
+/* Put space between logical lines once, including at a split or nested list. */
+.tiptap :where(p, ul, ol, [data-notarium='unmarked-item']) + :where(p, ul, ol, [data-notarium='unmarked-item']),
+.tiptap li + li {
+  margin-block-start: var(--folio-line-gap);
+}
+/* A first-line heading keeps its top edge when the editor wraps it in a marker. */
+.tiptap > :is(ol, ul):first-child > li:first-child > :is(h1, h2, h3, h4, h5, h6):first-child,
+.tiptap > ul[data-type='taskList']:first-child > li:first-child > div > :is(h1, h2, h3, h4, h5, h6):first-child,
+.tiptap > [data-notarium='unmarked-item']:first-child > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+.tiptap :is(ul, ol) {
+  padding-inline-start: calc(var(--folio-indent-step) - var(--folio-marker-gap));
+  list-style-position: outside;
+}
+.tiptap ol {
+  list-style-type: decimal;
+  --folio-number-gutter: max(var(--folio-indent-step), var(--folio-marker-digits, 1ch) + 2ch);
+  padding-inline-start: calc(var(--folio-number-gutter) - var(--folio-marker-gap));
+}
+.tiptap ul[data-marker-cycle='0'],
+.tiptap li[data-item-marker-cycle='0'] {
+  list-style-type: disc;
+}
+.tiptap ul[data-marker-cycle='1'],
+.tiptap li[data-item-marker-cycle='1'] {
+  list-style-type: circle;
+}
+.tiptap ul[data-marker-cycle='2'],
+.tiptap li[data-item-marker-cycle='2'] {
+  list-style-type: square;
+}
+.tiptap ul[data-marker-cycle='3'],
+.tiptap li[data-item-marker-cycle='3'] {
+  list-style-type: '▫  ';
+}
+.tiptap ul[data-marker-cycle='4'],
+.tiptap li[data-item-marker-cycle='4'] {
+  list-style-type: '♦  ';
+}
+.tiptap ul[data-marker-cycle='5'],
+.tiptap li[data-item-marker-cycle='5'] {
+  list-style-type: '♢  ';
+}
+.tiptap ul[data-marker-cycle='6'],
+.tiptap li[data-item-marker-cycle='6'] {
+  list-style-type: '▶  ';
+}
+.tiptap ul[data-marker-cycle='7'],
+.tiptap li[data-item-marker-cycle='7'] {
+  list-style-type: '▷  ';
+}
+.tiptap ul[data-marker-cycle='8'],
+.tiptap li[data-item-marker-cycle='8'] {
+  list-style-type: '–  ';
+}
+.tiptap ul[data-marker-cycle='9'],
+.tiptap li[data-item-marker-cycle='9'] {
+  list-style-type: '▲  ';
+}
+.tiptap ul[data-marker-cycle='10'],
+.tiptap li[data-item-marker-cycle='10'] {
+  list-style-type: '△  ';
+}
+.tiptap li {
+  padding-inline-start: var(--folio-marker-gap);
+}
+.tiptap li::marker {
+  font-variant-numeric: tabular-nums;
+}
+.tiptap ul[data-type='taskList'] {
+  list-style-type: none;
+}
+.tiptap ul[data-type='taskList'] > li {
+  position: relative;
+}
+.tiptap ul[data-type='taskList'] > li > label {
+  position: absolute;
+  inset-inline-end: 100%;
+  inset-block-start: 0;
+  height: calc(1em * var(--folio-line-height));
+  display: grid;
+  align-items: center;
+  user-select: none;
+}
+.tiptap ul[data-type='taskList'] > li > label input[type='checkbox'],
+.tiptap .list-task-checkbox {
+  font: inherit;
+  inline-size: var(--folio-task-size);
+  block-size: var(--folio-task-size);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  &:disabled { cursor: default }
+}
+/* Keep the native checkbox and its hit area for both types of task. */
+@media (forced-colors: none) {
+  [data-task-checkbox-shape='circle'] .tiptap :is(.list-task-checkbox, ul[data-type='taskList'] > li > label > input[type='checkbox']) {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--muted);
+    border-radius: 50%;
+    &:enabled:hover { border-color: var(--green); }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    &:checked {
+      border-color: var(--green);
+      background: var(--green);
+    }
+    &:checked::before {
+      content: '';
+      width: 80%;
+      height: 80%;
+      background: var(--bg);
+      clip-path: polygon(0 53%, 13% 40%, 37% 64%, 87% 14%, 100% 27%, 37% 90%);
+    }
+  }
+}
+.tiptap :is(p, h1, h2, h3, h4, h5, h6)[data-indent]:where(:not([data-pending-marker])) {
+  padding-inline-start: calc(var(--folio-indent-step) * var(--folio-paragraph-indent));
+}
+/* The schema keeps an editable head before a list's block object. Share its
+   row with the object until the user actually types into that head. */
+.tiptap [data-media-head] {
+  position: relative;
+  z-index: 1;
+  block-size: 0;
+  margin-block: 0;
+  pointer-events: none;
+}
+.tiptap [data-media-head] + * {
+  margin-block-start: 0;
+}
+.tiptap :is(li, [data-notarium='unmarked-item']) {
+  /* These values describe this item only. Its children already travel with the parent. */
+  --folio-item-offset: 0;
+  --folio-item-indent: 0;
+  --folio-line-indent: 0;
+  --folio-parent-line-indent: 0;
+  --folio-saved-gutter: 0px;
+  --folio-branch-overhang: 0px;
+  --folio-overhang: 0px;
+  --folio-parent-overhang: 0px;
+  margin-inline-start: calc(
+    var(--folio-saved-gutter) - var(--folio-branch-overhang) - var(--folio-overhang) + var(--folio-parent-overhang)
+    + var(--folio-indent-step) * (var(--folio-item-indent) + var(--folio-item-offset))
+    + var(--folio-line-step) * (var(--folio-line-indent) - var(--folio-parent-line-indent))
+  );
+}
+/* The native marker follows its li. Give the subsequent blocks back their
+   original left edge and available width. An unmarked group combines both
+   offsets in the rule above, including when it has a shift of its own. */
+.tiptap [data-line-continuation]:not([data-notarium='unmarked-item']) {
+  margin-inline-start: calc(-1 * var(--folio-parent-line-indent) * var(--folio-line-step) + var(--folio-parent-overhang, 0px));
+}
+.tiptap [data-marker-gutter] > :is(p, h1, h2, h3, h4, h5, h6):first-child,
+.tiptap li[data-indented-marker] > :is(p, h1, h2, h3, h4, h5, h6):first-child,
+.tiptap li[data-indented-marker] > div > :is(p, h1, h2, h3, h4, h5, h6):first-child {
+  padding-inline-start: 0;
+}
+.tiptap [data-saved-head-space]:not([data-pending-marker]) {
+  margin-inline-start: var(--folio-head-marker-space);
+}
+
+/* All siblings share a marker column, including values written out as words.
+   The text itself stays a normal editable block and wraps at its own left edge. */
+.tiptap :is(ol, ul)[data-marker-align] {
+  /* Use the editor's resolved step. Measuring 4ch again in the semibold
+     marker font pushes left-aligned glyphs outside the first column. */
+  --folio-marker-gutter: max(var(--folio-line-step), var(--folio-marker-width) + var(--folio-marker-gap));
+  /* A checkbox can be wider than a right-aligned bullet. Keep its entire
+     hit area inside the column even with a very large text-to-marker gap. */
+  --folio-replacement-start: max(-1 * var(--folio-marker-gutter), -1 * (var(--folio-marker-gap) + var(--folio-task-size)));
+  padding-inline-start: var(--folio-marker-gutter);
+}
+.tiptap :is(ol, ul)[data-marker-align='left'] {
+  --folio-replacement-start: calc(-1 * var(--folio-marker-gutter));
+}
+.tiptap ul[data-type='taskList'][data-marker-align] > li {
+  padding-inline-start: 0;
+  & > label { inset-inline-start: var(--folio-replacement-start); inset-inline-end: auto; }
+}
+.tiptap li[data-list-marker] {
+  --folio-task-head-space: 0px;
+  --folio-marker-end: var(--folio-marker-gap);
+  --folio-marker-start: calc(-1 * var(--folio-marker-gutter));
+  --folio-label-width: calc(var(--folio-marker-gutter) - var(--folio-marker-gap));
+}
+.tiptap li[data-task-checked] {
+  --folio-task-head-space: var(--folio-task-space);
+  & > :first-child,
+  & > [data-media-head] + * { margin-inline-start: var(--folio-task-head-space); }
+}
+[data-task-checkbox-position='before'] .tiptap li[data-task-checked] {
+  --folio-task-head-space: max(0px, var(--folio-marker-width) + var(--folio-marker-gap) + var(--folio-task-space) - var(--folio-marker-gutter));
+  --folio-marker-end: calc(var(--folio-marker-gap) - var(--folio-task-head-space));
+  --folio-marker-start: calc(var(--folio-task-space) - var(--folio-marker-gutter));
+  --folio-label-width: calc(var(--folio-marker-gutter) + var(--folio-task-head-space) - var(--folio-marker-gap) - var(--folio-task-space));
+}
+.tiptap .list-task-checkbox {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: max(0px, calc((1lh - var(--folio-task-size)) / 2));
+}
+.tiptap[contenteditable=false] .task-marker-gap { display: none }
+.tiptap .task-marker-gap {
+  position: absolute;
+  inset-inline-end: 100%;
+  inset-block-start: 0;
+  inline-size: max(2px, var(--folio-marker-gap));
+  block-size: 1lh;
+  cursor: text;
+  user-select: none;
+}
+[data-task-checkbox-position='before'] .tiptap .list-task-checkbox {
+  inset-inline-start: calc(-1 * var(--folio-marker-gutter));
+  inset-inline-end: auto;
+}
+[data-task-checkbox-position='before'] .tiptap .task-marker-gap {
+  inset-inline-start: calc(var(--folio-task-size) - var(--folio-marker-gutter));
+  inset-inline-end: auto;
+  inline-size: calc(var(--folio-task-space) - var(--folio-task-size));
+}
+.tiptap .task-marker-gap:focus {
+  outline: 0;
+}
+.tiptap .task-marker-gap:focus::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(50% - 1px);
+  inset-block-start: calc((1lh - 1em) / 2);
+  block-size: 1em;
+  border-inline-start: 2px solid var(--accent);
+}
+.tiptap li[data-list-marker] {
+  position: relative;
+  padding-inline-start: 0;
+}
+.tiptap li[data-list-marker]::marker {
+  content: '';
+}
+.tiptap li[data-list-marker]::before {
+  content: attr(data-list-marker);
+  position: absolute;
+  inset-inline-end: calc(100% + var(--folio-marker-end));
+  width: var(--folio-label-width);
+  text-align: var(--folio-marker-align);
+  white-space: pre;
+  user-select: none;
+  pointer-events: auto;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.tiptap .text-indent-selected::before {
+  content: '';
+  position: absolute;
+  width: .86em;
+  height: .86em;
+  margin-inline-start: -1.06em;
+  margin-block-start: calc((1lh - .86em) / 2);
+  border-radius: 2px;
+  background: var(--folio-picked-marker);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+.tiptap li[data-list-marker]::before,
+.tiptap li[data-list-marker]::after {
+  font: inherit;
+  font-family: var(--marker-font);
+  font-variant-emoji: text;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.tiptap ul > li[data-list-marker]::before {
+  color: var(--muted);
+}
+.tiptap li[data-long-list-marker]::before {
+  position: static;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+}
+/* A long label already has a row of its own. Keep its full wrapping width,
+   then put the checkbox at the normal start of the text on the next row. */
+.tiptap ol > li[data-long-list-marker][data-task-checked]:not(:where([data-task-checkbox-position='before'], [data-task-marker-replacement='all']) *) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  & > * { grid-column: 1; }
+  &::before { grid-area: 1 / 1; overflow-wrap: anywhere; }
+  & > :first-child, & > .task-marker-gap, & > .list-task-checkbox { grid-area: 2 / 1; }
+}
+.tiptap li:is(.text-marker-selected, :has(> .marker-line-picked))::before {
+  background-color: var(--folio-picked-marker);
+  box-shadow: 0 0 0 2px var(--folio-picked-marker);
+  clip-path: inset(max(0px, calc((1lh - 1.25em) / 2)) -2px round 3px);
+}
+.tiptap li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::before {
+  width: max-content;
+}
+.tiptap [data-marker-align='left'] > li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::before {
+  inset-inline-start: var(--folio-marker-start);
+  inset-inline-end: auto;
+}
+/* Keep the whole marker column clickable after the paint narrows to the glyph. */
+.tiptap li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: calc(100% + var(--folio-marker-end));
+  width: var(--folio-label-width);
+  height: 1lh;
+  cursor: pointer;
+}
+.tiptap :is(ol, ul):is([data-task-marker-replacement='all'] *, ul:not([data-task-marker-replacement='none'] *)) {
+  & > li[data-task-checked] { --folio-task-head-space: 0px; }
+  & > li[data-task-checked]::before,
+  & > li[data-task-checked]::after,
+  & > li > .task-marker-gap { display: none; }
+  & > li:has(> .marker-line-picked) > .list-task-checkbox {
+    box-shadow: 0 0 0 3px var(--folio-picked-marker);
+  }
+  & > li > .list-task-checkbox {
+    inset-inline-start: var(--folio-replacement-start);
+    inset-inline-end: auto;
+  }
+}
+.tiptap ul[data-type='taskList'] > li:has(> div > .marker-line-picked) > label input,
+.tiptap li.text-task-selected > label input,
+.tiptap li.text-task-selected > .list-task-checkbox {
+  box-shadow: 0 0 0 3px var(--folio-picked-marker);
+}

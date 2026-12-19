@@ -1,0 +1,20 @@
+.tiptap [data-footnote-number] {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.72em;
+  vertical-align: super;
+  line-height: 0;
+  padding-inline: 0.12em;
+}
+.tiptap [data-footnote-number]::after { content: attr(data-footnote-number); }
+.page-footnotes {
+  margin-block: 1.5rem 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.7rem;
+  color: var(--body);
+}
+.page-footnotes h2 { margin: 0; color: var(--muted); font-size: 0.85em; }
+.page-footnotes ol { padding: 0; margin-block: .5rem; list-style: none; }
+.page-footnotes li { display: flex; align-items: baseline; gap: .5em; margin-block: .35em; }
+.page-footnotes li span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.page-footnotes li button { color: var(--accent); flex-shrink: 0; font: inherit; }

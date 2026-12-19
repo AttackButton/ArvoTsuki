@@ -1,0 +1,33 @@
+.ocr-preferences {
+  min-inline-size: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ocr-preferences .pref-note {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.ocr-preferences summary {
+  padding-block: 6px;
+  cursor: pointer;
+}
+.ocr-language {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 34px;
+  border-top: 1px solid var(--faint-line);
+}
+.ocr-language .pref-check { margin: 4px 0; }
+.ocr-language span, .ocr-preferences [role=status] { color: var(--muted); }
+.ocr-preferences [role=alert] { color: var(--danger); }
+.ocr-preferences button {
+  padding: 5px 8px;
+  background: var(--field);
+  border-radius: 5px;
+}
+.ocr-preferences button:hover:not(:disabled) { background: var(--hover); }
+.ocr-preferences button:disabled, .ocr-preferences .pref-check:has(:disabled) { opacity: .65; }
+.ocr-cache { margin-block: 7px; }

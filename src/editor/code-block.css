@@ -1,0 +1,71 @@
+.tiptap .code-block {
+  margin-block: .65em;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--side);
+  color: var(--body);
+}
+.tiptap .code-block > pre {
+  margin: 0;
+  border: 0;
+  padding: 12px 14px;
+  tab-size: 4;
+}
+.tiptap .code-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+  font: 500 12px/1.4 Inter, sans-serif;
+  color: var(--muted);
+  user-select: none;
+  cursor: default;
+}
+.code-actions :is(select, button) {
+  padding: 4px 7px;
+  max-width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 4px;
+}
+.code-actions select {
+  field-sizing: content;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+.code-actions :is(button, select):hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+.code-actions > span { display: none; padding-inline: 7px; }
+.tiptap[contenteditable=false] .code-actions > span { display: block; }
+.tiptap[contenteditable=false] .code-actions select { display: none; }
+.code-actions button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.code-actions svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.code-actions button[data-copy-state=copied] { color: var(--green); }
+.code-actions button[data-copy-state=failed] { color: var(--danger); }
+.code-block :is(.hljs-comment, .hljs-quote) { color: var(--muted); font-style: italic; }
+.code-block :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-meta) { color: var(--accent); }
+.code-block :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-bullet) { color: var(--green); }
+.code-block :is(.hljs-literal, .hljs-number, .hljs-variable, .hljs-symbol) { color: light-dark(#944915, #efbc8b); }
+.code-block :is(.hljs-title, .hljs-attr, .hljs-built_in, .hljs-type, .hljs-property) { color: light-dark(#135f92, #88c7ef); }
+.code-block :is(.hljs-deletion, .hljs-name, .hljs-selector-class) { color: var(--danger); }
+@media print {
+  .tiptap .code-actions { display: none; }
+}

@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "kind": "notebook",
+      "name": "Curso de História",
+      "children": [
+        {
+          "kind": "notebook",
+          "name": "Brasil",
+          "children": [
+            {
+              "kind": "page",
+              "name": "Aula 1",
+              "markdown": "# Brasil colonial\n\n- Revisar as fontes da aula.\n"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

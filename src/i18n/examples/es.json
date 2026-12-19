@@ -1,0 +1,8 @@
+{
+  "notebook": "Ejemplos de {app}",
+  "start": "Empieza aquí",
+  "folder": "Plantillas",
+  "list": "Lista de ejemplo",
+  "welcome": "Este cuaderno de ejemplo viene con **{app}**. Puedes editar las dos notas para probar la aplicación.\n\n## Prueba una lista\n\nHaz **Ctrl+clic** en [Lista de ejemplo]({listLink}) para abrir la nota del subcuaderno **Plantillas**. Marca una tarea como completada o añade una pregunta a la guía de lectura.\n\n## Crea tu primera nota\n\nPara crear un cuaderno en el primer nivel, haz clic en un espacio vacío del árbol y luego en **Nuevo cuaderno**. Dale un nombre. Con el cuaderno seleccionado, haz clic en **Nueva nota** para empezar a escribir.\n\nPara quitar los ejemplos, haz clic con el botón derecho en **Ejemplos de {app}** y elige la opción de eliminar.\n",
+  "tasks": "Esta lista de ejemplo sirve como guía de lectura. Prueba a sustituir la primera pregunta por una tuya.\n\n## Guía de lectura\n\n1. Antes de leer\n   - ¿Qué quiero descubrir en este capítulo?\n2. Después de leer\n   - ¿Qué pasaje responde a mi pregunta?\n   - ¿Cómo explicaría esta idea en dos frases?\n\n## Tareas\n\n- [ ] Elegir un capítulo.\n- [ ] Guardar un pasaje para releerlo.\n"
+}

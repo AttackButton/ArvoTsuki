@@ -1,0 +1,111 @@
+.tiptap :is(p, h1, h2, h3, h4, h5, h6)[data-pending-marker] {
+  --pending-indent: calc(max(0, var(--folio-paragraph-indent, 0) - 1) * var(--folio-line-step));
+  --pending-gutter: max(var(--folio-line-step), var(--pending-width) + var(--pending-gap));
+  --pending-head-space: 0px;
+  --pending-marker-start: var(--pending-indent);
+  --pending-marker-end: var(--pending-gap);
+  --pending-label-width: calc(var(--pending-gutter) - var(--pending-gap));
+  position: relative;
+  padding-inline-start: calc(var(--pending-indent) + var(--pending-gutter) + var(--pending-head-space));
+}
+.tiptap [data-pending-marker]::before {
+  position: absolute;
+  inset-inline-start: var(--pending-marker-start);
+  width: var(--pending-label-width);
+  text-align: var(--pending-align);
+  content: attr(data-pending-marker);
+  font-family: var(--marker-font);
+  font-variant-emoji: text;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  opacity: .6;
+  user-select: none;
+  cursor: pointer;
+}
+.tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-marker]::before {
+  font-size: var(--page-size, 1em);
+  line-height: var(--folio-line-height, 1.6);
+  letter-spacing: normal;
+}
+/* A heading keeps its own font-sized indent and fold control while a marker
+   is being proposed. Hang the label before its text with zero net advance. */
+.tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-marker] {
+  padding-inline-start: calc(var(--folio-indent-step) * var(--folio-paragraph-indent, 0));
+  &:not([data-long-pending-marker])::before {
+    position: static;
+    display: inline-block;
+    margin-inline-end: calc(var(--pending-gap) + var(--fold-gutter, 0px));
+    margin-inline-start: calc(-1 * (var(--pending-label-width) + var(--pending-gap) + var(--fold-gutter, 0px)));
+  }
+}
+.tiptap [data-marker-gutter] > :is(h1, h2, h3, h4, h5, h6)[data-pending-marker]:first-child {
+  padding-inline-start: 0;
+}
+.tiptap [data-long-pending-marker]::before {
+  position: static;
+  display: block;
+  width: auto;
+  text-align: start;
+}
+.tiptap :is(p, h1, h2, h3, h4, h5, h6)[data-pending-continuation] {
+  padding-inline-start: var(--pending-head-space);
+}
+.tiptap [data-pending-continuation]::before {
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + var(--pending-marker-end));
+}
+.tiptap :is(p, h1, h2, h3, h4, h5, h6)[data-pending-continuation][data-line-continuation] {
+  margin-inline-start: 0;
+}
+.tiptap p[data-pending-task] {
+  --pending-head-space: var(--folio-task-space);
+  --pending-box-start: var(--pending-gutter);
+}
+[data-task-checkbox-position='before'] .tiptap p[data-pending-task] {
+  --pending-head-space: max(0px, var(--pending-width) + var(--pending-gap) + var(--folio-task-space) - var(--pending-gutter));
+  --pending-marker-start: calc(var(--pending-indent) + var(--folio-task-space));
+  --pending-marker-end: calc(var(--pending-gap) - var(--pending-head-space));
+  --pending-label-width: calc(var(--pending-gutter) + var(--pending-head-space) - var(--pending-gap) - var(--folio-task-space));
+  --pending-box-start: 0px;
+}
+.tiptap p[data-pending-task]::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(var(--pending-indent) + var(--pending-box-start));
+  inset-block-start: max(0px, calc((1lh - var(--folio-task-size)) / 2));
+  inline-size: var(--folio-task-size);
+  block-size: var(--folio-task-size);
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+  opacity: .6;
+  cursor: pointer;
+}
+[data-task-checkbox-shape='circle'] .tiptap p[data-pending-task]::after {
+  border-radius: 50%;
+}
+.tiptap p[data-pending-task][data-pending-continuation]::after {
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + var(--pending-gutter) - var(--pending-box-start) - var(--folio-task-size));
+}
+.tiptap p[data-long-pending-marker][data-pending-task='number']:not(:where([data-task-checkbox-position='before'], [data-task-marker-replacement='all']) *) {
+  display: grid;
+  padding-inline-start: calc(var(--pending-indent) + var(--pending-gutter));
+  &[data-pending-continuation] { padding-inline-start: 0; }
+  grid-template-columns: var(--folio-task-space) minmax(0, 1fr);
+  &::before { grid-area: 1 / 1 / 2 / -1; overflow-wrap: anywhere; }
+  &::after {
+    grid-area: 2 / 1;
+    position: static;
+    justify-self: start;
+    margin-block-start: max(0px, calc((1lh - var(--folio-task-size)) / 2));
+  }
+  & > * { grid-area: 2 / 2; }
+}
+.tiptap p[data-pending-task]:is([data-pending-task='standalone'], [data-task-marker-replacement='all'] *, [data-pending-task='bullet']:not([data-task-marker-replacement='none'] *)) {
+  --pending-head-space: 0px;
+  --pending-box-start: max(0px, var(--pending-gutter) - var(--pending-gap) - var(--folio-task-size));
+  &[data-pending-align='left'] { --pending-box-start: 0px; }
+  &::before { display: none; }
+}

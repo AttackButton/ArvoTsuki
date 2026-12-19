@@ -1,0 +1,90 @@
+.property-document {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+}
+.property-document :is(audio, video) { width: 100%; }
+.property-document [hidden] { display: none; }
+.property-document video { max-height: 55vh; background: black; }
+.property-document .document-preview,
+.property-document pre {
+  margin: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  cursor: text;
+}
+.property-document .document-pdf-nav:empty { display: none; }
+.property-document pre {
+  background: var(--bg);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  padding: 10px;
+  font: 13px/1.6 monospace;
+  border-radius: 6px;
+}
+.property-text-tools input { flex: 1; min-width: 8em; }
+.property-position,
+.property-text-tools {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.property-time-controls { display: flex; align-items: flex-start; gap: 5px; }
+.property-time-controls .property-position { flex: 1; min-width: 0; }
+.property-time-controls .property-bookmarks {
+  margin-inline-start: auto;
+  border: 1px solid var(--line);
+  font-size: 18px;
+  line-height: 1;
+}
+.property-position fieldset,
+.property-position div,
+.property-position label,
+.property-text-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.property-position fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.property-position div:not(:empty) { margin-top: 5px; }
+.property-position input,
+.property-text-tools input {
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--text);
+  padding: 4px;
+}
+.property-position input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  width: 10ch;
+}
+.property-position input[inputmode=numeric] { width: 6ch; }
+.property-position button,
+.property-text-tools button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 6px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.property-position button:enabled:hover,
+.property-text-tools button:enabled:hover { background: var(--hover); }
+.property-position fieldset button:last-child { color: var(--accent); }
+.property-position [role=alert],
+.property-document [role=alert] { color: var(--danger); }

@@ -1,0 +1,143 @@
+import { t } from '../i18n'
+import { Extension } from '@tiptap/core'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { findInlineLinks, webAutoLinkEnabled } from './plain-web-links'
+import { destinationKey, type DocumentLink } from '../shared/link-occurrences'
+import { webAddress } from '../shared/web-links'
+import { videoURL } from './schema'
+import { isBlockMedia } from './media-range-selection'
+
+const draftRevisions = new WeakMap<PMNode, string>()
+export function linkDraftRevision(doc: PMNode) {
+  let revision = draftRevisions.get(doc)
+  if (!revision) {
+    revision = 'draft:' + crypto.randomUUID()
+    draftRevisions.set(doc, revision)
+  }
+  return revision
+}
+
+const blockCache = new WeakMap<PMNode, DocumentLink[]>()
+const documentCache = new WeakMap<PMNode, DocumentLink[]>()
+
+function blockLinks(block: PMNode) {
+  const cached = blockCache.get(block)
+  if (cached) return cached
+  const ranges: Array<Pick<DocumentLink, 'from' | 'to' | 'href' | 'isMedia'>> = []
+  // ProseMirror can split a single hyperlink across inline formatting marks.
+  block.forEach((node, from) => {
+    const href = node.marks.find(mark => mark.type.name === 'link')?.attrs.href
+    if (!href) return
+    const last = ranges.at(-1)
+    if (last && last.href === href && last.to === from) {
+      last.to += node.nodeSize
+      if (!node.isText) last.isMedia = true
+    } else ranges.push({ from, to: from + node.nodeSize, href, ...(!node.isText && { isMedia: true }) })
+  })
+  ranges.push(...findInlineLinks(block.content, 'protocol'))
+  const text = (from: number, to: number) => block.textBetween(from, to, '', node =>
+    node.type.name === 'hardBreak' ? ' ' : String(node.attrs.alt ?? ''))
+  const links = ranges.sort((a, b) => a.from - b.from).map(link => ({
+    ...link, label: text(link.from, link.to) || link.href,
+    before: text(Math.max(0, link.from - 42), link.from),
+    after: text(link.to, Math.min(block.content.size, link.to + 42)),
+  }))
+  blockCache.set(block, links)
+  return links
+}
+
+/** Shared by the live editor and background indexing of the canonical Markdown codec's output. */
+export function documentLinks(doc: PMNode) {
+  const cached = documentCache.get(doc)
+  if (cached) return cached
+  const links: DocumentLink[] = []
+  doc.descendants((node, pos) => {
+    if (isBlockMedia(node)) {
+      const youtube = node.type.name === 'youtubeCard'
+      const href = youtube ? videoURL(node.attrs.videoId, node.attrs.start) : webAddress(node.attrs.src)?.href
+      if (href) links.push({ from: pos, to: pos + node.nodeSize, href,
+        label: (youtube ? node.attrs.title : node.attrs.name) || href, before: '', after: '' })
+      return false
+    }
+    if (!node.isTextblock) return true
+    if (!node.type.spec.code) {
+      for (const link of blockLinks(node)) links.push({ ...link, from: pos + 1 + link.from, to: pos + 1 + link.to })
+    }
+    return false
+  })
+  documentCache.set(doc, links)
+  return links
+}
+
+type BadgeCounts = number | Record<string, number> | null
+const badgeKey = new PluginKey<{ count: BadgeCounts; decorations: DecorationSet }>('libraryLinkCounts')
+export const linkCountEvent = 'folio-open-link-occurrences'
+function badges(doc: PMNode, counts: BadgeCounts, autoLinkWebUrls: boolean) {
+  if (counts === null) return DecorationSet.empty
+  const widgets: Decoration[] = []
+  const global = typeof counts === 'number'
+  const title = global ? t('Todos os links da biblioteca') : t('Quem cita este destino')
+  for (const link of documentLinks(doc)) {
+    const count = global ? counts : counts[destinationKey(link.href)]
+    // A new destination may appear in the editor before the batched query returns.
+    if (count === undefined) continue
+    const node = doc.nodeAt(link.from)
+    const card = node?.isBlock
+    // A plain address can still be found in the library index. Don't leave
+    // a clickable counter beside it when literal URL recognition is off.
+    if (!autoLinkWebUrls && !card && !node?.marks.some(mark => mark.type.name === 'link') && webAddress(link.href)) continue
+    const titleAnchor = '--link-card-at-' + link.from
+    if (card) widgets.push(Decoration.node(link.from, link.to, {
+      class: 'link-counted-card', style: '--link-card-title: ' + titleAnchor + '; --link-card-count-space: ' + (String(count).length + 1) * .8 + 'rem',
+    }))
+    widgets.push(Decoration.widget(link.to, view => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'link-occurrence-count'
+      if (card) {
+        button.classList.add('link-card-count')
+        button.style.setProperty('position-anchor', titleAnchor)
+      }
+      button.dataset.count = String(count)
+      button.setAttribute('aria-label', (global ? t('Ver todos os links da biblioteca') : title) + ' (' + count + '), ' + link.label)
+      button.title = global ? title + ' (' + count + ')' : title + ' (' + count + t(') · Abrir todos os links da biblioteca')
+      button.setAttribute('aria-description', t('Abre o painel em Todos os links da biblioteca.'))
+      button.addEventListener('mousedown', event => event.preventDefault())
+      button.addEventListener('click', event => {
+        event.preventDefault()
+        event.stopPropagation()
+        view.dom.dispatchEvent(new CustomEvent(linkCountEvent, { detail: link }))
+      })
+      return button
+    }, { side: -1, marks: [], ignoreSelection: true, stopEvent: () => true,
+      key: JSON.stringify([link.from, link.to, link.label, link.href, card, global, count]) }))
+  }
+  return DecorationSet.create(doc, widgets)
+}
+
+export function setLinkCount(view: EditorView, count: BadgeCounts) {
+  if (badgeKey.getState(view.state)?.count !== count)
+    view.dispatch(view.state.tr.setMeta(badgeKey, count).setMeta('addToHistory', false))
+}
+
+export const LinkCountBadges = Extension.create({
+  name: 'linkCountBadges',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key: badgeKey,
+      state: {
+        init: () => ({ count: null as BadgeCounts, decorations: DecorationSet.empty }),
+        apply(tr, old, state) {
+          const value = tr.getMeta(badgeKey)
+          const count = value === undefined ? old.count : value
+          const enabled = webAutoLinkEnabled(state, tr)
+          if (count === old.count && (count === null || !tr.docChanged && enabled === webAutoLinkEnabled(state))) return old
+          return { count, decorations: badges(tr.doc, count, enabled) }
+        },
+      },
+      props: { decorations: state => badgeKey.getState(state)?.decorations },
+    })]
+  },
+})

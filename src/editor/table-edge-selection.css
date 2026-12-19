@@ -1,0 +1,61 @@
+.tiptap .table-edge-select {
+  /* Both the editor and the table wrapper clip horizontal overflow. Anchor
+     outside the grid without taking space from its columns or its indent. */
+  position: fixed;
+  position-anchor: --note-table;
+  position-visibility: anchors-visible;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 4px;
+  user-select: none;
+  &:hover { background: transparent; }
+}
+.tiptap .table-edge-select[data-axis='column'] {
+  left: calc(anchor(left) + var(--arrow-offset));
+  top: anchor(top);
+  transform: translate(-50%, -100%);
+}
+.tiptap .table-edge-select[data-axis='row'] {
+  left: anchor(left);
+  top: calc(anchor(top) + var(--arrow-offset));
+  transform: translate(-100%, -50%) rotate(-90deg);
+}
+.tiptap .table-edge-select::after {
+  content: '';
+  display: block;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+  /* Paint the light outline behind the arrow to keep the shaft legible. */
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M4.5 .75h3V5h3.75L6 11.25 .75 5H4.5Z' fill='%23191b1e' stroke='white' stroke-width='1.5' stroke-linejoin='round' paint-order='stroke'/></svg>") center / contain no-repeat;
+}
+.tiptap .tableWrapper:has(> .table-edge-select:not([hidden])) {
+  /* The arrow is the pointer, both on the border and on the arrow itself. */
+  &, & * { cursor: none; }
+  & > .table-copy-button { cursor: pointer; }
+}
+@media screen {
+  .tiptap .tableWrapper[data-table-corner][data-table-edge] * { cursor: pointer; }
+  .tiptap .tableWrapper[data-table-corner]::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    position-anchor: --note-table;
+    left: calc(anchor(left) - 2px);
+    top: calc(anchor(top) - 2px);
+    z-index: 2;
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--panel);
+    border-radius: 2px;
+    background:
+      linear-gradient(var(--panel), var(--panel)) center / 1px 100% no-repeat,
+      linear-gradient(var(--panel), var(--panel)) center / 100% 1px no-repeat,
+      var(--text);
+  }
+}
+@media print {
+  .tiptap .table-edge-select { display: none; }
+}

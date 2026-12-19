@@ -1,0 +1,46 @@
+dialog:has(.table-text-dialog) {
+  width: min(510px, 94vw);
+  max-height: calc(100dvh - 24px);
+}
+.table-text-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 16px;
+}
+.table-text-fields > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.table-text-fields label,
+.table-text-fields label.pref-check,
+.table-text-fields p {
+  margin: 0;
+}
+.table-text-fields p,
+.table-text-heading {
+  color: var(--muted);
+  font-size: 12px;
+}
+.table-text-heading { margin: 16px 0 7px }
+.table-text-preview {
+  height: clamp(76px, 20vh, 160px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  padding: 10px;
+  line-height: 1.5;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  outline-color: var(--accent);
+}
+.table-text-preview [data-marks~="bold"] { font-weight: 700 }
+.table-text-preview [data-marks~="italic"] { font-style: italic }
+.table-text-preview [data-marks~="underline"] { text-decoration: underline }
+.table-text-preview [data-marks~="strike"] { text-decoration: line-through }
+.table-text-preview [data-marks~="underline"][data-marks~="strike"] { text-decoration: underline line-through }
+.table-text-preview [data-marks~="link"] { color: var(--accent) }
+.table-text-preview [data-marks~="highlight"] { background: var(--accent-soft) }
+.table-text-preview [data-marks~="code"] { font-family: monospace }

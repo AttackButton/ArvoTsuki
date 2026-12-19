@@ -1,0 +1,298 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, launch, test } from './studyFixture'
+import { headerControls } from './header'
+import { treeRow } from './tree'
+
+const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true })
+const addButton = (page: Page) => button(page, 'Adicionar propriedade')
+const editButton = (page: Page) => button(page, 'Editar cabeçalho e modelos')
+const value = (page: Page, name: string) => button(page, 'Editar valor de ' + name)
+const dialog = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
+const header = (page: Page) => page.locator('.paper .property-header')
+const propertyMenu = (page: Page) => page.getByRole('group', { name: 'Opções da propriedade', exact: true })
+
+async function add(page: Page, name: string, text: string, kind: 'text' | 'date' | 'number' | 'checkbox' = 'text') {
+  await addButton(page).click()
+  const form = dialog(page, 'Adicionar propriedade')
+  await form.getByLabel('Nome da propriedade', { exact: true }).fill(name)
+  await form.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption(kind)
+  if (kind !== 'checkbox') await form.getByLabel('Valor', { exact: true }).fill(text)
+  await button(form, 'Salvar').click()
+  await expect(form).toBeHidden()
+  await expect(button(page, 'Editar propriedade ' + name)).toBeVisible()
+}
+
+async function hideOnPage(page: Page, hidden: boolean) {
+  await editButton(page).click()
+  const form = dialog(page, 'Editar cabeçalho')
+  await form.getByRole('checkbox', { name: 'Ocultar propriedades só nesta nota' }).setChecked(hidden)
+  await button(form, 'Salvar cabeçalho').click()
+  await expect(form).toBeHidden()
+}
+
+async function plugin(page: Page, enabled: boolean) {
+  await button(page, 'Ferramentas').click()
+  await button(page, 'Preferências').click()
+  const preferences = dialog(page, 'Preferências')
+  await preferences.locator('.plugin-preferences > summary').click()
+  await preferences.getByRole('switch', { name: 'Propriedades', exact: true }).setChecked(enabled)
+  await button(preferences, 'Salvar').click()
+  await expect(preferences).toBeHidden()
+}
+
+test('o glifo segue a propriedade entre notas e modelos e pode voltar ao padrão do tipo', async ({ page }) => {
+  await add(page, 'Intérprete', 'Ana')
+  const glyph = button(page, 'Opções da propriedade Intérprete')
+  const picker = dialog(page, 'Escolher glifo')
+  const choose = async (name: string) => {
+    await button(propertyMenu(page), 'Escolher glifo…').click()
+    await picker.getByRole('radio', { name, exact: true }).check()
+    await button(picker, 'Aplicar').click()
+    await expect(picker).toBeHidden()
+  }
+  await glyph.click({ button: 'right' })
+  await choose('Pessoa')
+  await expect(glyph.locator('svg')).toHaveClass(/lucide-user-round/)
+  await editButton(page).click()
+  await button(dialog(page, 'Editar cabeçalho'), 'Modelos').click()
+  await expect(dialog(page, 'Editar cabeçalho').locator('.property-preview .lucide-user-round')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(glyph.locator('svg')).toHaveClass(/lucide-user-round/)
+  await treeRow(page, 'ArcoVerde').click()
+  await add(page, 'INTERPRETE', 'Bia')
+  const second = button(page, 'Opções da propriedade INTERPRETE')
+  await expect(second.locator('svg')).toHaveClass(/lucide-user-round/)
+  await second.press('Enter')
+  await expect(button(propertyMenu(page), 'Ver notas com esta propriedade')).toBeFocused()
+  await choose('Automático por tipo')
+  await treeRow(page, 'Artigo 5º').click()
+  await expect(glyph.locator('svg')).toHaveClass(/lucide-type/)
+  await expect(value(page, 'Intérprete')).toHaveText('Ana')
+})
+
+test('o menu encontra a propriedade, o valor exato ou apenas as linhas vazias em toda a biblioteca', async ({ page }) => {
+  await page.evaluate(async () => {
+    const api = window.desktop
+    const id = (await api.preferences()).lastPageId!
+    let state = await api.headers()
+    for (const [title, author] of [['', 'José'], ['Oculta', 'JOSE'], ['Outro', 'José Silva'], ['Rascunho', '']]) {
+      const pageId = title ? (await api.create('page', null, title, 'Teste')).id : id
+      state = await api.updateHeaders(state.revision, { type: 'page', pageId, layout: {
+        hidden: title === 'Oculta', fields: [
+          { kind: 'name' }, { kind: 'text', name: 'Autor', value: author },
+          { kind: 'checkbox', name: 'Finalizado', value: String(!title) },
+        ],
+      } })
+    }
+  })
+  await page.reload()
+  const search = page.getByRole('search', { name: 'Busca', exact: true })
+  const results = search.getByRole('list', { name: 'Resultados da busca' }).getByRole('button')
+  const exact = search.getByRole('checkbox', { name: 'Valor exato' })
+  await button(page, 'Editar propriedade Autor').click({ button: 'right' })
+  await button(propertyMenu(page), 'Ver notas com esta propriedade').click()
+  await expect(results).toHaveCount(4)
+  await expect(exact).not.toBeChecked()
+  await search.getByLabel('Onde buscar').selectOption('tabs')
+  await expect(results).toHaveCount(1)
+  await value(page, 'Autor').click({ button: 'right' })
+  await button(propertyMenu(page), 'Ver notas com este valor').click()
+  await expect(search.getByLabel('Onde buscar')).toHaveValue('library')
+  await expect(exact).toBeChecked()
+  await expect(results).toHaveCount(2)
+  await expect(results.filter({ hasText: 'Oculta' })).toHaveCount(1)
+  await exact.uncheck()
+  await expect(results).toHaveCount(3)
+  const checkbox = header(page).getByRole('checkbox', { name: 'Finalizado' })
+  await checkbox.click({ button: 'right' })
+  await button(propertyMenu(page), 'Ver notas com este valor').click()
+  await expect(results).toHaveCount(1)
+  await expect(results).toContainText('Finalizado · Sim')
+  await expect(checkbox).toBeChecked()
+  await value(page, 'Autor').press('Shift+F10')
+  await button(propertyMenu(page), 'Ver notas com esta propriedade').click()
+  await results.filter({ hasText: 'Rascunho' }).click()
+  await expect(value(page, 'Autor')).toHaveText('Sem valor')
+  await button(page, 'Opções da propriedade Autor').click()
+  await button(propertyMenu(page), 'Ver notas com esta propriedade vazia').click()
+  await expect(exact).toBeChecked()
+  await expect(results).toHaveCount(1)
+  await expect(results).toContainText('Rascunho')
+})
+
+test('a barra do cabeçalho adiciona e edita propriedades e exige confirmação antes de remover', async ({ page }) => {
+  const original = await page.evaluate(async () => {
+    const api = window.desktop
+    const id = (await api.preferences()).lastPageId!
+    return { id, note: await api.readPage(id) }
+  })
+  await add(page, 'Fonte', 'Capítulo 1')
+  await add(page, 'Pontos', '9,5', 'number')
+  await add(page, 'Prazo', '2028-02-29', 'date')
+  await add(page, 'Revisado', '', 'checkbox')
+  await expect(value(page, 'Pontos')).toHaveText('9,5')
+  await expect(value(page, 'Prazo')).toHaveText('29/02/2028')
+  const reviewed = header(page).getByRole('checkbox', { name: 'Revisado' })
+  await expect(reviewed).not.toBeChecked()
+  await reviewed.click()
+  await expect(reviewed).toBeChecked()
+
+  await value(page, 'Fonte').click()
+  const edit = dialog(page, 'Editar propriedade')
+  await edit.getByLabel('Valor', { exact: true }).fill('Lei: artigo 5º')
+  await button(edit, 'Salvar').click()
+  await expect(value(page, 'Fonte')).toHaveText('Lei: artigo 5º')
+  await button(page, 'Editar propriedade Fonte').click()
+  await button(edit, 'Remover propriedade').click()
+  await expect(edit.getByRole('listitem')).toHaveText('Fonte')
+  await button(edit, 'Voltar').click()
+  await button(edit, 'Cancelar').click()
+  await expect(value(page, 'Fonte')).toHaveText('Lei: artigo 5º')
+  await button(page, 'Editar propriedade Fonte').click()
+  await button(edit, 'Remover propriedade').click()
+  await button(edit, 'Confirmar alteração').click()
+  await expect(edit).toBeHidden()
+  await expect(value(page, 'Fonte')).toHaveCount(0)
+  await page.reload()
+  await expect(reviewed).toBeChecked()
+  await expect(value(page, 'Fonte')).toHaveCount(0)
+  await expect(value(page, 'Prazo')).toHaveText('29/02/2028')
+  expect(await page.evaluate(id => window.desktop.readPage(id), original.id)).toEqual(original.note)
+})
+
+test('a alça arrasta uma propriedade sobre a data e as setas do diálogo movem o nome da nota', async ({ page }) => {
+  await add(page, 'Autor', 'Beatriz')
+  const title = header(page).locator('.page-name')
+  const date = header(page).locator('time.page-created-at')
+  const author = header(page).locator('.note-property')
+  const grip = author.locator('[data-header-grip]')
+  await author.hover()
+  await expect(grip).toHaveAttribute('aria-label', 'Arrastar Autor')
+  await grip.dragTo(date)
+  await expect(header(page).locator('.page-name + .note-property + time.page-created-at')).toBeVisible()
+  await expect(value(page, 'Autor')).toHaveText('Beatriz')
+  await editButton(page).click()
+  const form = dialog(page, 'Editar cabeçalho')
+  await expect(button(form, 'Mover para cima · Nome da nota')).toBeDisabled()
+  await button(form, 'Mover para baixo · Nome da nota').click()
+  await expect(button(form, 'Mover para cima · Autor')).toBeDisabled()
+  await button(form, 'Salvar cabeçalho').click()
+  await expect(form).toBeHidden()
+  await page.reload()
+  await expect(header(page).locator('.note-property + .page-name + time.page-created-at')).toBeVisible()
+  await expect(title).toHaveText('Artigo 5º')
+  await expect(value(page, 'Autor')).toHaveText('Beatriz')
+})
+
+test('a alça leva um campo ao topo pela margem, desce até o fim e volta acima do primeiro campo', async ({ page }) => {
+  await add(page, 'Autor', 'Beatriz')
+  await add(page, 'Disciplina', 'História')
+  const area = header(page)
+  const grip = (name: string) => area.getByRole('img', { name: 'Arrastar ' + name, exact: true })
+  const first = area.locator('[data-header-grip]').first()
+  const last = area.locator('[data-header-grip]').last()
+  await grip('Autor').dragTo(area, { targetPosition: { x: 80, y: 8 } })
+  await expect(first).toHaveAttribute('aria-label', 'Arrastar Autor')
+  await grip('Autor').dragTo(grip('Disciplina'))
+  await expect(last).toHaveAttribute('aria-label', 'Arrastar Autor')
+  const start = (await grip('Autor').boundingBox())!
+  const top = (await first.boundingBox())!
+  const x = start.x + start.width / 2
+  await page.mouse.move(x, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x, top.y - 6, { steps: 10 })
+  await page.mouse.move(x, top.y - 7)
+  await expect(first).toHaveAttribute('data-over', 'before')
+  await page.mouse.up()
+  await expect(first).toHaveAttribute('aria-label', 'Arrastar Autor')
+  await grip('Disciplina').dragTo(value(page, 'Autor'))
+  await expect(first).toHaveAttribute('aria-label', 'Arrastar Disciplina')
+  await page.reload()
+  await expect(first).toHaveAttribute('aria-label', 'Arrastar Disciplina')
+  await expect(area.locator('[data-header-grip]').nth(1)).toHaveAttribute('aria-label', 'Arrastar Autor')
+  await expect(value(page, 'Autor')).toHaveText('Beatriz')
+  await expect(value(page, 'Disciplina')).toHaveText('História')
+})
+
+test('no editor do cabeçalho a primeira posição aceita o arraste sobre a área de arquivo', async ({ page }) => {
+  await editButton(page).click()
+  const form = dialog(page, 'Editar cabeçalho')
+  await button(form, 'Texto').click()
+  await form.getByLabel('Texto do cabeçalho').fill('Capa [arquivo]:\n@nome\nAutor: Beatriz')
+  await button(form, 'Campos').click()
+  await form.getByRole('img', { name: 'Arrastar Autor' }).dragTo(form.locator('.material-drop'))
+  await expect(button(form, 'Mover para cima · Autor')).toBeDisabled()
+  await button(form, 'Salvar cabeçalho').click()
+  await expect(form).toBeHidden()
+  await expect(header(page).locator('[data-header-grip]').first()).toHaveAttribute('aria-label', 'Arrastar Autor')
+  await expect(value(page, 'Autor')).toHaveText('Beatriz')
+})
+
+test('a segunda linha sobe sobre a primeira visível sem deslocar o campo oculto no início', async ({ page }) => {
+  await editButton(page).click()
+  const form = dialog(page, 'Editar cabeçalho')
+  await button(form, 'Texto').click()
+  await form.getByLabel('Texto do cabeçalho').fill('@tags\n@nome\nAutor: Beatriz\n@data')
+  await button(form, 'Salvar cabeçalho').click()
+  await expect(form).toBeHidden()
+  const area = header(page)
+  await area.getByRole('img', { name: 'Arrastar Autor' }).dragTo(area.locator('.page-name'))
+  await expect(area.locator('.note-property + .page-name')).toBeVisible()
+  await editButton(page).click()
+  await button(form, 'Texto').click()
+  await expect(form.getByLabel('Texto do cabeçalho')).toHaveValue('@tags\nAutor: Beatriz\n@nome\n@data')
+})
+
+test('ocultar propriedades só nesta nota é independente da visibilidade geral no menu Cabeçalho', async ({ page }) => {
+  await add(page, 'Autor', 'Ana')
+  await hideOnPage(page, true)
+  await expect(value(page, 'Autor')).toBeHidden()
+  await expect(addButton(page)).toBeHidden()
+  await treeRow(page, 'ArcoVerde').click()
+  await add(page, 'Autor', 'Bruno')
+  await expect(value(page, 'Autor')).toHaveText('Bruno')
+  const controls = headerControls(page)
+  const toggle = page.getByRole('group', { name: 'Cabeçalho', exact: true })
+    .getByRole('checkbox', { name: 'Mostrar propriedades', exact: true })
+  await controls.button.click()
+  await toggle.uncheck()
+  await expect(value(page, 'Autor')).toBeHidden()
+  await page.reload()
+  await expect(editButton(page)).toBeVisible()
+  await controls.button.click()
+  await expect(toggle).not.toBeChecked()
+  await toggle.check()
+  await expect(value(page, 'Autor')).toHaveText('Bruno')
+  await treeRow(page, 'Artigo 5º').click()
+  await expect(header(page).locator('.page-name')).toHaveText('Artigo 5º')
+  await expect(value(page, 'Autor')).toBeHidden()
+  await hideOnPage(page, false)
+  await expect(value(page, 'Autor')).toHaveText('Ana')
+})
+
+test('desativar o plugin preserva o cabeçalho básico e reativá-lo recupera os valores após reabrir', async ({
+  page, app, dataDir,
+}) => {
+  await add(page, 'Matéria', 'Constitucional')
+  await plugin(page, false)
+  await expect(editButton(page)).toBeHidden()
+  await expect(value(page, 'Matéria')).toBeHidden()
+  await expect(page.locator('.paper .page-name')).toHaveText('Artigo 5º')
+  await expect(page.locator('.paper time.page-created-at')).toBeVisible()
+  const stopped = app.waitForEvent('close')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+  await stopped
+  const reopened = await launch(dataDir)
+  try {
+    const win = await reopened.firstWindow()
+    await expect(win.locator('.paper .page-name')).toHaveText('Artigo 5º')
+    await expect(addButton(win)).toBeHidden()
+    await plugin(win, true)
+    await expect(value(win, 'Matéria')).toHaveText('Constitucional')
+    await win.reload()
+    await expect(value(win, 'Matéria')).toHaveText('Constitucional')
+    await expect(header(win).locator('.page-name')).toHaveText('Artigo 5º')
+    await expect(header(win).locator('time.page-created-at')).toBeVisible()
+  } finally { await reopened.close() }
+})

@@ -1,0 +1,89 @@
+.popup.precision-speed {
+  inset: auto;
+  margin: 0;
+  padding: 12px;
+  width: min(240px, calc(100vw - 12px));
+  color: var(--text);
+  font: 500 13px/1.4 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.precision-speed strong { display: block; font-size: 13px; margin: 0 1px 10px }
+.precision-fine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px;
+  margin-bottom: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.precision-fine output { font-size: 16px; color: var(--accent); font-weight: 650 }
+.precision-fine button { width: 35px; font-size: 19px }
+.precision-speed button { border-radius: 5px; height: 31px }
+.precision-speed [aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+.precision-rates {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.precision-speed > span:not([hidden]) {
+  display: block;
+  margin: 9px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.precision-reset { color: var(--accent); width: 100%; margin-top: 7px }
+.precision-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 5px;
+  font: 500 12px/1.4 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  color: var(--text);
+  border-top: 1px solid var(--line);
+  user-select: none;
+}
+.animation-card .precision-controls {
+  max-width: 300px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.animation-card:has(.precision-controls) canvas { image-rendering: pixelated }
+.animation-card > img[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.precision-controls button {
+  min-width: 25px;
+  padding: 4px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.precision-controls button svg { width: 15px; height: 15px; vertical-align: middle; pointer-events: none }
+.precision-controls .precision-rate {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.precision-time { margin: 0 4px }
+.precision-frame { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--muted) }
+@media print {
+  .precision-controls, .precision-speed { display: none }
+}
+
+/* Keep the note's combined editing and media menu usable on smaller displays. */
+.precision-actions { display: contents }
+.popup:has(> .precision-actions) > .menu-item, .precision-actions .menu-item { padding-block: 6px }
+:is(.precision-actions, .youtube-size-menu) .menu-item[aria-keyshortcuts] kbd {
+  flex: none;
+  min-width: 21px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--text);
+  font: 600 13px/17px Inter, sans-serif;
+  text-align: center;
+}

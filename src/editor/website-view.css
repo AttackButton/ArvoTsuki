@@ -1,0 +1,154 @@
+.website-card {
+  box-sizing: border-box;
+  width: 100%;
+  margin: .65em 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font: .86rem/1.4 Inter, sans-serif;
+}
+.website-card [hidden] { display: none }
+.website-card figcaption, .website-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .55rem;
+  padding: .45rem .65rem;
+}
+.website-card figcaption strong, .website-domain {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.website-domain { color: var(--muted); font-size: .8rem }
+.website-card figcaption strong { max-width: 100% }
+.website-nav {
+  gap: .15rem;
+  background: var(--side);
+  border-block: 1px solid var(--line);
+  padding: .25rem .5rem;
+}
+.website-nav button {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  border-radius: 4px;
+  min-height: 1.8rem;
+  min-width: 1.8rem;
+}
+.website-nav svg {
+  width: 1.12rem;
+  height: 1.12rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.website-nav button:disabled { opacity: .35 }
+.website-nav input {
+  flex: 1 1 7rem;
+  min-width: 0;
+  margin-left: .4rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--field);
+  padding: .32rem .5rem;
+  font: .8rem/1.35 Inter, sans-serif;
+  color: var(--text);
+  user-select: text;
+}
+.website-nav .website-go { font: inherit; color: var(--accent) }
+.website-card .media-file-status:not([hidden]) { padding-block: .45rem }
+.website-card .website-viewport { width: 100%; background: white }
+.website-card:fullscreen .website-viewport { flex: 1; min-height: 0 }
+@media screen {
+  .website-card:not(:has(.website-viewport)) {
+    /* Stop at the natural width of the caption. Long URLs can ellipsize
+       at the default width and never force the note to grow. */
+    --card-default: 560px;
+    width: fit-content;
+    min-width: min(100%, max(320px, var(--object-width, var(--card-default))));
+    max-width: min(100%, max(var(--card-default), var(--object-width, 0px)));
+    & figcaption, & .media-file-actions { flex-wrap: nowrap }
+    & .media-file-actions { flex: none; white-space: nowrap }
+    :where(.tiptap[contenteditable=true]) & > .object-handles { display: block }
+    & .object-handle:not(.resize-width) { display: none }
+    & .resize-measure { top: 50%; bottom: auto; transform: translateY(-50%) }
+    /* When the note itself is narrow, reserve room for the address.
+       Let the card follow its parent until the full controls fit again. */
+    &[data-compact] {
+      width: 100%;
+      container: compact-site / inline-size;
+      & .website-domain, & .object-handles { display: none }
+      & .media-file-actions button:not(:first-child) { font-size: 0 }
+      & .media-file-actions button::before { font-size: 1.2rem; line-height: 1 }
+      & .card-fullscreen::before { content: '⛶' }
+      & .website-external::before { content: '↗' }
+    }
+  }
+  @container compact-site (width < 22rem) {
+    .website-card[data-compact] figcaption::before { display: none }
+    .website-card[data-compact] .media-file-actions button:first-child {
+      font-size: 0;
+      &::before { content: '▣' }
+    }
+  }
+  .website-card:not([data-fullscreen]) figcaption { padding-right: 16px }
+  /* The guest owns both scrollbars, including their entire hit area.
+     Keep the width grip in the header and the other two below the viewport. */
+  .website-card:has(.website-viewport):not([data-fullscreen]) {
+    padding-bottom: 17px;
+    & .object-handle.resize-width { top: 1.25rem }
+  }
+}
+@media print {
+  .website-card :is(.website-viewport, .website-nav, button, .media-file-status) { display: none }
+  .website-card figcaption strong { white-space: normal; overflow-wrap: anywhere }
+}
+.website-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: clip;
+}
+.website-layer webview {
+  display: flex;
+  pointer-events: auto;
+  position: absolute;
+  background: white;
+}
+.reading-body:fullscreen {
+  background: var(--panel);
+  zoom: calc(1 / var(--page-zoom, 1));
+  visibility: hidden;
+}
+.paper .reading-body:fullscreen .tiptap {
+  container-type: normal;
+  overflow: visible;
+}
+.reading-body:fullscreen .website-layer[data-fullscreen],
+.reading-body:fullscreen .website-card[data-fullscreen] {
+  visibility: visible;
+  position: fixed;
+  inset: 0;
+  width: 100% !important;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.reading-body:fullscreen .website-card[data-fullscreen] {
+  display: flex;
+  flex-direction: column;
+}
+.reading-body:fullscreen .website-card[data-fullscreen] .website-viewport { flex: 1; min-height: 0 }
+.reading-body:fullscreen .website-card .object-handles { display: none }
+@media print {
+  .website-layer { display: none }
+}
+.reading-body:has(.object-handles[data-resizing]) .website-layer webview {
+  pointer-events: none;
+}

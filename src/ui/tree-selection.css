@@ -1,0 +1,114 @@
+.tree-row:hover {
+  background: var(--hover);
+}
+/* A single row is already the anchor for Ctrl and Shift. Reserve the
+ * accent and check marks for a group, independently of the open page. */
+.tree-row[aria-selected='true']:not(.group-selected, .inside) {
+  background: color-mix(in srgb, var(--green) 10%, var(--side));
+}
+.tree-row.group-selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tree-row.group-selected .file {
+  color: var(--accent);
+}
+.tree-selection-check {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+  color: var(--accent);
+}
+.tree-row > .tree-selection-check {
+  margin-inline-start: auto;
+  margin-inline-end: 2px;
+}
+[data-highlight-page='true'] .tree-row[aria-current='page'] {
+  font-weight: 620;
+}
+[data-highlight-page='true'] .tree-row[aria-current='page'][aria-selected='false']:not(.inside) {
+  background-color: color-mix(in srgb, var(--green) 5%, var(--side));
+}
+[data-highlight-page='true'] .tree-row[aria-current='page']::after {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--green);
+  content: '';
+  pointer-events: none;
+}
+.tree-current-icon {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+  margin-inline-end: 3px;
+  color: color-mix(in srgb, var(--green) 90%, var(--side));
+}
+.tree-current-icon svg,
+.menu-item .tree-current-icon svg {
+  color: inherit;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+.tree-row {
+  user-select: none;
+}
+.tree-namesake {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.tree-row > input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  user-select: text;
+}
+.tree-row:has(> [role=alert]) {
+  flex-wrap: wrap;
+  height: auto;
+}
+.tree-row > [role=alert] {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  white-space: normal;
+}
+.icon-color-target {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.swatches.icon-swatches {
+  grid-template-columns: repeat(8, 25px);
+  justify-content: start;
+  padding: 3px;
+}
+.icon-color-custom {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+}
+.icon-color-custom input[type=color] {
+  height: 36px;
+  width: 100%;
+  padding: 3px;
+  cursor: pointer;
+}
+.icon-color-default {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 0;
+  color: var(--accent);
+}

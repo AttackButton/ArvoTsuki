@@ -1,0 +1,64 @@
+.property-web-reader {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  color: var(--text);
+}
+.property-web-actions, .property-web-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.property-web-actions { flex-wrap: wrap; }
+.property-web-actions button, .property-web-nav button[type=submit] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.property-web-actions button:hover, .property-web-nav button[type=submit]:hover { background: var(--hover); }
+.property-web-nav .tool { min-width: 24px; width: 24px; height: 26px; padding: 3px; }
+.property-web-nav input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--field);
+}
+.property-web-guest {
+  position: relative;
+  flex: 1 0 260px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  border-radius: 7px;
+}
+.property-web-guest.is-episode { flex: 0 0 154px; }
+.property-web-guest webview {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  background: white;
+}
+.property-web-reader iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  border: 0;
+  border-radius: 7px;
+  background: black;
+}
+.property-web-reader > p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.property-web-reader > p[role=alert] { color: var(--danger); }

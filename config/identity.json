@@ -1,0 +1,7 @@
+{
+  "internalName": "folio",
+  "applicationId": "app.arvotsuki.folio",
+  "profileDirectory": "folio-local",
+  "protocol": "folio-local",
+  "environmentPrefix": "FOLIO_LOCAL"
+}

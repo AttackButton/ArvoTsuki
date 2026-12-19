@@ -1,0 +1,50 @@
+dialog:has(.object-size-form) { width: min(448px, 90vw) }
+.object-size-form .object-dimensions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+  gap: 9px;
+}
+.object-size-form label { margin-top: 0; min-width: 0 }
+.object-measure {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.object-measure input { padding-inline-end: 30px }
+.object-unit {
+  position: absolute;
+  right: 10px;
+  align-self: center;
+  color: var(--faint);
+  opacity: .8;
+  pointer-events: none;
+  user-select: none;
+}
+.object-size-form .object-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.object-presets button {
+  color: var(--accent);
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+.object-presets button[aria-pressed] {
+  border: 1px solid color-mix(in srgb, var(--muted) 20%, var(--line));
+}
+.object-presets button[aria-pressed]:hover { border-color: var(--muted) }
+.object-presets button[aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.object-presets .object-reset {
+  padding-inline: 3px;
+  margin-inline-start: auto;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.object-presets .object-reset:hover { text-decoration-color: currentColor }

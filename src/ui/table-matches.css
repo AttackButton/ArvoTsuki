@@ -1,0 +1,61 @@
+dialog:has(.table-matches, .match-review) {
+  width: min(540px, 92vw);
+}
+.table-matches .table-dimensions label {
+  margin: 0;
+  min-width: 0;
+}
+.match-preview {
+  margin: 16px 0;
+  font-size: 13px;
+}
+.match-hint,
+.match-preview span,
+.match-review li div,
+.match-review p:last-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.match-hint { margin: 8px 0 0 }
+.match-preview ul,
+.match-review ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: min(170px, 20vh);
+  overflow: auto;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.match-preview li,
+.match-review li {
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.match-preview li + li,
+.match-review li + li {
+  border-top: 1px solid var(--line);
+}
+.match-preview li {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+.match-preview mark {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.match-review { line-height: 1.55 }
+.match-review ul { max-height: 35vh }
+.match-review li strong,
+.match-review p:nth-child(2) strong {
+  display: block;
+  color: var(--danger);
+}
+@media (max-width: 520px) {
+  .table-matches .table-dimensions,
+  .match-preview li { grid-template-columns: 1fr }
+}

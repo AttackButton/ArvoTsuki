@@ -1,0 +1,58 @@
+.image-resize-controls {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+}
+.image-resize-controls .resize-measure {
+  position: fixed;
+  white-space: nowrap;
+}
+.image-resize-handle {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  min-inline-size: 0;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.image-resize-handle.resize-width {
+  right: 0;
+  top: 50%;
+  width: 9px;
+  height: 23px;
+  transform: translate(50%, -50%);
+  cursor: ew-resize;
+}
+.image-resize-handle.resize-height {
+  left: 50%;
+  bottom: 0;
+  width: 23px;
+  height: 9px;
+  transform: translate(-50%, 50%);
+  cursor: ns-resize;
+}
+.image-resize-handle.resize-corner {
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  transform: translate(50%, 50%);
+  cursor: nwse-resize;
+  background: repeating-linear-gradient(135deg, var(--panel) 0 2px, var(--accent) 2px 3px);
+}
+[data-short] > .image-resize-handle.resize-width {
+  height: 9px;
+  top: min(50%, 100% - 12px);
+}
+[data-narrow] > .image-resize-handle.resize-height {
+  width: 9px;
+  left: min(50%, 100% - 12px);
+}
+@media screen {
+  .paper .tiptap img[data-page-image] { min-width: var(--image-minimum-width, 0) }
+}
+@media print {
+  .image-resize-controls { display: none }
+}

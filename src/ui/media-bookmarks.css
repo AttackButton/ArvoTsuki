@@ -1,0 +1,51 @@
+dialog:has(.media-bookmarks) {
+  width: min(530px, 92vw);
+}
+.media-bookmarks ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: min(55vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.media-bookmarks li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+}
+.media-bookmarks li + li {
+  border-top: 1px solid var(--line);
+}
+.media-bookmark-seek {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 5px;
+  text-align: start;
+}
+.media-bookmark-seek strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  min-width: 5ch;
+}
+.media-bookmark-seek span {
+  flex: 1 1 9em;
+}
+.media-bookmark-seek,
+.media-bookmark-target,
+.media-bookmarks [role='alert'] {
+  overflow-wrap: anywhere;
+}
+.media-bookmarks .dialog-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.media-bookmarks .dialog-actions [role='status'] {
+  color: var(--green);
+  margin-inline-end: auto;
+}

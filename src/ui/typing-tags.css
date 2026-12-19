@@ -1,0 +1,50 @@
+.inline-tag {
+  cursor: pointer;
+  display: inline;
+  color: color-mix(in srgb, var(--tag-color) 52%, var(--text));
+  background: color-mix(in srgb, var(--tag-color) 16%, var(--bg));
+  border-radius: .32em;
+  padding: .05em .25em;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+.inline-tag:hover { text-decoration: underline }
+.inline-tag.ProseMirror-selectednode { outline: 2px solid var(--accent) }
+.inline-tag[data-missing] { color: inherit; background: none; cursor: text; padding: 0 }
+.typing-tags, .typing-math {
+  position: fixed;
+  z-index: 21;
+  width: min(356px, calc(100vw - 12px));
+  padding: 6px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 5px 20px #0004;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.typing-tags button, .typing-math > button, .typing-tag-title, .typing-tag-title strong, .typing-tag-title label {
+  display: flex; gap: 7px; align-items: center;
+}
+.typing-tag-title { justify-content: space-between; padding: 4px 6px 7px; margin-bottom: 3px; border-bottom: 1px solid var(--faint-line) }
+.typing-tag-title strong { color: var(--accent) }
+.typing-tag-title label { cursor: pointer; font-size: 12px }
+.typing-tag-title input { margin: 0; accent-color: var(--accent) }
+.typing-tags button, .typing-math > button { padding: 6px; border-radius: 5px; width: 100%; text-align: left; overflow-wrap: anywhere }
+.typing-tags button svg { flex: none }
+.typing-tags button[aria-selected=true], .typing-tags button:hover, .typing-math > button:hover { background: var(--accent-soft) }
+.typing-tags small, .typing-math small { display: block; padding: 6px; font-size: 12px; color: var(--muted) }
+.typing-math-preview { overflow: auto; padding: 6px; max-height: 20vh; text-align: center }
+.suggestion-cycle {
+  position: sticky; bottom: -6px; padding-block: 4px; margin-top: 3px;
+  border-top: 1px solid var(--line); background: var(--panel);
+}
+.suggestion-cycle button {
+  display: flex; align-items: center; width: 100%; gap: 7px;
+  padding: 5px 6px; border-radius: 5px; font-size: 12px; color: var(--accent);
+}
+.suggestion-cycle button:hover { background: var(--accent-soft) }
+.suggestion-cycle kbd, .typing-math kbd { margin-inline-start: auto; font: inherit; color: var(--muted) }
+.suggestion-cycle small { display: block; padding: 6px; font-size: 12px; color: var(--muted) }

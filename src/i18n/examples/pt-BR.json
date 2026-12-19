@@ -1,0 +1,8 @@
+{
+  "notebook": "Exemplos do {app}",
+  "start": "Comece por aqui",
+  "folder": "Modelos",
+  "list": "Exemplo de lista",
+  "welcome": "Este caderno de exemplo vem com o **{app}**. Você pode editar suas duas notas para experimentar o aplicativo.\n\n## Experimente uma lista\n\nUse **Ctrl+clique** em [Exemplo de lista]({listLink}) para abrir a nota no subcaderno **Modelos**. Marque uma tarefa ou acrescente uma pergunta ao roteiro de leitura.\n\n## Crie sua primeira nota\n\nPara criar seu caderno no primeiro nível, clique no espaço vazio da árvore e depois em **Novo caderno**. Dê um nome ao caderno. Com ele selecionado, clique em **Nova nota** para começar a escrever.\n\nQuando quiser retirar estes exemplos, clique com o botão direito em **Exemplos do {app}** e escolha a opção de exclusão.\n",
+  "tasks": "Esta nota é um modelo de lista para uma leitura. Para experimentar, substitua a pergunta abaixo por uma sua.\n\n## Roteiro de leitura\n\n1. Antes de ler\n   - O que quero descobrir neste capítulo?\n2. Depois de ler\n   - Qual trecho responde à minha pergunta?\n   - Como eu explicaria essa ideia em duas frases?\n\n## Tarefas\n\n- [ ] Escolher um capítulo.\n- [ ] Registrar uma passagem para reler.\n"
+}

@@ -1,0 +1,5 @@
+{
+  "profiles": ["ArvoTsuki", "Notarium"],
+  "environmentPrefixes": ["ARVOTSUKI", "NOTARIUM"],
+  "protocols": ["arvotsuki", "notarium"]
+}

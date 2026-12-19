@@ -1,0 +1,48 @@
+import { expect, test } from './studyFixture'
+import { treeRow } from './tree'
+
+test('a nota pode substituir a incorporação de sites e PDFs e voltar a seguir as preferências', async ({ page }) => {
+  const open = page.getByRole('button', { name: 'Opções da nota', exact: true })
+  const action = page.getByRole('button', { name: 'Incorporação de sites e PDFs…' })
+  const note = page.getByRole('dialog', { name: 'Incorporação de sites e PDFs' })
+  const sites = note.getByRole('combobox', { name: 'Sites' })
+  const pdfs = note.getByRole('combobox', { name: 'PDFs' })
+  const save = note.getByRole('button', { name: 'Salvar' })
+  await open.click()
+  await action.click()
+  await expect(sites).toHaveValue('default')
+  await expect(pdfs).toHaveValue('default')
+  await sites.selectOption('embed')
+  await pdfs.selectOption('link')
+  await save.click()
+  await expect(note).toBeHidden()
+  await page.reload()
+
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
+  await page.getByRole('button', { name: 'Preferências', exact: true }).click()
+  const prefs = page.getByRole('dialog', { name: 'Preferências' })
+  await prefs.getByRole('searchbox').fill('embed')
+  const globalSites = prefs.getByLabel('Incorporar sites ao colar links')
+  const globalPdfs = prefs.getByLabel('Incorporar PDFs ao colar links')
+  await expect(globalSites).not.toBeChecked()
+  await expect(globalPdfs).toBeChecked()
+  await globalSites.check()
+  await globalPdfs.uncheck()
+  await prefs.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(prefs).toBeHidden()
+  await page.reload()
+
+  await treeRow(page, 'Artigo 5º').click({ button: 'right' })
+  await action.click()
+  await expect(sites).toHaveValue('embed')
+  await expect(pdfs).toHaveValue('link')
+  await expect(sites.locator('[value="default"]')).toHaveText('Usar padrão (incorporar)')
+  await expect(pdfs.locator('[value="default"]')).toHaveText('Usar padrão (manter como link)')
+  await sites.selectOption('default')
+  await pdfs.selectOption('default')
+  await save.click()
+  await expect(note).toBeHidden()
+  expect(await page.evaluate(() => window.desktop.preferences())).toMatchObject({
+    pasteWebsiteCards: true, pastePdfCards: false, previewPdf: true, pageEmbedOverrides: {},
+  })
+})

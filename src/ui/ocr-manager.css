@@ -1,0 +1,58 @@
+dialog:has(> .ocr-manager) {
+  width: min(670px, 94vw);
+  max-height: 90vh;
+}
+.ocr-manager {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ocr-note-name {
+  display: block;
+  color: var(--accent);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ocr-manager p { margin: 10px 0; line-height: 1.5 }
+.ocr-manager p:not(.danger) { color: var(--muted) }
+.ocr-manager p:empty, .ocr-manager ul:empty, .ocr-manager .ocr-enable:empty { display: none }
+.ocr-filters, .ocr-enable, .ocr-manager li, .ocr-manager label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ocr-manager button, .ocr-manager select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  background: var(--field);
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.ocr-manager button[aria-pressed=true], .ocr-manager li button {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ocr-manager button:enabled:hover { background: var(--hover) }
+.ocr-manager button:disabled { opacity: .6; cursor: default }
+.ocr-manager ul {
+  margin: 12px 0;
+  padding: 0;
+  max-height: 42vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+}
+.ocr-manager li { padding: 10px 4px }
+.ocr-manager li + li { border-top: 1px solid var(--faint-line) }
+.ocr-manager label { flex: 1 1 180px; flex-wrap: nowrap; min-width: 0; cursor: pointer; margin: 0 }
+.ocr-manager label > span { min-width: 0 }
+.ocr-manager label > img, .ocr-manager label > svg { width: 44px; height: 40px; object-fit: contain; flex: none; color: var(--muted) }
+.ocr-manager label > svg { padding: 7px }
+.ocr-manager label strong { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: 13px }
+.ocr-manager label small { display: block; color: var(--muted); margin-top: 3px; font-size: 12px }
+.ocr-manager button svg { width: 15px; height: 15px }
+.ocr-manager .dialog-actions { flex-wrap: wrap }
+.ocr-manager .dialog-actions button:not(.cancel) { color: var(--danger); margin-right: auto }

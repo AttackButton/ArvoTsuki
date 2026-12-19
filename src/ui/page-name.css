@@ -1,0 +1,48 @@
+.page-name {
+  margin: 0 0 20px;
+  color: var(--text);
+  font: 620 24px/1.25 Inter, sans-serif;
+  letter-spacing: -0.035em;
+}
+.page-name:has(+ .page-created-at, + .page-library-path) {
+  margin-bottom: 4px;
+}
+.page-name h1 {
+  margin: 0;
+  font: inherit;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.page-name button,
+.page-name input {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+}
+.page-name button {
+  overflow-wrap: anywhere;
+  cursor: text;
+  user-select: text;
+}
+.page-name input {
+  width: 100%;
+}
+.page-name input:focus,
+.page-name button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+.page-name p {
+  margin: 5px 0;
+  color: var(--danger);
+  font: 400 12px/1.5 Inter, sans-serif;
+  letter-spacing: normal;
+}

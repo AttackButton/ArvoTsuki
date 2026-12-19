@@ -1,0 +1,85 @@
+.page-tags, .tag-entry-assigned {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.page-tags { margin: 0 0 16px }
+.paper :is(.page-library-path, .page-created-at, .page-name):has(+ .page-tags) { margin-bottom: 9px }
+.tag-entry-assigned { max-height: 18vh; overflow: auto; padding: 2px }
+.page-tag, .page-tags-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: 500 12px/1.4 Inter, sans-serif;
+  max-width: min(100%, 340px);
+  min-height: 25px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: var(--field);
+  color: var(--text);
+}
+button.page-tag[data-tag-style="neutral"]:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--muted) 27%, transparent);
+  background: var(--hover);
+}
+.page-tag > span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; direction: rtl; text-align: start; unicode-bidi: plaintext }
+.page-tag svg { flex: none }
+.page-tag svg:first-child {
+  width: 14px;
+  height: 14px;
+  /* Keep even custom white or black tags visible on the active paper. */
+  color: light-dark(
+    oklch(from color-mix(in srgb, var(--tag-color) 77%, var(--text)) min(l, .58) c h),
+    oklch(from color-mix(in srgb, var(--tag-color) 83%, var(--text)) max(l, .64) c h)
+  );
+}
+.page-tag sup { align-self: flex-start; font-size: 10px; font-weight: 520; color: var(--muted); line-height: 1.1 }
+.page-tag[data-tag-style="colored"] {
+  background: light-dark(color-mix(in srgb, var(--tag-color) 17%, var(--bg)), color-mix(in srgb, var(--tag-color) 24%, var(--bg)));
+}
+button.page-tag[data-tag-style="colored"]:hover:not(:disabled) {
+  background: light-dark(color-mix(in srgb, var(--tag-color) 26%, var(--bg)), color-mix(in srgb, var(--tag-color) 33%, var(--bg)));
+}
+.page-tag[data-tag-style="colored"] sup { color: color-mix(in srgb, var(--text) 82%, var(--tag-color)) }
+.page-tags-add[data-tag-style="outlined"], .page-tag[data-tag-style="outlined"] { border-radius: 6px }
+.page-tag[data-tag-style="outlined"] {
+  border-color: color-mix(in srgb, var(--tag-color) 44%, var(--line));
+  background: color-mix(in srgb, var(--tag-color) 14%, var(--bg));
+}
+button.page-tag[data-tag-style="outlined"]:hover:not(:disabled) {
+  border-color: var(--tag-color);
+  background: color-mix(in srgb, var(--tag-color) 24%, var(--bg));
+}
+.page-tag[data-tag-style="outlined"] svg:first-child { color: color-mix(in srgb, var(--tag-color) 77%, var(--text)) }
+.page-tag[data-tag-style="outlined"] sup { font-weight: 600; color: color-mix(in srgb, var(--tag-color) 40%, var(--text)) }
+.page-tags-add { background: transparent; border: 1px dashed var(--line); color: var(--muted); padding: 4px }
+.tag-style-options { min-width: 0; margin: 4px 0; padding: 0; border: 0; container-type: inline-size }
+.tag-style-options legend { color: var(--text); font-weight: 550; padding: 0 }
+.tag-style-options .pref-check { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin: 8px 0 0; cursor: pointer }
+.tag-style-options input { margin: 0; cursor: pointer }
+.tag-style-preview { display: flex; gap: 6px }
+@container (width < 350px) {
+  .tag-style-options .pref-check { grid-template-columns: auto minmax(0, 1fr); row-gap: 5px }
+  .tag-style-preview { grid-column: 2; flex-wrap: wrap }
+}
+.tag-menu { max-width: min(350px, 85vw); overflow-wrap: anywhere }
+.tag-menu .menu-item { white-space: normal; text-align: left; width: 100% }
+.tag-menu .menu-item svg { flex-shrink: 0 }
+dialog:has(.tag-entry) { width: min(460px, 92vw) }
+.tag-entry { display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.tag-entry > strong { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted) }
+.tag-entry .tag-entry-inline { display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; color: var(--text) }
+.tag-entry-inline input { margin: 0; accent-color: var(--accent) }
+.tag-entry-action, .tag-entry-action label, .tag-notes .link-result, .tag-notes h3 { display: flex; align-items: center; gap: 8px }
+.tag-entry-action, .tag-entry .dialog-actions { justify-content: space-between }
+.tag-entry .dialog-actions { border-top: 1px solid var(--line); margin-top: 2px; padding-top: 12px }
+.tag-entry-action label { margin: 0; cursor: pointer }
+.tag-entry-action input[type=color] { padding: 2px; width: 32px; height: 30px; cursor: pointer }
+.tag-entry-action input[type=color]::-webkit-color-swatch-wrapper { padding: 1px }
+.tag-entry-action input[type=color]::-webkit-color-swatch { border: 0; border-radius: 3px }
+.tag-notes .link-result svg { flex: none; width: 16px; color: var(--muted) }
+.tag-notes .link-result span { min-width: 0 }
+@media print { .page-tags, .tag-launcher { display: none } }

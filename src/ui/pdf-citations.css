@@ -1,0 +1,43 @@
+.ProseMirror a[data-library-link="pdf"] { cursor:pointer }
+.ProseMirror .pdf-citation { background:color-mix(in srgb,var(--pdf-color) 38%,transparent); border-radius:3px; color:var(--text) }
+.ProseMirror :is(.pdf-citation-page,.pdf-citation-title,.pdf-citation-dots) {
+  padding-inline:.25em; box-decoration-break:clone;
+}
+.ProseMirror a:has(.pdf-citation-panel) {
+  display:inline-block; max-width:min(32rem,100%); max-height:calc(4lh + 1em); vertical-align:bottom;
+  white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.5; overflow:hidden;
+  text-decoration:none; border-radius:3px 7px 7px 3px; background:var(--field);
+}
+.ProseMirror .pdf-citation-panel:only-child {
+  display:block; padding:.5em 2.25em .5em .85em; border-inline-start:4px solid var(--pdf-color);
+  background:color-mix(in srgb,var(--pdf-color) 15%,var(--field)); border-radius:0;
+}
+/* Search and formatting may split a single citation into several inline spans. */
+.ProseMirror a:has(.pdf-citation-panel:not(:only-child)) {
+  padding:.5em 2.25em .5em .85em; border-inline-start:4px solid var(--line);
+}
+.ProseMirror a:has(+ .pdf-citation-fold[aria-expanded=true]) {
+  max-height:50vh; overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain;
+}
+.ProseMirror .pdf-citation-fold:not([hidden]) {
+  display:inline-grid; place-items:center; vertical-align:bottom; position:relative; bottom:.25em;
+  width:1.6em; height:1.6em; margin-inline:-2.15em .55em; padding:0; font:inherit;
+  border:none; border-radius:50%; color:var(--text); background:var(--panel); cursor:pointer;
+}
+.ProseMirror .pdf-citation-fold svg { width:1em; height:1em }
+.ProseMirror .pdf-citation-fold:is(:hover,:focus-visible) { color:var(--accent); outline:1px solid currentColor }
+.pdf-citation-preview {
+  position:fixed; z-index:3000; pointer-events:none; width:max-content; max-width:min(26rem,calc(100vw - 8px));
+  padding:.7rem; max-height:calc(100vh - 8px); overflow:hidden; box-sizing:border-box;
+  color:var(--text); background:var(--panel); border:1px solid var(--line); border-inline-start-width:4px;
+  box-shadow:0 3px 14px #0002; border-radius:6px; font-size:.9rem; line-height:1.45; overflow-wrap:anywhere;
+}
+.pdf-citation-preview span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden }
+.pdf-citation-preview small { display:block; margin-top:.35em; color:var(--muted) }
+.pdf-citation-preview canvas { display:block; max-width:min(360px,100%); max-height:min(25vh,240px); object-fit:contain; margin-bottom:.5em }
+@media print {
+  .ProseMirror a:has(.pdf-citation-panel) { max-height:none !important; overflow:visible !important }
+  .ProseMirror .pdf-citation-fold, .pdf-citation-preview { display:none !important }
+}
+dialog.pdf-reference.document-file { width:min(95vw,80rem); max-height:95vh; padding:1em; color:var(--text) }
+dialog.pdf-reference .document-preview { max-height:80vh }

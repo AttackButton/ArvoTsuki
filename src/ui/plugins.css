@@ -1,0 +1,75 @@
+.plugin-preferences {
+  margin: 8px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.plugin-preferences summary {
+  color: var(--text);
+  cursor: pointer;
+  padding: 9px 0;
+}
+.plugin-preferences > summary {
+  font-weight: 600;
+  font-size: 13px;
+}
+.plugin-preferences > summary small {
+  float: right;
+  margin-top: 2px;
+  font-weight: 400;
+}
+.plugin-preferences small, .plugin-commands small { font-size: 11px; color: var(--muted); }
+.plugin-preferences svg, .plugin-manage svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  margin: 0 3px;
+}
+.plugin-preferences p { margin: 4px 0 8px; line-height: 1.5; }
+.plugin-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.plugin-preferences button, .plugin-manage {
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--field);
+  font-size: 12px;
+}
+.plugin-controls button:first-child, .plugin-manage { color: var(--accent); background: var(--accent-soft); }
+.plugin-card { border-top: 1px solid var(--line); padding: 12px 0; }
+.plugin-card label.pref-switch {
+  color: var(--text);
+  margin: 0 0 2px;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.plugin-card details summary { padding: 4px 0; color: var(--accent); }
+.plugin-card ul { margin: 3px 0; padding-left: 18px; }
+.plugin-card button.danger { margin-top: 8px; }
+dialog:has(> .plugin-commands) { width: min(500px, 92vw); }
+.plugin-commands { overflow-wrap: anywhere; }
+.plugin-list { max-height: 45vh; overflow-y: auto; scrollbar-width: thin; margin: 10px 0 16px; }
+.plugin-list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 6px;
+}
+.plugin-list button small { display: block; margin-top: 2px; }
+.plugin-list button svg { color: var(--muted); flex: none; }
+.plugin-commands:has(input:focus) .plugin-list button[aria-current=true] { background: var(--accent-soft); color: var(--accent); }
+.plugin-commands pre {
+  max-height: 44vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.65;
+  background: var(--field);
+  padding: 14px;
+  border-radius: 6px;
+  user-select: text;
+}

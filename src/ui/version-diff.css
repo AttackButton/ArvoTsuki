@@ -1,0 +1,107 @@
+.version-diff,
+.version-diff-message {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  color: var(--body);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.version-diff-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+  overflow: auto;
+}
+.version-diff {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+.version-diff-summary,
+.version-diff-jump,
+.version-diff-summary > span {
+  display: flex;
+  align-items: center;
+}
+.version-diff-summary {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 38px;
+  padding: 6px 10px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.version-diff-summary > span { gap: 4px }
+.version-diff-summary svg { width: 14px; height: 14px }
+.version-diff-removed { color: var(--danger) }
+.version-diff-added { color: var(--green) }
+.version-diff-jump { margin-left: auto; gap: 2px }
+.version-diff-jump output { margin-right: 5px }
+.version-diff-jump button { width: 25px; height: 25px; border-radius: 4px; padding: 0 }
+.version-diff-scroll {
+  position: relative;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: thin;
+  font: 12px/1.7 ui-monospace, monospace;
+}
+.version-diff-gap {
+  padding: 5px 9px;
+  font: 11px/1.5 Inter, sans-serif;
+  color: var(--muted);
+  text-align: center;
+  background: var(--field);
+}
+.version-diff-scroll [aria-current=true] { box-shadow: inset 3px 0 var(--accent) }
+.version-diff-line {
+  display: grid;
+  grid-template-columns: 5ch 5ch 3ch minmax(0, 1fr);
+  padding: 1px 8px;
+  min-height: 1.7em;
+}
+.version-diff-line[data-kind=removed] { --diff-color: var(--danger) }
+.version-diff-line[data-kind=added] { --diff-color: var(--green) }
+.version-diff-line:not([data-kind=same]) {
+  background: color-mix(in srgb, var(--diff-color) 10%, transparent);
+  color: var(--text);
+}
+.version-diff-number {
+  text-align: right;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 20px;
+  border-right: 1px solid var(--line);
+  padding-right: 4px;
+}
+.version-diff-sign { text-align: center; color: var(--diff-color); font-weight: bold }
+.version-diff-text {
+  user-select: text;
+  cursor: text;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.version-diff-text mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--diff-color) 22%, transparent);
+  border-radius: 2px;
+}
+.version-diff-text small {
+  user-select: none;
+  color: var(--diff-color);
+  margin-left: 1ch;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}

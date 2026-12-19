@@ -1,0 +1,129 @@
+dialog:has(> .shortcut-editor) {
+  width: min(720px, 94vw);
+}
+.shortcut-editor {
+  display: flex;
+  flex-direction: column;
+  height: min(630px, calc(90dvh - 92px));
+}
+.shortcut-search {
+  display: flex;
+  gap: 10px;
+}
+.shortcut-search .preference-search {
+  flex: 1;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.shortcut-search select {
+  width: 165px;
+  padding-block: 6px;
+}
+.shortcut-status {
+  margin: 10px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.shortcut-status button {
+  padding: 0 3px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.shortcut-list {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--line);
+  scroll-padding-top: 32px;
+}
+.shortcut-list h3 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  color: var(--accent);
+  background: var(--panel);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 0 6px;
+}
+.shortcut-list > p {
+  text-align: center;
+  margin-top: 40px;
+  color: var(--muted);
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(145px, 25%) auto auto;
+  gap: 6px;
+  align-items: center;
+  min-height: 41px;
+  border-bottom: 1px solid var(--faint-line);
+  padding-block: 5px;
+}
+.shortcut-row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+  font-size: 11px;
+}
+.shortcut-row .tool svg {
+  width: 15px;
+  height: 15px;
+}
+.shortcut-key {
+  min-height: 29px;
+  padding: 4px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.shortcut-row .shortcut-key[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.shortcut-key kbd,
+.shortcut-confirm kbd {
+  font: 550 12px Inter, sans-serif;
+  color: var(--text);
+}
+.shortcut-editor .dialog-actions {
+  margin-top: 15px;
+}
+.shortcut-editor .dialog-actions button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+}
+.shortcut-confirm kbd {
+  display: inline-block;
+  border: 1px solid var(--line);
+  background: var(--field);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.shortcut-confirm ul {
+  padding-inline-start: 21px;
+  font-weight: 550;
+}
+.shortcut-confirm p:last-child {
+  color: var(--muted);
+  font-size: 12px;
+}
+.preferences-shortcuts {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--field);
+  color: var(--text);
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}

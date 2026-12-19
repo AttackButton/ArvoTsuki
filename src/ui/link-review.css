@@ -1,0 +1,42 @@
+dialog:has(.rename-links) { width: min(470px, 93vw); max-height: 90dvh; overflow: auto }
+.rename-links, .link-review nav strong, .link-review p { overflow-wrap: anywhere }
+.rename-links p { margin: 10px 0; line-height: 1.45 }
+.rename-links .dialog-actions { flex-wrap: wrap }
+.rename-titles {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px;
+  background: var(--side); color: var(--muted);
+}
+.rename-titles svg { flex: none }
+.rename-titles strong { color: var(--accent) }
+.link-review .review-replace-warning { border-inline-start: 3px solid var(--danger); padding: 8px 10px; background: var(--side) }
+dialog:has(.link-review) { width: min(660px, 94vw); max-height: 92dvh; overflow: auto }
+.link-review { display: flex; flex-direction: column; gap: 10px; max-height: 76dvh }
+.link-review nav, .link-review footer, .review-filter, .link-review .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.link-review nav .tool { margin-inline-start: auto }
+.link-review nav button:not(.tool), .link-review footer button {
+  border: 1px solid var(--line); border-radius: 5px; padding: 6px 9px; background: var(--side);
+}
+.link-review nav button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+.link-review footer { justify-content: space-between }
+.link-review .review-filter > div { flex: 1; margin: 0; min-width: min(220px, 100%) }
+.link-review .review-filter select { max-width: 100% }
+.link-review .search-location-list { max-height: 16dvh }
+.link-review .dialog-actions, .link-review p, .link-review label { margin: 0 }
+.link-review p, .link-review .dialog-actions span { color: var(--muted); font-size: 12px }
+.link-review .dialog-actions span { margin-inline-end: auto }
+.link-review p[role=alert] { color: var(--danger) }
+.link-review .review-result { color: var(--text); white-space: pre-wrap; max-height: 6em; overflow: auto }
+.link-review ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; min-height: 78px; scrollbar-gutter: stable; background: var(--side); border-radius: 6px }
+.link-review li + li { border-top: 1px solid var(--line) }
+.link-review li > :is(label, button) {
+  display: flex; align-items: center; gap: 10px; width: 100%; color: var(--text); text-align: left; font-size: 13px;
+  cursor: pointer; padding: 9px 12px; accent-color: var(--accent); background: transparent;
+}
+.link-review li:hover { background: var(--hover) }
+.link-review li:has(:checked) { background: var(--accent-soft) }
+.link-review li > .review-entry { padding: 9px 12px }
+.review-entry { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; gap: 3px }
+.review-entry small { color: var(--muted); font-size: 11px }
+.review-entry strong { color: var(--text); font-weight: 550 }
+.review-entry svg { vertical-align: middle; color: var(--muted); margin: 0 8px }
+.review-entry strong + svg + strong { color: var(--accent) }

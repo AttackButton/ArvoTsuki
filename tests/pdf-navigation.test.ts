@@ -1,0 +1,125 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { pdfNavigation } from '../src/editor/pdf-navigation'
+import { pdfAppearance } from '../src/editor/pdf-night'
+import { pdfMatchRange, pdfSearch } from '../src/editor/pdf-search'
+import type { PDFDocumentProxy } from 'pdfjs-dist'
+
+const controllers: AbortController[] = []
+afterEach(() => {
+  controllers.splice(0).forEach(c => c.abort())
+  document.body.replaceChildren()
+  delete document.documentElement.dataset.nightMode
+  delete document.documentElement.dataset.nightPdf
+  vi.useRealTimers()
+})
+
+function reader() {
+  const controller = new AbortController()
+  controllers.push(controller)
+  const root = document.body.appendChild(document.createElement('section'))
+  const nav = root.appendChild(document.createElement('div'))
+  const pages = root.appendChild(document.createElement('div'))
+  const actions = { jump: vi.fn(), zoom: vi.fn(), mode: vi.fn(), search: vi.fn(), dismiss: () => false }
+  const navigation = pdfNavigation(root, nav, pages, false, actions, controller.signal)
+  navigation.page(3, 6)
+  function press(key: string, ctrlKey = false, target: HTMLElement = root) {
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, ctrlKey, cancelable: true }))
+  }
+  function button(label: string) {
+    return root.querySelector<HTMLButtonElement>('button[aria-label="' + label + '"]')!
+  }
+  return { root, nav, pages, actions, press, button, signal: controller.signal }
+}
+
+it('usa a mão comutável e temporária e devolve a ferramenta sem outro evento', () => {
+  const { root, nav, pages, press, button } = reader()
+  const toggles: boolean[] = []
+  nav.addEventListener('pdf-hand', event => toggles.push((event as CustomEvent).detail))
+  button('Mover').click()
+  expect(pages.hasAttribute('data-hand')).toBe(true)
+  nav.dispatchEvent(new Event('pdf-select-tool'))
+  expect(pages.hasAttribute('data-hand')).toBe(false)
+  press(' ')
+  expect(pages.hasAttribute('data-hand')).toBe(true)
+  root.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
+  expect(pages.hasAttribute('data-hand')).toBe(false)
+  expect(toggles).toEqual([true])
+})
+
+it('limita busca, zoom e navegação ao PDF com foco sem interceptar campos de texto', () => {
+  const a = reader(), b = reader()
+  a.press('f', true)
+  expect(a.actions.search).toHaveBeenCalledOnce()
+  expect(b.actions.search).not.toHaveBeenCalled()
+  a.press('+', true)
+  expect(a.actions.zoom).toHaveBeenCalledWith(110, undefined)
+  a.press('-', true, a.root.querySelector('input')!)
+  expect(a.actions.zoom).toHaveBeenCalledOnce()
+  expect(b.actions.zoom).not.toHaveBeenCalled()
+  a.press('PageDown')
+  expect(a.root.scrollTop).toBeGreaterThan(0)
+  expect(a.actions.jump).not.toHaveBeenCalled()
+  a.button('Rolagem contínua').click()
+  a.press('PageDown')
+  expect(a.actions.jump).toHaveBeenCalledWith(4)
+  a.press('PageUp', false, a.root.querySelector('input')!)
+  expect(a.actions.jump).toHaveBeenCalledOnce()
+})
+
+it('a noite local acompanha o app até a escolha manual, sem mexer no segundo leitor', async () => {
+  const a = reader(), b = reader()
+  for (const view of [a, b]) {
+    const settings = pdfAppearance(view.root, view.nav, view.signal)
+    view.nav.append(settings.panel)
+  }
+  a.button('Modo noturno neste PDF').click()
+  expect(a.root.hasAttribute('data-pdf-night')).toBe(true)
+  expect(b.root.hasAttribute('data-pdf-night')).toBe(false)
+  Object.assign(document.documentElement.dataset, { nightMode: 'true', nightPdf: 'true' })
+  await Promise.resolve()
+  a.button('Modo noturno neste PDF').click()
+  expect(a.root.hasAttribute('data-pdf-night')).toBe(false)
+  expect(b.root.hasAttribute('data-pdf-night')).toBe(true)
+  a.button('Aparência deste PDF').click()
+  a.nav.querySelector<HTMLButtonElement>('.pdf-appearance button')!.click()
+  expect(a.root.hasAttribute('data-pdf-night')).toBe(true)
+})
+
+it('mapeia uma ocorrência em duas linhas até o texto selecionável', () => {
+  const layer = document.createElement('div')
+  layer.innerHTML = '<span>Leitura</span><br><span>contínua.</span>'
+  const range = pdfMatchRange(layer, 'Leitura\ncontínua.', { from: 3, to: 12 })
+  expect(range?.toString()).toBe('turacont')
+})
+
+it('a busca consulta páginas desmontadas, navega pela lista e descarta a consulta anterior', async () => {
+  vi.useFakeTimers()
+  const { root, nav, pages, signal } = reader()
+  const show = vi.fn()
+  const file = { numPages: 4, getPage: async (n: number) => ({
+    getTextContent: async () => ({ items: [{ str: n === 2 ? 'Café da manhã' : n === 4 ? 'Cafe cafe' : 'outra coisa' }] }),
+  }) } as unknown as PDFDocumentProxy
+  const search = pdfSearch(root, pages, nav, () => file, show, signal)
+  nav.append(search.panel)
+  search.open()
+  const input = search.panel.querySelector('input')!
+  for (const term of ['outra', 'cafe']) {
+    input.value = term
+    input.dispatchEvent(new Event('input'))
+  }
+  await vi.advanceTimersByTimeAsync(250)
+  expect(show).toHaveBeenCalledTimes(1)
+  expect(show).toHaveBeenCalledWith(2, undefined, false)
+  expect(search.panel.querySelector('[role=status]')?.textContent).toBe('1 de 3')
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  expect(show).toHaveBeenLastCalledWith(4, undefined, false)
+  input.click()
+  const list = search.panel.querySelector<HTMLElement>('.pdf-results')!
+  expect(list.childElementCount).toBe(2)
+  expect(list.hidden).toBe(false)
+  pages.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  expect(list.hidden).toBe(true)
+  expect(input.value).toBe('cafe')
+  expect(search.close()).toBe(true)
+  expect(document.activeElement).toBe(root)
+})

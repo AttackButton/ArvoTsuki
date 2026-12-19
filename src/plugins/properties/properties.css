@@ -1,0 +1,138 @@
+.property-header > :is(.page-name, .page-tags, .page-created-at, .page-library-path, .note-property) {
+  position: relative;
+}
+.paper .property-header > :is(.page-name, .page-tags, .page-created-at, .page-library-path) {
+  margin: 0 0 4px;
+}
+.paper .property-header > .page-tags { margin-block: 7px }
+/* Cover the paper's top inset without changing its padding during scroll restoration. */
+.property-header {
+  margin-top: calc(-1 * var(--paper-top)); padding-top: var(--paper-top);
+  /* Keep straight vertical drags in the grip column inside the drop target. */
+  margin-left: -16px; padding-left: 16px;
+}
+.property-header:has(> .property-actions) { display: flow-root }
+.property-header:not(:has(> .property-actions)):not(:empty) { margin-bottom: 16px }
+.header-grip {
+  width: 16px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); cursor: grab; user-select: none; border-radius: 4px;
+}
+.header-grip:active { cursor: grabbing }
+.header-grip:hover { background: var(--accent-soft); color: var(--accent) }
+.property-header .header-grip {
+  position: absolute; left: -16px; top: calc(50% - 10px); opacity: 0;
+}
+.property-header:hover .header-grip { opacity: .78 }
+.header-grip svg { pointer-events: none }
+:is(.property-header, .header-field-list) > :has(> .header-grip[data-over]) {
+  box-shadow: inset 0 -2px var(--accent); background: var(--accent-soft);
+}
+:is(.property-header, .header-field-list) > :has(> .header-grip[data-over=before]) {
+  box-shadow: inset 0 2px var(--accent);
+}
+.note-property {
+  display: grid; grid-template-columns: 24px minmax(55px, calc(24% - 24px)) minmax(0, 1fr);
+  column-gap: 6px; font-size: 13px; align-items: center;
+}
+.note-property button, .note-property > :where(span:not(.header-grip)) { padding: 4px 5px; border-radius: 4px; overflow-wrap: anywhere; text-align: start; line-height: 1.4 }
+.note-property .property-name { color: var(--muted); padding-left: 0 }
+.note-property .property-glyph { display: grid; place-items: center; padding: 4px; color: var(--muted) }
+.note-property .property-glyph[aria-expanded=true] { color: var(--accent); background: var(--accent-soft) }
+.note-property button:hover, .property-actions button:hover { background: var(--accent-soft); color: var(--text) }
+.property-menu h3 { max-width: 240px; overflow-wrap: anywhere }
+.glyph-description { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere }
+.property-glyphs {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 0; padding: 0; border: 0; min-width: 0;
+}
+.property-glyphs label {
+  position: relative; display: flex; align-items: center; justify-content: center; height: 38px;
+  border: 1px solid var(--line); border-radius: 6px; margin: 0; color: var(--text); cursor: pointer;
+}
+.property-glyphs label:first-child { grid-column: 1 / -1; margin-bottom: 6px }
+.property-glyphs input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer }
+.property-glyphs label:hover, .property-glyphs label:has(:checked) { color: var(--accent); background: var(--accent-soft) }
+.property-glyphs label:has(:checked) { border-color: var(--accent) }
+.property-glyphs label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px }
+.note-property em { color: var(--muted); font-style: normal }
+.note-property input[type=checkbox], .property-check input[type=checkbox] {
+  accent-color: var(--accent); height: 15px; width: 15px; padding: 0; margin: 0 5px; cursor: pointer;
+}
+.note-property input[type=checkbox]:disabled { cursor: default }
+.property-actions {
+  display: flex; gap: 3px; margin-block: 6px 14px; font-size: 12px; color: var(--muted);
+}
+.property-actions button {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 24px; border-radius: 5px; border: 1px dashed var(--line); padding-inline: 8px;
+}
+.property-actions button:first-child { flex: 1 }
+.property-actions button + button { border-style: solid }
+.property-actions button:hover { color: var(--accent); border-color: var(--accent) }
+dialog:has(.header-editor) { width: min(710px, 94vw); max-height: 90vh; scrollbar-width: thin }
+.header-editor, .property-form { font-size: 13px }
+.header-editor-nav, .header-add-fields, .model-chooser, .header-field-item, .property-check, .property-confirm {
+  display: flex; gap: 6px; align-items: center;
+}
+.header-editor-nav { padding: 3px; background: var(--bg); border-radius: 7px; margin-bottom: 15px }
+.header-editor-nav button {
+  flex: 1; padding: 6px; border-radius: 5px; color: var(--muted); font-weight: 500;
+}
+.header-editor-nav button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent) }
+.header-editor .property-check, .property-form .property-check {
+  display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text);
+}
+.header-field-list {
+  max-height: 42vh; overflow: auto; scrollbar-width: thin; border-block: 1px solid var(--line);
+}
+.header-field-item { min-height: 40px; padding: 4px 2px; gap: 3px }
+.header-field-item + .header-field-item { border-top: 1px solid var(--faint-line) }
+.header-field-item > :nth-child(2) { flex: 1; min-width: 0; margin-inline: 4px; overflow-wrap: anywhere }
+.header-field-item button, .header-add-fields button, .model-chooser button, .property-confirm button {
+  padding: 6px; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; border-radius: 4px;
+}
+.header-editor :is(.header-field-item, .header-add-fields, .model-chooser, .property-confirm) button:enabled:hover {
+  color: var(--accent); background: var(--accent-soft);
+}
+.header-add-fields { flex-wrap: wrap; margin-top: 5px }
+.header-add-fields button { color: var(--accent); font-size: 12px }
+.property-inputs.compact {
+  display: grid; align-items: center; gap: 5px; grid-template-columns: 1fr minmax(85px, .6fr) 1.1fr;
+}
+.property-inputs.compact label, .property-inputs.compact input:not([type=checkbox]),
+.property-inputs.compact select { min-width: 0; width: 100%; margin: 0 }
+.property-inputs.compact :is(input:not([type=checkbox]),select) { padding: 6px }
+.property-inputs.compact label > span:first-child { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+.header-editor .model-grid { display: grid; grid-template-columns: 1.15fr 1fr; align-items: start; gap: 16px }
+.model-grid > div { min-width: 0 }
+.model-grid label:first-child { margin-top: 0 }
+.header-editor textarea, .field-examples pre {
+  width: 100%; border-radius: 6px; padding: 10px; resize: vertical;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  font: 13px/1.55 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.header-editor textarea:focus { outline-color: var(--accent) }
+.header-editor .pref-note, .field-examples { font-size: 12px; line-height: 1.5; margin: 7px 0 10px }
+.field-examples summary { cursor: pointer; color: var(--accent) }
+.property-preview {
+  padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg);
+  line-height: 1.5; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; scrollbar-width: thin;
+}
+.property-preview > strong { display: block; font-size: 12px; color: var(--accent); margin-bottom: 7px }
+.property-preview div { display: grid; grid-template-columns: 36% minmax(0, 1fr); gap: 8px; padding: 3px 0 }
+.property-preview span { color: var(--muted); font-size: 12px }
+.property-preview span svg { vertical-align: text-bottom; margin-right: 4px }
+.property-preview pre { border-top: 1px solid var(--line); padding-top: 9px; font: inherit; white-space: pre-wrap; margin-bottom: 0 }
+.property-form .remove-property { margin-right: auto; color: var(--danger) }
+.template-editor { margin: 0; padding: 0; min-width: 0; border: none }
+.model-chooser { align-items: end; margin-bottom: 14px }
+.model-chooser label { flex: 1; min-width: 0; margin: 0 }
+.model-chooser button { padding: 10px }
+.template-editor .dialog-actions { position: sticky; bottom: -20px; margin-top: 6px; padding-block: 10px; background: var(--panel) }
+.template-editor p[role=status] { font-size: 12px; margin-block: 6px; color: var(--muted) }
+.property-confirm { flex-wrap: wrap; color: var(--text); background: var(--accent-soft); margin-top: 6px; padding: 5px; border-radius: 5px }
+@media (max-width: 620px) {
+  .model-chooser { flex-wrap: wrap }
+  .model-chooser label:first-child { min-width: 100% }
+  .header-editor .model-grid, .property-inputs.compact { grid-template-columns: minmax(0, 1fr) }
+  .header-field-item { flex-wrap: wrap }
+}

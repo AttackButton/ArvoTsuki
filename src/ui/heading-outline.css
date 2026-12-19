@@ -1,0 +1,10 @@
+.heading-outline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow: auto;
+}
+.heading-outline li { display: flex; align-items: center; gap: .4rem; }
+.heading-outline .menu-item { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.heading-outline small { opacity: .7; }

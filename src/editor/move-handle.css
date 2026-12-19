@@ -1,0 +1,81 @@
+.note-move-handle, .note-move-layer { display: none }
+@media screen {
+  .note-move-handle:not([hidden]) {
+    position: fixed;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--muted);
+    background: var(--field);
+    box-shadow: 0 1px 3px #0002;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .note-move-handle svg { width: 16px; height: 16px; pointer-events: none }
+  .note-move-handle:is(:hover, :focus-visible):enabled {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .note-move-handle[data-moving] { opacity: 0; cursor: grabbing }
+  /* A second drag can start while the previous target is still selected. */
+  body:has(> .note-move-layer:not([hidden])) {
+    & .tiptap :is(.ProseMirror-selectednode, .media-range-selected, .tableWrapper.ProseMirror-selectednode > table) {
+      outline: none;
+    }
+    & .image-resize-controls { visibility: hidden }
+  }
+  .note-move-layer:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    user-select: none;
+    cursor: grabbing;
+    touch-action: none;
+    --move-color: light-dark(#b65310, #ffb575);
+  }
+  .note-move-preview, .note-move-guide, .note-move-badge { position: absolute; pointer-events: none }
+  .note-move-preview {
+    opacity: .84;
+    border: 2px solid var(--move-color);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px #0004, inset 0 0 0 1px #0004;
+  }
+  .note-move-guide {
+    height: 3px;
+    margin-top: -1.5px;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--bg);
+    background: var(--move-color);
+  }
+  .note-move-guide::before, .note-move-guide::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    border-radius: 50%;
+    width: 9px;
+    height: 9px;
+    background: var(--move-color);
+  }
+  .note-move-guide::before { left: 0 }
+  .note-move-guide::after { right: 0 }
+  .note-move-badge {
+    width: max-content;
+    padding: 5px 9px;
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    border: 1px solid var(--move-color);
+    color: var(--text);
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    &::first-letter { text-transform: uppercase }
+  }
+}

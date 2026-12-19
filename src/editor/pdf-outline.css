@@ -1,0 +1,54 @@
+.pdf-outline {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 0;
+  width: min(302px, 100cqi);
+  max-height: 45vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 8px 22px #0002;
+  background: var(--panel);
+  padding: 0 8px 8px;
+  text-align: start;
+  font: .82rem/1.4 Inter,sans-serif;
+}
+.pdf-outline > div:first-child {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel);
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.pdf-outline [role=status]:not(:empty) { padding: 8px 4px; color: var(--muted) }
+.document-pdf .pdf-outline {
+  & ul { margin: 2px 0; list-style: none; padding: 0 }
+  & li { margin: 0; padding: 0; list-style: none }
+  & li ul { margin-inline-start: 12px; border-inline-start: 1px solid var(--line) }
+  & li > div { display: flex; align-items: flex-start }
+  & button {
+    display: flex;
+    align-items: center;
+    padding: 5px;
+    color: var(--text);
+    border-radius: 5px;
+    font: inherit;
+    min-height: 26px;
+  }
+  & button:enabled:hover { background: var(--hover); color: var(--accent) }
+  & button[aria-current=location] { background: var(--accent-soft); color: var(--accent) }
+  & .pdf-chapter { flex: 1; text-align: start; white-space: normal; overflow-wrap: anywhere }
+  & .pdf-chapter:only-child { margin-inline-start: 26px }
+}
+.document-pdf-nav .pdf-nav-pages button[aria-expanded=true] { color: var(--accent); background: var(--accent-soft) }
+@container (min-width: 840px) {
+  .document-pdf:has(.pdf-outline:not([hidden])) .pdf-pages { margin-left: 302px; max-width: calc(100% - 302px) }
+}
+@media print { .pdf-outline { display: none } }

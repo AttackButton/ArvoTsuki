@@ -1,0 +1,235 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './electronFixture'
+
+async function openTable(page: Page) {
+  await page.evaluate(async () => {
+    const api = window.desktop
+    const id = (await api.preferences()).lastPageId!
+    const rows = ['ABC', 'DEF', 'GHI'].map(row =>
+      '<tr>' + [...row].map(text => '<td>' + text + '</td>').join('') + '</tr>')
+    await api.savePage(id, 'Antes\n\n<table>' + rows.join('') + '</table>\n\nDepois', (await api.readPage(id)).revision)
+  })
+  await page.reload()
+  const table = page.getByRole('textbox', { name: 'Conteúdo da nota' }).locator('table')
+  return { cells: table.locator('td'), selected: table.locator('.selectedCell') }
+}
+
+async function edge(page: Page, axis: 'linha' | 'coluna', number: number) {
+  const row = axis === 'linha'
+  const cell = page.locator('.tiptap td').nth((number - 1) * (row ? 3 : 1))
+  const box = (await cell.boundingBox())!
+  const x = box.x + (row ? 1 : box.width / 2)
+  const y = box.y + (row ? box.height / 2 : 1)
+  await page.mouse.move(x, y)
+  const arrow = page.getByRole('button', { name: 'Selecionar ' + axis + ' ' + number, exact: true })
+  await expect(arrow).toBeVisible()
+  return { arrow, x, y }
+}
+
+test('Inverter seleção e Ctrl+I trocam um retângulo pelo restante da tabela para copiar e apagar', async ({ page, app }) => {
+  const { cells, selected } = await openTable(page)
+  await cells.nth(4).click()
+  await cells.first().click({ modifiers: ['Shift'] })
+  await expect(selected).toHaveText([...'ABDE'])
+  await cells.first().click({ button: 'right' })
+  const invert = page.locator('.popup').getByRole('button', { name: 'Inverter seleção', exact: true })
+  await expect(invert.locator('kbd')).toHaveText('Ctrl+I')
+  await invert.click()
+  await expect(selected).toHaveText([...'CFGHI'])
+  await page.keyboard.press('Control+i')
+  await expect(selected).toHaveText([...'ABDE'])
+  await page.keyboard.press('Control+i')
+  await expect(selected).toHaveText([...'CFGHI'])
+  await page.keyboard.press('Control+c')
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe([...'CFGHI'].join('\n'))
+  await page.keyboard.press('Delete')
+  await expect(cells).toHaveText(['A', 'B', '', 'D', 'E', '', '', '', ''])
+  await page.keyboard.press('Control+z')
+  await expect(cells).toHaveText([...'ABCDEFGHI'])
+  await expect(cells.locator('em')).toHaveCount(0)
+})
+
+test('Ctrl+I inverte a união da linha e da coluna e permite desfazer e refazer em um passo', async ({ page }) => {
+  const { cells, selected } = await openTable(page)
+  await cells.first().click()
+  await (await edge(page, 'linha', 2)).arrow.click()
+  await (await edge(page, 'coluna', 2)).arrow.click({ modifiers: ['Control'] })
+  await expect(selected).toHaveText([...'BDEFH'])
+  await page.keyboard.press('Control+i')
+  await expect(selected).toHaveText([...'ACGI'])
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveText([...'BDEFH'])
+  await page.keyboard.press('Control+y')
+  await expect(selected).toHaveText([...'ACGI'])
+  await page.keyboard.press('Control+i')
+  await expect(selected).toHaveText([...'BDEFH'])
+})
+
+test('Ctrl+I desmarca a tabela inteira e mantém o itálico ao editar texto dentro da célula', async ({ page }) => {
+  const { cells, selected } = await openTable(page)
+  await cells.first().click({ button: 'right' })
+  await page.locator('.popup').getByRole('button', { name: 'Selecionar tabela', exact: true }).click()
+  await expect(selected).toHaveCount(9)
+  await page.keyboard.press('Control+i')
+  await expect(selected).toHaveCount(0)
+  await expect(cells).toHaveText([...'ABCDEFGHI'])
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveCount(9)
+  await cells.first().click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Control+i')
+  await expect(cells.first().locator('em')).toHaveText('A')
+  await cells.last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Control+i')
+  await page.keyboard.type('X')
+  await expect(cells.last().locator('em')).toHaveText('X')
+  await expect(selected).toHaveCount(0)
+})
+
+test('o menu e a inversão usam o atalho personalizado da tabela', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ shortcuts: { tableInvertSelection: 'Alt+j' } }))
+  const { cells, selected } = await openTable(page)
+  await cells.nth(4).click()
+  await page.keyboard.press('Control+Shift+t')
+  await expect(selected).toHaveText(['E'])
+  await page.keyboard.press('Alt+j')
+  await expect(selected).toHaveText([...'ABCDFGHI'])
+  await cells.first().click({ button: 'right' })
+  const invert = page.locator('.popup').getByRole('button', { name: 'Inverter seleção', exact: true })
+  await expect(invert.locator('kbd')).toHaveText('Alt+J')
+  await invert.click()
+  await expect(selected).toHaveText(['E'])
+})
+
+test('cada duplo clique misto conta uma vez para desfazer e refazer, sem alterar a nota', async ({ page }) => {
+  const { cells, selected } = await openTable(page)
+  const revision = () => page.evaluate(async () => {
+    const api = window.desktop
+    return (await api.readPage((await api.preferences()).lastPageId!)).revision
+  })
+  const before = await revision()
+  await cells.nth(4).click()
+  await (await edge(page, 'linha', 1)).arrow.dblclick()
+  await expect(selected).toHaveText([...'ABCGHI'])
+  await (await edge(page, 'coluna', 3)).arrow.dblclick({ modifiers: ['Control'] })
+  await expect(selected).toHaveText([...'ABCDFGHI'])
+  await (await edge(page, 'linha', 1)).arrow.dblclick({ modifiers: ['Control'] })
+  await expect(selected).toHaveText([...'ACDFGI'])
+  for (const expected of ['ABCDFGHI', 'ABCGHI', '']) {
+    await page.keyboard.press('Control+z')
+    await expect(selected).toHaveText([...expected])
+  }
+  expect(await cells.nth(4).evaluate(el => el.contains(getSelection()?.focusNode ?? null))).toBe(true)
+  for (const expected of ['ABCGHI', 'ABCDFGHI', 'ACDFGI']) {
+    await page.keyboard.press('Control+Shift+z')
+    await expect(selected).toHaveText([...expected])
+  }
+  await page.keyboard.press('Control+s')
+  expect(await revision()).toEqual(before)
+  await expect(cells).toHaveText([...'ABCDEFGHI'])
+})
+
+test('arrastar, encurtar e soltar é uma etapa, inclusive ao desmarcar a última linha', async ({ page }) => {
+  const { selected } = await openTable(page)
+  await (await edge(page, 'linha', 2)).arrow.click()
+  const last = await edge(page, 'coluna', 3)
+  const middle = await edge(page, 'coluna', 2)
+  await edge(page, 'coluna', 1)
+  await page.keyboard.down('Control')
+  await page.mouse.down()
+  await page.mouse.move(last.x, last.y, { steps: 8 })
+  await page.mouse.move(middle.x, middle.y, { steps: 4 })
+  await page.mouse.up()
+  await page.keyboard.up('Control')
+  await expect(selected).toHaveText([...'ABDEFGH'])
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveText([...'DEF'])
+  await page.keyboard.press('Control+y')
+  await expect(selected).toHaveText([...'ABDEFGH'])
+  await page.keyboard.press('Control+z')
+  await (await edge(page, 'linha', 2)).arrow.click()
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveText([...'DEF'])
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveCount(0)
+})
+
+test('a seleção é desfeita antes de uma edição anterior e não reaparece após editar a nota', async ({ page }) => {
+  const { selected, cells } = await openTable(page)
+  await cells.first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await (await edge(page, 'linha', 2)).arrow.click()
+  await (await edge(page, 'coluna', 1)).arrow.click({ modifiers: ['Control'] })
+  await expect(selected).toHaveText(['A!', 'D', 'E', 'F', 'G'])
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveText([...'DEF'])
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveCount(0)
+  await expect(cells.first()).toHaveText('A!')
+  await page.keyboard.press('Control+z')
+  await expect(cells.first()).toHaveText('A')
+  await page.keyboard.press('Control+y')
+  await expect(cells.first()).toHaveText('A!')
+  await expect(selected).toHaveCount(0)
+})
+
+test('Esc e Ctrl+Z conservam o retângulo invertido e a célula ativa ao refazer a limpeza', async ({ page }) => {
+  const { cells, selected } = await openTable(page)
+  await cells.nth(4).click()
+  await cells.first().click({ modifiers: ['Shift'] })
+  await expect(selected).toHaveText(['A', 'B', 'D', 'E'])
+  await page.keyboard.press('Escape')
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveText(['A', 'B', 'D', 'E'])
+  await page.keyboard.press('Control+Shift+z')
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.type('X')
+  await expect(cells.first()).toHaveText('XA')
+  await page.keyboard.press('Control+z')
+  await expect(cells.first()).toHaveText('A')
+  await expect(selected).toHaveCount(0)
+})
+
+for (const axis of ['row', 'column']) {
+  test('Ctrl+Z recupera as ' + (axis === 'row' ? 'linhas' : 'colunas') + ' intercaladas inclusive para copiar', async ({ page, app }) => {
+    const { cells, selected } = await openTable(page)
+    await cells.first().click({ button: 'right' })
+    await page.locator('.popup').getByRole('button', { name: 'Selecionar linhas ou colunas…' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Aplicar em').selectOption(axis)
+    await dialog.getByLabel('Padrão').selectOption('odd')
+    await dialog.getByRole('button', { name: 'Selecionar', exact: true }).click()
+    const expected = axis === 'row' ? [...'ABCGHI'] : [...'ACDFGI']
+    await expect(selected).toHaveCount(6)
+    await page.keyboard.press('Shift+Escape')
+    await expect(selected).toHaveCount(6)
+    await page.keyboard.press('Escape')
+    await expect(selected).toHaveCount(0)
+    await page.keyboard.press('Control+z')
+    await expect(selected).toHaveText(expected)
+    await page.keyboard.press('Control+c')
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(expected.join('\n'))
+  })
+}
+
+test('a seleção da tabela inteira recupera o comando de excluir tabela após Esc e Ctrl+Z', async ({ page }) => {
+  const { cells, selected } = await openTable(page)
+  await cells.first().click({ button: 'right' })
+  await page.locator('.popup').getByRole('button', { name: 'Selecionar tabela', exact: true }).click()
+  await expect(selected).toHaveCount(9)
+  await page.keyboard.press('Escape')
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect(selected).toHaveCount(9)
+  await page.keyboard.press('Delete')
+  const dialog = page.getByRole('dialog', { name: 'Excluir tabela?' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(selected).toHaveCount(9)
+})

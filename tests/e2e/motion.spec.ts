@@ -1,0 +1,73 @@
+import { test, expect } from './electronFixture'
+
+test('menus, submenus e painéis saem sem capturar o foco nem bloquear a reabertura', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // Hold only the exit animation so the assertions do not race a 120 ms fade.
+  await page.addStyleTag({ content: '.surface-exit > [data-leaving] { animation-play-state: paused !important }' })
+  const trigger = page.getByRole('button', { name: 'Menu de abas', exact: true })
+  await trigger.click()
+  const menu = page.getByRole('group', { name: 'Menu de abas' })
+  await expect(menu).toHaveCSS('animation-name', 'surface-in')
+  const open = menu.getByRole('menuitem', { name: 'Abas abertas' })
+  await open.press('ArrowRight')
+  const panel = page.getByRole('menu', { name: 'Abas abertas' })
+  await expect(panel).toHaveCSS('opacity', '1')
+  const box = await panel.boundingBox()
+  const parent = await menu.boundingBox()
+  expect(Math.min(Math.abs(box!.x - parent!.x - parent!.width), Math.abs(parent!.x - box!.x - box!.width))).toBeLessThan(1)
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+  const exit = page.locator('[data-leaving].tab-submenu')
+  await expect(exit).toHaveCSS('animation-name', 'surface-out')
+  await expect(exit).toHaveJSProperty('inert', true)
+  await expect(exit).toHaveAttribute('aria-hidden', 'true')
+  await open.press('ArrowRight')
+  await expect(panel).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+
+  await page.getByRole('button', { name: 'Recolher painel' }).click()
+  await expect(page.locator('.library[data-leaving]')).toHaveCSS('animation-name', 'surface-out')
+  await page.getByRole('button', { name: 'Mostrar cadernos' }).click()
+  await expect(page.getByRole('complementary', { name: 'Cadernos' })).toHaveCSS('animation-name', 'surface-in')
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
+  await page.getByRole('button', { name: /^Preferências/ }).click()
+  await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(page.locator('dialog[data-leaving]')).toHaveCSS('animation-name', 'surface-out')
+  await page.evaluate(() => document.getAnimations().forEach(animation => animation.finish()))
+  await expect(page.locator('.surface-exit')).toHaveCount(0)
+})
+
+test('movimento reduzido dispensa as animações de entrada e saída', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Ferramentas' })).toHaveCSS('animation-name', 'none')
+  await page.getByRole('button', { name: /^Preferências/ }).click()
+  await expect(page.getByRole('dialog')).toHaveCSS('animation-name', 'none')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+f')
+  await expect(page.getByRole('search')).toHaveCSS('animation-name', 'none')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('search')).toHaveCount(0)
+  await expect(page.locator('.surface-exit')).toHaveCount(0)
+})
+
+test('o menu de contexto acompanha a borda da janela e termina de sair sozinho', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const favorites = page.getByRole('button', { name: 'Favoritos', exact: true })
+  const popup = page.getByRole('group', { name: 'Opções dos Favoritos' })
+  const height = await page.evaluate(() => innerHeight)
+  for (const clientY of [height - 4, 32]) {
+    await favorites.evaluate((element, y) => element.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true, clientX: 100, clientY: y, button: 2,
+    })), clientY)
+    await expect(popup).toHaveCSS('opacity', '1')
+    expect(await popup.evaluate(el => el.hasAttribute('data-above'))).toBe(clientY > height / 2)
+    await page.keyboard.press('Escape')
+    await expect(popup).toHaveCount(0)
+    await expect(page.locator('.surface-exit')).toHaveCount(0)
+  }
+})

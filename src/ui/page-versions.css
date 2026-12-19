@@ -1,0 +1,96 @@
+dialog:has(.page-versions) { width: min(990px, 95vw); max-height: 94vh }
+.page-versions {
+  height: min(590px, 81vh - 40px);
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  & button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  & button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent) }
+  & small { font-size: 11.5px; color: var(--muted) }
+  & [role=alert] { color: var(--danger); overflow-wrap: anywhere }
+  & :is(.versions-toolbar, .versions-footer, form, .versions-tabs, .versions-filter, .versions-delete) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & :is(.versions-toolbar, .versions-footer, form) button:not(.primary, :hover) { background: var(--field) }
+  & form input, & .versions-toolbar > div, & .versions-footer small { flex: 1; min-width: 0 }
+  & form small { margin: 0 10px }
+  & .versions-toolbar strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  & .versions-footer small { max-width: 345px; margin-right: auto }
+  & .versions-content {
+    display: grid;
+    grid-template-columns: clamp(198px, 26%, 240px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+  }
+  & aside, & .versions-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    gap: 8px;
+  }
+  & .versions-filter { justify-content: space-between; min-height: 34px; padding: 0 3px }
+  & .versions-filter strong { font-weight: 550; font-size: 12px }
+  & .versions-filter button { font-size: 11px; padding: 5px 7px }
+  & .versions-filter svg { width: 14px; height: 14px }
+  & .versions-list, & .template-preview, & textarea, & .versions-empty {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 18px;
+    background: var(--bg);
+    color: var(--body);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+  }
+  & .versions-list {
+    padding: 6px;
+    background: var(--side);
+    & h3 { margin: 9px 10px 5px; color: var(--muted); font-size: 11px; font-weight: 550 }
+    & button { display: flex; width: 100%; justify-content: start; text-align: left; gap: 10px }
+    & button span { min-width: 0 }
+    & strong { display: block; font-weight: 570; overflow: hidden; text-overflow: ellipsis }
+    & small { display: block; margin-top: 3px; font-variant-numeric: tabular-nums }
+    & svg { width: 15px; height: 15px }
+  }
+  & .versions-tabs { min-height: 34px; gap: 2px }
+  & .versions-tabs button:last-child { margin-left: auto; color: var(--muted) }
+  & .versions-tabs button:last-child:hover { color: var(--danger) }
+  & .versions-delete button:first-child { margin-left: auto; color: var(--text) }
+  & .template-preview { font-size: 14px; padding: 22px 25px }
+  & textarea { resize: none; user-select: text; outline-color: var(--accent); font: 13px/1.6 monospace }
+  & .versions-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; color: var(--muted) }
+  & .versions-empty strong { color: var(--text); font-size: 15px; margin: 6px 0 }
+  & .versions-empty svg { width: 34px; height: 34px; color: var(--accent) }
+  @media(max-width: 740px) {
+    & form small { display: none }
+    & .versions-footer, & .versions-toolbar, & .versions-delete { flex-wrap: wrap }
+    & .versions-footer small { flex: 1 0 100%; max-width: none }
+    & .versions-content { gap: 8px; grid-template-columns: 165px minmax(0, 1fr) }
+    & .versions-filter, & .versions-tabs { flex-wrap: wrap }
+    & .versions-tabs button { padding: 6px }
+  }
+}

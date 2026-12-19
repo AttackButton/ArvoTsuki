@@ -1,0 +1,95 @@
+dialog:has(> .paste-options) {
+  width: min(624px, 94vw);
+  max-height: calc(100dvh - 24px);
+}
+.paste-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.paste-presets :is(select, input, span) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 7px;
+}
+.paste-presets button:not(.tool) {
+  border-radius: 5px;
+  padding: 7px 9px;
+}
+.paste-presets button > svg {
+  width: 15px;
+  height: 15px;
+}
+.paste-options [role="alert"] {
+  font-size: 12px;
+  color: var(--danger);
+}
+.paste-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-block: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.paste-fields fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.paste-fields legend,
+.paste-preview-label {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.paste-fields label.pref-check {
+  margin: 0;
+  padding-block: 4px;
+  cursor: pointer;
+}
+.paste-fields input {
+  margin: 0;
+  cursor: pointer;
+}
+.paste-preview {
+  height: clamp(88px, 23dvh, 182px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  line-height: 1.55;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.paste-preview > div { min-height: 1lh }
+.paste-preview [data-marks~="bold"] { font-weight: 700 }
+.paste-preview [data-marks~="italic"] { font-style: italic }
+.paste-preview [data-marks~="underline"] { text-decoration: underline }
+.paste-preview [data-marks~="strike"] { text-decoration: line-through }
+.paste-preview [data-marks~="underline"][data-marks~="strike"] { text-decoration: underline line-through }
+.paste-preview [data-marks~="link"] { color: var(--accent) }
+.paste-preview [data-marks~="highlight"] { color: #242033; background: #ffe082 }
+.paste-preview [data-marks~="code"] { font-family: monospace }
+.paste-prefix { font-family: var(--marker-font) }
+.paste-object {
+  display: inline-block;
+  max-width: 100%;
+  margin-block: 2px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--field);
+}
+@media (max-width: 570px) {
+  .paste-fields { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)) }
+  .paste-presets { flex-wrap: wrap }
+  .paste-presets :is(select, input, span) { flex-basis: 145px }
+}

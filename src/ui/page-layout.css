@@ -1,0 +1,90 @@
+.page-layout-panel {
+  width: min(334px, 100vw - 32px);
+  padding: 6px 9px 8px;
+  font-size: 12px;
+}
+.layout-scope, .layout-outline label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--body);
+  cursor: pointer;
+  & input { margin: 0; accent-color: var(--accent) }
+}
+.layout-scope {
+  padding: 3px 0 11px;
+  border-bottom: 1px solid var(--line);
+}
+.layout-outline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  & small { margin-left: auto; font-size: 11px; color: var(--muted) }
+}
+.layout-position, .width-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  & button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 6px 2px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--body);
+    border-radius: 6px;
+    background: var(--field);
+    border: 1px solid var(--line);
+  }
+  & button:hover { background: var(--hover); border-color: var(--muted) }
+  & button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft) }
+  & small { font-size: 10.5px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums }
+  & button[aria-pressed=true] small { color: inherit }
+}
+.layout-position {
+  margin: 12px 0;
+  & strong { grid-column: 1 / -1; font-size: 12px; font-weight: 600; margin-bottom: 2px }
+  & svg { width: 48px; height: 23px; stroke-width: 1.4 }
+  & button { gap: 5px }
+}
+.page-width-options {
+  font-size: 12px;
+  & .width-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+    & label { margin: 0; color: var(--text); font-size: 12px; font-weight: 600 }
+  }
+  & .width-number {
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+    border-radius: 5px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding-right: 6px;
+    gap: 4px;
+    min-width: 71px;
+    justify-content: flex-end;
+    & input {
+      border: none; outline: none; width: 45px; padding: 4px 0 4px 5px;
+      font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; text-align: end;
+      background: transparent;
+      &::placeholder { color: var(--text) }
+    }
+    &:focus-within { border-color: var(--accent) }
+  }
+  & .width-slider { display: flex; gap: 8px; margin-top: 6px; align-items: center }
+  & input[type=range] { flex: 1; min-width: 0; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer }
+  & .tool { width: 26px; height: 26px }
+  & .tool svg { width: 14px; height: 14px }
+  & .width-hint { color: var(--muted); font-size: 11px; margin-top: 2px }
+}

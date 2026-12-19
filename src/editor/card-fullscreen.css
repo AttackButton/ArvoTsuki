@@ -1,0 +1,33 @@
+@media screen {
+  .website-card[data-half-size]:has(.website-viewport):not(:fullscreen),
+  .document-file[data-half-size]:has(.document-preview:not([hidden])):not(:fullscreen) {
+    --preview-scale: .5;
+  }
+  .website-card[data-half-size]:not(:has(.website-viewport)) figcaption::before,
+  .document-file[data-half-size]:has(.document-preview[hidden]) figcaption::before {
+    content: '50%';
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+:is(.website-card, .document-file):fullscreen {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--text);
+  zoom: 1;
+}
+.document-file:fullscreen .document-preview {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.preview-menu.popup {
+  margin: 0;
+  inset: auto;
+  color: var(--text);
+  font: 12px/1.4 Inter, sans-serif;
+}

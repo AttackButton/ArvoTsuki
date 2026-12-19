@@ -1,0 +1,19 @@
+{
+  "apiVersion": 1,
+  "id": "fichamento",
+  "name": "Fichamento de leitura",
+  "version": "1.0.0",
+  "author": "ArvoTsuki",
+  "description": "Cria uma ficha com o projeto, a data e espaço para referências, citações e comentários.",
+  "permissions": ["editor.write"],
+  "settings": [
+    { "id": "projeto", "label": "Projeto padrão", "default": "Leituras" }
+  ],
+  "commands": [
+    {
+      "id": "inserir-ficha",
+      "name": "Inserir ficha de leitura",
+      "template": "Projeto: {{settings.projeto}}\nData: {{date}}\n\nReferência\n\nIdeia central\n\nCitação e página\n\nMeu comentário"
+    }
+  ]
+}

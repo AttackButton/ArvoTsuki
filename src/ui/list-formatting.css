@@ -1,0 +1,153 @@
+.list-formatting {
+  margin-block: 14px;
+  font-size: 12px;
+}
+.list-formatting summary {
+  cursor: pointer;
+  padding-block: 5px;
+}
+dialog:has(> form > .list-format-options) {
+  width: min(520px, 94vw);
+}
+.list-models {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.list-models label { margin-top: 0; }
+.list-format-options table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.list-format-options thead th:last-child {
+  width: 52%;
+}
+.list-format-options th,
+.list-format-options td {
+  text-align: left;
+  padding: 3px 4px;
+}
+.list-format-options th {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.list-format-options td select {
+  width: 100%;
+  padding: 5px;
+}
+.list-format-options select,
+.bullet-model small,
+.numbering-choice {
+  font-family: var(--marker-font);
+  font-variant-emoji: text;
+}
+.bullet-model small {
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+.bullet-choices {
+  columns: 2;
+  column-gap: 6px;
+  width: min(456px, 100vw - 40px);
+}
+.bullet-choices button {
+  break-inside: avoid;
+  padding-block: 4px;
+}
+.bullet-choices button[data-style='chess-king'] {
+  break-before: column;
+}
+.popup .bullet-model { padding-block: 5px; }
+.menu-item.bullet-model-toggle {
+  justify-content: center;
+  gap: 4px;
+  padding-block: 4px;
+  color: var(--muted);
+}
+.extra-bullet-models {
+  max-height: min(160px, 23vh);
+  overflow-y: auto;
+}
+.list-format-options fieldset {
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin: 12px 0 0;
+}
+.list-format-options legend,
+.list-format-options td > span {
+  color: var(--muted);
+}
+.list-format-options fieldset .pref-check {
+  margin: 2px 0;
+}
+.list-format-options .marker-gap {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+}
+.marker-gap output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.marker-gap input {
+  grid-column: 1 / -1;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.numbering-model small {
+  color: var(--muted);
+  margin-left: auto;
+}
+.numbering-choice svg {
+  margin-left: auto;
+}
+.remove-line-marker {
+  display: block;
+  margin: 5px 9px;
+  inline-size: 124px;
+  block-size: 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.numbering-model[aria-pressed='true'],
+.numbering-choice[aria-pressed='true'] {
+  color: var(--accent);
+}
+.menu-item.count-action {
+  background-color: light-dark(#fbf2d5, #3d3729);
+  color: light-dark(#654e19, #efdb9b);
+  font-weight: 550;
+}
+.menu-item.count-action:hover:not(:disabled) {
+  background-color: light-dark(#f5e6b7, #4c432e);
+}
+.menu-item.count-action svg {
+  color: inherit;
+}
+.popup .count-hint {
+  max-width: 26ch;
+  margin: 1px 8px 7px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.ordinal-form p {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ordinal-form .ordinal-error {
+  color: var(--danger);
+}
+.ordinal-preview output {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}

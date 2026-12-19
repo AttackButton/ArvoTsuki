@@ -1,0 +1,95 @@
+.library-actions .new-template { color: var(--accent) }
+dialog:has(.note-templates) { width: min(470px, 94vw); max-height: 94vh }
+dialog:has(.template-layout) { width: min(790px, 94vw) }
+.note-templates {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  & > fieldset { padding: 0; border: 0; margin: 0; min-width: 0 }
+  & h3 { margin: 0 0 10px; font-size: 15px }
+  & svg { width: 16px; height: 16px; flex: none }
+  & input:not([type=radio], [type=checkbox]), & select { width: 100%; font-size: 13px }
+  & input:is([type=radio], [type=checkbox]) { margin: 0; accent-color: var(--accent) }
+  & textarea {
+    width: 100%; resize: vertical; background: var(--bg); color: var(--text);
+    font: 13px/1.5 monospace; padding: 10px; border-radius: 6px; border: 1px solid var(--line);
+  }
+  & button { display: inline-flex; gap: 6px; align-items: center; justify-content: center }
+  & button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+  & [role=alert], & .template-warning { color: var(--danger); margin: 9px 0 0 }
+  & .dialog-actions { margin-top: 16px; align-items: center }
+  & .dialog-actions .template-help { margin: 0 auto 0 0 }
+  & .dialog-actions button { flex: none }
+}
+.template-help { line-height: 1.5; font-size: 12px; color: var(--muted); margin: 8px 0 0 }
+.template-help code { color: var(--text); font-size: 11px }
+.template-bar, .template-head {
+  display: flex; align-items: center; gap: 5px; margin: 0 0 12px;
+  & > :first-child { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  & button { flex: none; padding: 6px; border-radius: 5px; font-size: 12px }
+  & button:hover { background: var(--hover); color: var(--text) }
+}
+.template-bar {
+  color: var(--muted); font-size: 12px;
+  & button { color: var(--text); border: 1px solid var(--line); padding-inline: 9px }
+}
+.template-head { margin: 0; min-height: 28px }
+.template-head strong { font-size: 15px }
+.template-layout {
+  display: grid; grid-template-columns: minmax(183px, 33%) minmax(0, 1fr);
+  gap: 16px; height: clamp(292px, 50vh, 476px);
+}
+.template-layout:has(.template-fields) { grid-template-columns: minmax(240px, 42%) minmax(0, 1fr) }
+.template-options, .template-page { display: flex; flex-direction: column; gap: 10px; min-height: 0 }
+.template-rows, .template-fields, .template-preview { overflow: auto; min-height: 0 }
+.template-rows button {
+  justify-content: flex-start; width: 100%; text-align: left; padding: 9px; gap: 8px;
+  border-radius: 6px; line-height: 1.35; color: var(--body);
+  & svg { color: var(--muted) }
+  & .template-star { margin-left: auto; width: 13px; fill: currentColor; color: var(--accent) }
+  &:hover { background: var(--hover) }
+  &[aria-pressed=true] {
+    color: var(--accent); background: var(--accent-soft); font-weight: 600;
+    & svg { color: currentColor }
+  }
+}
+.template-caption { padding: 11px 9px 5px; color: var(--muted); text-transform: uppercase; font-size: 10.5px; letter-spacing: .7px; font-weight: 600 }
+.template-page { background: var(--bg); border: 1px solid var(--line); padding: 14px 16px; border-radius: 8px }
+.template-page > .template-caption { padding: 1px 0 4px }
+.template-fields { padding: 2px 5px 3px 2px }
+.template-fields > label:first-child { margin-top: 0 }
+.template-radios { display: flex; gap: 16px; flex-wrap: wrap }
+.template-radios label, label.template-check { display: flex; align-items: center; color: var(--body); margin-block: 8px }
+.template-empty {
+  text-align: center; margin: auto; max-width: 265px; color: var(--muted); line-height: 1.6;
+  & svg { display: block; width: 32px; height: 32px; margin: 0 auto 12px; color: var(--accent) }
+  & strong { color: var(--text); font-size: 15px }
+  & p { margin: 6px 0 }
+}
+.template-preview {
+  border-top: 1px solid var(--faint-line); padding: 10px 5px 0 0; user-select: text;
+  line-height: 1.55; color: var(--body); flex: 1;
+  & p { margin: 0 0 .3em; white-space: pre-wrap }
+  & pre { white-space: pre-wrap }
+  & li > p:first-child { display: inline }
+  & ol, & ul { margin: 0; padding-left: 1.5em }
+  & .sample-plain { list-style: none; margin-left: -1.2em }
+  & .sample-heading { font-weight: 650; margin: .7em 0 .25em; font-size: 14px; color: var(--text) }
+  & .sample-heading:first-child { margin-top: 0 }
+  & .sample-heading[data-level="1"] { font-size: 19px }
+  & .sample-heading[data-level="2"] { font-size: 16px }
+  & blockquote { margin: .5em 0; border-left: 3px solid var(--accent); padding: 3px 10px }
+  & table { border-collapse: collapse; font-size: 12px; width: 100% }
+  & :is(th, td) { border: 1px solid var(--line); padding: 4px 6px; text-align: left }
+  & th { background: var(--field) }
+  & :is(th,td) p { margin: 0 }
+  & .sample-reference, & .sample-tags { color: var(--accent) }
+  & mark { background: light-dark(#ffecad, #694c19); color: inherit }
+  & .sample-fields, & .sample-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; font-size: 11px }
+  & .sample-fields span, & .sample-media { padding: 2px 6px; background: var(--field); border-radius: 4px }
+}
+@media(max-width: 600px) {
+  .template-layout, .template-layout:has(.template-fields) { grid-template-columns: 1fr; grid-template-rows: 1fr 1.35fr; height: 58vh }
+  .template-bar { flex-wrap: wrap }
+  .template-bar > span { width: 100% }
+  .note-templates .dialog-actions { flex-wrap: wrap }
+}

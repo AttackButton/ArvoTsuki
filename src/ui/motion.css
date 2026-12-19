@@ -1,0 +1,83 @@
+:root {
+  --motion-enter: 180ms;
+  --motion-exit: 120ms;
+  --motion-ease: cubic-bezier(.2, .7, .25, 1);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes surface-in {
+    from { opacity: 0; translate: var(--motion-offset, 0 -6px); }
+  }
+  @keyframes surface-out {
+    to { opacity: 0; translate: var(--motion-offset, 0 -6px); }
+  }
+  @keyframes backdrop-in {
+    from { opacity: 0; }
+  }
+
+  .popup:not([popover]), dialog[open], [data-panel-reopened] > .library, .library-favorites-panel,
+  .note-search, .find-apply, .link-completion, .library-notice, .import-notice, .error {
+    animation: surface-in var(--motion-enter) var(--motion-ease);
+  }
+  .library {
+    --motion-offset: -16px 0;
+    --motion-enter: 230ms;
+  }
+  .library-favorites-panel, .note-search, .find-apply {
+    --motion-offset: 0 -8px;
+    --motion-enter: 210ms;
+  }
+  dialog, .library-notice {
+    --motion-offset: 0 9px;
+    --motion-enter: 220ms;
+  }
+  /* Keep large, top-aligned forms and their scrollable contents stationary. */
+  dialog:has(.preferences-form, .link-library) {
+    --motion-offset: none;
+  }
+  dialog::backdrop {
+    animation: backdrop-in var(--motion-enter) ease-out;
+  }
+  .popup[data-above], .link-completion[data-above] {
+    --motion-offset: 0 6px;
+  }
+  /* A translated parent would change the fixed submenu's coordinate system. */
+  .popup:has(> .tab-menu) {
+    --motion-offset: none;
+  }
+  /* Stay within the parent menu's padding while crossing the shared edge. */
+  .popup.tab-submenu {
+    --motion-offset: -5px 0;
+  }
+  .popup.tab-submenu[data-side='left'] {
+    --motion-offset: 5px 0;
+  }
+  .popup [data-menu-step], .extra-bullet-models {
+    --motion-offset: 0 -4px;
+    animation: surface-in 150ms var(--motion-ease);
+  }
+  .popup [data-menu-step='forward'] { --motion-offset: 4px 0; }
+  .popup [data-menu-step='back'] { --motion-offset: -4px 0; }
+  .surface-exit {
+    position: fixed;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .surface-exit > [data-leaving] {
+    animation: surface-out var(--motion-exit) ease-in both;
+  }
+  .surface-exit [data-leaving] * {
+    animation: none;
+  }
+  .surface-exit:has(> dialog)::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    opacity: var(--backdrop-opacity);
+    background: var(--dialog-backdrop);
+    animation: backdrop-in var(--motion-exit) ease-in reverse both;
+  }
+}
+@media print {
+  [data-leaving] { display: none !important; }
+}

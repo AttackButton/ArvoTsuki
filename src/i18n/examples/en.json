@@ -1,0 +1,8 @@
+{
+  "notebook": "{app} examples",
+  "start": "Start here",
+  "folder": "Templates",
+  "list": "Sample list",
+  "welcome": "This sample notebook comes with **{app}**. Edit either note to try out the app.\n\n## Try a list\n\n**Ctrl+click** [Sample list]({listLink}) to open the note in the **Templates** subnotebook. Check off a task or add a question to the reading guide.\n\n## Create your first note\n\nTo create a notebook at the top level, click an empty area in the tree, then click **New notebook**. Give it a name. With the notebook selected, click **New note** to start writing.\n\nTo remove the examples, right-click **{app} examples** and choose the delete option.\n",
+  "tasks": "Use this sample list as a reading guide. Try replacing the first question with your own.\n\n## Reading guide\n\n1. Before reading\n   - What do I want to find out in this chapter?\n2. After reading\n   - Which passage answers my question?\n   - How would I explain this idea in two sentences?\n\n## Tasks\n\n- [ ] Choose a chapter.\n- [ ] Save a passage to reread.\n"
+}

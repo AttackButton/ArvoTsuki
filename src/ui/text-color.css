@@ -1,0 +1,127 @@
+.text-color-menu {
+  width: 226px;
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.text-color-heading,
+.text-color-fields,
+.text-color-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.text-color-heading h3 {
+  color: var(--text);
+  margin-inline: 6px;
+}
+.text-color-heading button + h3 {
+  margin-left: 0;
+}
+.text-color-heading span {
+  margin: 0 6px 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.text-color-swatches {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 5px 12px;
+}
+.text-color-swatches button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.text-color-swatches button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.text-color-swatches svg {
+  stroke-width: 2.6;
+}
+.text-color-more {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 3px;
+}
+.text-color-more:hover {
+  border-color: var(--muted);
+}
+.text-color-wheel {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--field) 30%, transparent 35%),
+    conic-gradient(#fd6969, #f4c24b, #73cc69, #43ccd5, #708af4, #c47bf7, #fd6969);
+}
+.text-color-menu .menu-item > svg:nth-child(2) {
+  margin-left: auto;
+}
+.text-color-menu .menu-item[aria-pressed='true'] svg:last-child {
+  color: var(--accent);
+}
+.text-color-fields {
+  flex: 1;
+  margin: 0 5px;
+}
+.text-color-fields input,
+.text-color-fields span {
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.text-color-fields input[type='color'] {
+  width: 42px;
+  padding: 2px;
+  cursor: pointer;
+}
+.text-color-picker {
+  display: grid;
+  place-items: center;
+}
+.text-color-picker > * {
+  grid-area: 1 / 1;
+}
+.text-color-picker svg {
+  pointer-events: none;
+}
+.text-color-fields input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.text-color-fields input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+.text-color-fields input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font: 14px monospace;
+}
+.text-color-fields input[aria-invalid='true'] {
+  outline: 1px solid var(--danger);
+}
+.text-color-fields span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.text-color-actions {
+  justify-content: flex-end;
+  margin: 5px;
+}
+.text-color-actions button {
+  border-radius: 5px;
+  padding: 7px 14px;
+}

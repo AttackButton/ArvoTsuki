@@ -1,0 +1,48 @@
+.page-date-preferences {
+  margin-block: 14px;
+  font-size: 12px;
+}
+
+.page-date-preferences summary {
+  padding-block: 5px;
+  cursor: pointer;
+}
+
+.page-date-preferences .date-selects,
+.page-date-preferences fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+}
+
+.page-date-preferences fieldset {
+  row-gap: 8px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.page-date-preferences legend,
+.date-preview > span {
+  color: var(--muted);
+}
+
+.page-date-preferences fieldset .pref-check {
+  margin: 0;
+}
+
+.date-preview {
+  display: grid;
+  gap: 4px;
+  margin-block: 10px;
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 10px;
+}
+
+.date-preview output {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 1em;
+  font-variant-numeric: tabular-nums;
+}

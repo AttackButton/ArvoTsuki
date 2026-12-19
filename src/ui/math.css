@@ -1,0 +1,98 @@
+.note-math { color: inherit; font-style: normal; white-space: normal }
+.note-math.math-inline { display: inline; margin: 0 .1em }
+.math-inline .math-expression[data-night-fill] { padding: .1em .22em; box-decoration-break: clone }
+.note-math.math-block { display: block; margin: .8em 0; text-align: center }
+.math-expression {
+  cursor: pointer;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.math-block .math-expression { display: block; overflow-x: auto; padding: 10px 8px }
+:is(.math-block .math-expression, .math-dialog .math-view .math-preview) {
+  &[data-math-align="left"] { text-align: left }
+  &[data-math-align="right"] { text-align: right }
+  & .katex-display, & .katex-display > .katex { text-align: inherit }
+  /* Divide only the space left after laying out KaTeX. When the formula is
+     wider than the note, both margins collapse and scrolling starts at zero. */
+  &[data-math-align="center-left"] .katex-display { grid-template-columns: 1fr max-content 3fr }
+  &[data-math-align="center-right"] .katex-display { grid-template-columns: 3fr max-content 1fr }
+  &[data-math-align^="center-"] .katex-display {
+    display: grid;
+    & > .katex { grid-column: 2 }
+  }
+  /* KaTeX normally pins equation numbers to the right edge. Include their
+     width in compact and right-aligned formulas so they cannot cover TeX. */
+  &[data-math-align]:not([data-math-align="left"]) .katex-html > .katex-tag {
+    position: static;
+    margin-left: 1em;
+  }
+}
+.math-expression:is(:hover, :focus-visible), .note-math.ProseMirror-selectednode .math-expression {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.math-expression[data-invalid], .math-preview[data-invalid] {
+  white-space: pre-wrap; font: .92em/1.5 monospace; overflow-wrap: anywhere; color: var(--danger);
+}
+.math-show-graph { color: var(--accent); border-radius: 5px; padding: 4px 8px; font: 500 12px Inter, sans-serif }
+.math-size {
+  display: flex; align-items: center; gap: 3px; padding: 2px 4px 2px 9px; font-size: 12px;
+  & span { color: var(--muted); margin-right: auto; padding-right: 7px }
+  & output { text-align: center; min-width: 42px; font-variant-numeric: tabular-nums }
+  & .tool { width: 27px; height: 27px }
+  & svg { width: 15px; height: 15px }
+}
+.math-presets {
+  display: flex; gap: 2px; margin: 3px 4px 6px; padding: 2px; background: var(--bg); border-radius: 6px;
+  & .tool { flex: 1; height: 26px; font-size: 12px; font-variant-numeric: tabular-nums }
+}
+.popup :is(.math-presets, .math-size) .tool.active { background: var(--accent-soft); color: var(--accent) }
+.math-background {
+  display: flex; align-items: center; gap: 5px; padding: 3px 4px 2px 9px; font-size: 12px;
+  & span { margin-right: auto; color: var(--muted); padding-right: 4px }
+  & .math-swatch {
+    width: 17px; height: 17px; border-radius: 50%; padding: 0;
+    box-shadow: inset 0 0 0 1px #0002, 0 0 0 1px #fff2;
+  }
+  & .math-swatch:is(:hover, :focus-visible, [aria-pressed=true]) { outline: 2px solid var(--accent); outline-offset: 1px }
+  & .tool { min-width: 24px; width: 24px; height: 26px; padding: 4px; margin: 0 }
+  & svg { width: 15px; height: 15px }
+  & input[type=color] { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; margin: 0 }
+  & label:focus-within { outline: 1px solid var(--accent) }
+}
+.math-preview { display: block; max-width: 100%; padding-block: 6px; overflow: auto }
+.math-preview small { display: block; margin-top: 6px; font: 12px/1.45 Inter, sans-serif }
+.math-preview .katex-display, .math-expression .katex-display { margin: .2em 0; min-width: max-content }
+:is(.math-preview,.math-expression,.property-equation) .katex svg { width: 100%; height: 100%; stroke-width: initial }
+dialog:has(.math-dialog) { width: min(510px, 94vw); max-height: 94vh; overflow: auto }
+.math-dialog {
+  font-size: 13px;
+  & .math-format { display: flex; padding: 3px; border-radius: 8px; background: var(--side) }
+  & .math-format button { flex: 1; padding: 7px; color: var(--muted); border-radius: 6px; font-weight: 550 }
+  & .math-format [aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+  & .math-view {
+    display: flex; justify-content: center; align-items: center;
+    min-height: 106px; max-height: 28vh; padding: 12px 10px; overflow: auto;
+    margin: 12px 0; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--muted);
+  }
+  & .math-view .math-preview { width: 100%; text-align: center; color: var(--body); font-size: 18px; max-height: calc(28vh - 26px) }
+  & .math-view [data-invalid] { color: var(--danger); font-size: 14px }
+  & .math-view[data-fill] .math-preview { color: inherit }
+  & :is(.math-alignment, .math-background) { padding-inline: 0; gap: 8px }
+  & :is(.math-alignment, .math-background) span { margin-right: 6px; width: 82px; padding-right: 0 }
+  & .math-code-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px }
+  & .math-code-heading label { margin: 0; font-weight: 550 }
+  & .math-code-heading button { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--accent); padding: 4px 6px; border-radius: 5px }
+  & svg { width: 15px; height: 15px }
+  & textarea { width: 100%; resize: vertical; min-height: 60px; box-sizing: border-box; font: 14px/1.55 monospace; color: var(--text); background: var(--field); border: 1px solid var(--line); padding: 9px 11px; border-radius: 6px }
+  & textarea:focus { outline: 1px solid var(--accent) }
+  & .math-snippets { display: flex; gap: 5px; margin: 7px 0 12px }
+  & .math-snippets button { flex: 1; font: 18px/30px serif; color: var(--body); border: 1px solid var(--line); border-radius: 5px }
+  & .math-tip { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5 }
+  & .math-with-graph { display: flex; align-items: center; gap: 7px; margin: 12px 0 }
+  & .math-with-graph input { margin: 0; accent-color: var(--accent) }
+  & [role=alert] { color: var(--danger) }
+  & .dialog-actions { margin-top: 18px }
+}

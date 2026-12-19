@@ -1,0 +1,43 @@
+.trash-items > li.trash-focus {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  padding-inline: 8px;
+  border-radius: 5px;
+}
+.reference-status { color: var(--muted); font-size: 12px }
+.reference-warning {
+  margin-block: 12px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--field);
+  border-radius: 0 5px 5px 0;
+}
+.reference-warning > p { margin: 0 }
+.reference-links { min-width: 0; font-size: 12px }
+.reference-toggle, .reference-pages { display: flex; align-items: center; gap: 5px; flex-wrap: wrap }
+.reference-toggle { color: var(--accent); padding: 4px 0 2px; font-size: 12px }
+.reference-toggle svg { width: 15px; height: 15px }
+.reference-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+.reference-sources ul {
+  padding: 0;
+  margin: 4px 0;
+  list-style: none;
+  max-height: 23vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--line);
+}
+.reference-sources li button {
+  padding: 6px;
+  width: 100%;
+  text-align: start;
+  font-size: 12px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.reference-sources li button:hover, .reference-pages button:hover { background: var(--hover) }
+.reference-sources small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px }
+.reference-sources b { color: var(--text) }
+.reference-pages { justify-content: space-between; color: var(--muted) }
+.reference-pages button { border-radius: 4px; padding: 4px; font-size: 12px }

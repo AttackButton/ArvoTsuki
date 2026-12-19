@@ -1,0 +1,80 @@
+.property-draft { border: 0; padding: 0; margin: 0; min-width: 0 }
+dialog:has(.material-input) { max-height: 90vh; overflow: auto }
+dialog:has(.property-form .material-input) { width: min(480px, 94vw) }
+.material-input { min-width: 0 }
+.material-input small { color: var(--muted); line-height: 1.5; font-size: 12px; overflow-wrap: anywhere }
+.material-input label { min-width: 0 }
+.material-input select { width: 100% }
+.material-input textarea {
+  width: 100%; resize: vertical; padding: 10px; color: var(--text); font: 13px/1.45 monospace;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+}
+.material-drop {
+  display: grid; justify-items: center; text-align: center; gap: 6px; padding: 12px;
+  border: 1px dashed var(--line); background: var(--bg); border-radius: 7px;
+}
+.material-drop button, .reader-action {
+  padding: 6px 9px; display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px; color: var(--accent); border-radius: 6px; background: var(--accent-soft); font-size: 12px;
+}
+.material-drop button:hover, .reader-action:hover { background: var(--hover); color: var(--text) }
+.material-meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(105px, .55fr); gap: 10px }
+.property-inputs.compact:has(.material-input) { grid-template-columns: 1fr minmax(90px,.6fr); gap: 8px }
+.property-inputs.compact .material-input { grid-column: 1/-1 }
+.property-inputs.compact .material-meta { margin: 7px 0 }
+.material-value { display: flex; align-items: center; min-width: 0; flex-wrap: wrap; gap: 4px }
+.material-value button.material-open {
+  display: flex; align-items: center; min-width: 0; flex: 1 1 min(100%,125px);
+  color: var(--accent); font-weight: 500; gap: 9px; overflow: hidden;
+}
+.material-open > span:last-of-type {
+  min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.material-open small { display: block; color: var(--muted); margin-top: 2px; font-size: 11px; font-weight: normal }
+.material-value select {
+  background: var(--field); color: var(--muted); border-radius: 5px; padding: 5px;
+  border: 1px solid var(--line); font: inherit; font-size: 11px; max-width: 100%; margin-left: auto; cursor: pointer;
+}
+.material-thumb {
+  display: grid; place-items: center; flex: none; width: 58px; height: 40px; color: var(--accent);
+  background: var(--accent-soft); border-radius: 5px; font-size: 11px; font-weight: 600; overflow: hidden;
+}
+.material-thumb > span { grid-area: 1 / 1 }
+.material-thumb > span:has(canvas) { background: var(--field) }
+.material-thumb canvas { display: block; width: 58px; height: 40px; object-fit: contain }
+.property-menu .menu-item[aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+.property-menu .menu-item[aria-pressed=true]::after { content: '✓'; margin-left: auto }
+.property-equation {
+  display: block; padding: 12px; overflow: auto; max-height: 34vh; color: var(--text); background: var(--bg);
+  overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 8px; user-select: text;
+}
+.property-equation small { display: block; color: var(--danger); font-size: 12px }
+.material-open .property-equation {
+  background: var(--accent-soft); padding: 6px 10px; min-width: 0; max-height: 75px; overflow: hidden; user-select: none;
+}
+.material-reader {
+  display: flex; flex-direction: column; width: clamp(360px, 35vw, 660px); max-width: 100%; flex-shrink: 0;
+  border-left: 1px solid var(--line); color: var(--text); background: var(--panel); outline: none;
+}
+.reader-top { display: flex; gap: 4px; align-items: center; padding-inline: 15px; height: 43px; flex-shrink: 0; border-bottom: 1px solid var(--line) }
+.reader-top > span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted) }
+.reader-scroll {
+  display: flex; flex-direction: column; gap: 14px; overflow-y: auto; scrollbar-width: thin;
+  overscroll-behavior: contain; padding: 17px; flex: 1; font-size: 13px; min-height: 0;
+}
+.reader-scroll h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; overflow-wrap: anywhere; font-weight: 600 }
+.reader-scroll > .reader-action { align-self: flex-start }
+.reader-scroll > .property-equation { font-size: 18px; flex-shrink: 0 }
+.reader-tex { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: 14px/1.5 monospace }
+.reader-links { display: flex; flex-wrap: wrap; gap: 5px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: auto }
+.reader-links button { overflow-wrap: anywhere }
+.reader-links p { width: 100%; margin: 0 0 5px; color: var(--muted) }
+.material-zoom { display: flex; gap: 9px; color: var(--muted); align-items: center }
+.material-zoom input { accent-color: var(--accent); min-width: 0; flex: 1 }
+.material-picture { overflow: auto; flex: 1; min-height: 175px; background: var(--bg); border-radius: 8px }
+.material-picture img { display: block; margin-inline: auto }
+.workspace:has(> .material-reader) { position: relative }
+.material-reader.expanded { position: absolute; inset: 0; width: 100%; z-index: 4; border: none }
+@media (max-width: 980px) {
+  .material-reader { position: absolute; inset: 0 0 0 auto; width: min(480px, 100%); box-shadow: var(--shadow); z-index: 4 }
+}

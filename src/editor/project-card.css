@@ -1,0 +1,63 @@
+.document-file.project-card {
+  width: min(100%, 31rem);
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .6rem;
+}
+.project-card .project-icon {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: none;
+  width: min(7rem, 30%);
+  aspect-ratio: 1;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.project-icon :is(svg, img) { pointer-events: none }
+.project-icon svg {
+  width: 40%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.project-card[data-generic] .project-icon { width: min(4.25rem, 24%) }
+.project-card .project-icon:has(.project-preview) {
+  background: repeating-conic-gradient(var(--line) 0 25%, var(--field) 0 50%) 0 0 / 14px 14px;
+}
+.project-icon:has(img) svg { display: none }
+.project-card .project-icon .project-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.project-card .project-icon .project-file-icon {
+  width: min(75%, 3rem);
+  max-height: 100%;
+  object-fit: contain;
+}
+.document-file.project-card figcaption {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: .96rem;
+  padding: 0;
+}
+.document-file.project-card .media-file-actions {
+  margin: .15rem 0 0;
+  gap: .35rem;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.project-card .media-file-actions button { border: 1px solid var(--line); overflow-wrap: anywhere }
+.project-card .media-file-actions .project-options { min-width: 2rem; font-weight: 600 }
+.project-card .media-file-actions button:hover { background: var(--accent-soft) }
+.project-card [role=status] { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere }
+.project-card [role=status]:empty { display: none }

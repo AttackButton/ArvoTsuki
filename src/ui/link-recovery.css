@@ -1,0 +1,19 @@
+dialog:has(.link-recovery) { width: min(490px, 93vw); max-height: 90dvh; overflow: auto }
+.link-recovery { overflow-wrap: anywhere }
+.link-recovery p { margin: 8px 0 12px }
+.link-recovery .recovery-path, .recovery-option, .link-recovery .dialog-actions button {
+  display: flex; align-items: center; gap: 7px;
+}
+.link-recovery .recovery-path, .link-recovery .recovery-group {
+  padding: 9px 11px; border-radius: 5px; background: var(--side); color: var(--body);
+}
+.link-recovery .recovery-group { border-inline-start: 3px solid var(--accent) }
+.link-recovery svg { flex-shrink: 0; width: 16px; height: 16px }
+.link-recovery input, .link-recovery select { width: 100% }
+.link-recovery .pref-check input { width: auto }
+.link-recovery .preference-search { margin-bottom: 8px }
+.link-recovery .recovery-description { color: var(--muted); font-size: 12px }
+.link-recovery .dialog-actions { flex-wrap: wrap }
+.recovery-option { width: 100%; padding: 12px; text-align: left; border-radius: 6px; margin-top: 8px; border: 1px solid var(--line); background: var(--field) }
+.recovery-option svg, .link-recovery .recovery-path svg { color: var(--accent) }
+.recovery-option:is(:hover, :focus-visible) { background: var(--accent-soft); border-color: var(--accent) }

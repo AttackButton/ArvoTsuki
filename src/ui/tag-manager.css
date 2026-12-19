@@ -1,0 +1,164 @@
+dialog:is([open], [data-leaving]):has(> .tag-manager) {
+  display: flex;
+  flex-direction: column;
+  width: min(780px, 94vw);
+  height: min(630px, 92dvh);
+}
+.tag-manager {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tag-manager button, .tm-search, .tm-filters, .tm-filters nav, .tm-range,
+.tm-tag, .tm-group, .tag-manager footer, .tm-colors, .tm-preview li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tag-manager button {
+  border-radius: 5px;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+.tag-manager svg { width: 15px; height: 15px }
+.tm-search .primary { padding: 9px 14px }
+.tm-search .preference-search { flex: 1; min-width: 0; margin: 0; color: var(--text) }
+.tm-search .preference-search svg { color: var(--muted) }
+.tm-filters {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 13px;
+  color: var(--muted);
+}
+.tm-filters nav {
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  background: var(--side);
+  border-radius: 7px;
+}
+.tm-filters nav [aria-pressed=true] { color: var(--accent); background: var(--accent-soft); font-weight: 600 }
+.tm-range input, .tm-filters select { padding: 6px; font-size: 12px; color: var(--text) }
+.tm-range input { width: 65px }
+.tm-help { margin: 10px 0 13px; color: var(--muted) }
+.tag-manager > header, .tm-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 27px 1fr 58px 33px;
+  padding: 2px 6px;
+}
+.tag-manager > header {
+  padding-block: 8px;
+  border-radius: 6px 6px 0 0;
+  background: var(--field);
+  font-weight: 550;
+}
+.tag-manager > header span:first-of-type { padding-left: 8px }
+.tag-manager > header span:last-child { text-align: center }
+.tag-manager input[type=checkbox] {
+  width: 15px;
+  height: 15px;
+  margin: 0 6px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.tm-results {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  flex: 1;
+  min-height: 65px;
+  border-bottom: 1px solid var(--line);
+}
+.tm-row { border-bottom: 1px solid var(--faint-line) }
+.tm-row[data-selected=true] { background: var(--accent-soft) }
+.tm-row .tm-link {
+  grid-column: 2 / 4;
+  justify-content: space-between;
+  white-space: normal;
+  min-width: 0;
+  min-height: 36px;
+  text-align: start;
+  font-size: 13px;
+  padding-right: 0;
+}
+.tm-tag { min-width: 0; overflow-wrap: anywhere; gap: 9px }
+.tm-tag svg { width: 18px; height: 18px }
+.tm-tag small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px }
+.tm-count { flex: none; min-width: 58px; text-align: center; color: var(--body) }
+.tm-edit { color: var(--muted) }
+.tm-edit:hover, .tm-link:hover .tm-count { color: var(--accent) }
+.tm-group { justify-content: space-between; padding: 5px 8px 5px 13px; background: var(--side); color: var(--muted) }
+.tm-group button, .tm-more { color: var(--accent) }
+.tm-more { margin: 8px auto }
+.tm-empty { margin: 2rem 0; text-align: center; color: var(--muted) }
+.tag-manager footer { gap: 4px; flex-wrap: wrap; padding-top: 10px; min-height: 42px }
+.tag-manager footer span { color: var(--muted) }
+.tag-manager footer button:not([aria-label]) { background: var(--field) }
+.tag-manager footer button:not(:disabled):hover { background: var(--hover) }
+
+dialog:has(> .tm-change) {
+  width: min(520px, 92vw);
+  max-height: 93dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tm-change { overflow-wrap: anywhere }
+.tm-change label { min-width: 0 }
+.tm-change select { text-overflow: ellipsis }
+.tm-affix { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.tm-affix label { margin-top: 0 }
+.tm-change .tm-help { margin: -4px 0 10px; line-height: 1.5 }
+.tm-change .tm-help:empty { display: none }
+.tm-change .dialog-actions { flex-wrap: wrap }
+.tm-change .tm-back { margin-right: auto }
+.tm-change .tm-confirm { display: grid; gap: 6px; font-size: 13px; line-height: 1.45 }
+.tm-confirm strong { font-size: 15px }
+.tm-colors { margin-block: 15px; gap: 8px; flex-wrap: wrap }
+.tm-colors button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  color: #111;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.tm-colors button[aria-pressed=true], .tm-colors button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.tm-colors button:hover { box-shadow: 0 0 0 1px var(--text) }
+.tm-colors label { display: flex; gap: 6px; align-items: center; margin: 0 }
+.tm-colors input { width: 35px; height: 27px; padding: 1px }
+.tm-summary { margin-top: 12px; color: var(--muted); font-size: 12px }
+.tm-preview {
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--side);
+  margin: 6px 0 0;
+  max-height: 28dvh;
+  overflow: auto;
+  padding: 0;
+  scrollbar-width: thin;
+}
+.tm-preview li { padding: 8px 10px; font-size: 12px }
+.tm-preview li + li { border-top: 1px solid var(--faint-line) }
+.tm-preview li span, .tm-preview li strong { flex: 1; min-width: 0 }
+.tm-preview li strong { color: var(--accent); font-weight: 600 }
+.tm-preview small { font-size: 11px; white-space: nowrap }
+.tm-warning {
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  color: var(--danger);
+  border-radius: 6px;
+}
+@media (max-width: 690px) {
+  dialog:is([open], [data-leaving]):has(> .tag-manager) { padding: 14px }
+  .tm-filters nav { width: 100%; justify-content: space-evenly }
+  .tm-filters nav button { flex: 1; justify-content: center }
+  .tm-search .primary, .tag-manager footer button { padding-inline: 6px }
+  .tm-help { margin-block: 8px }
+}

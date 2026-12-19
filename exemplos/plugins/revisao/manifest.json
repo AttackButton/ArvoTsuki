@@ -1,0 +1,14 @@
+{
+  "apiVersion": 1,
+  "id": "revisao",
+  "name": "Revisão de espaços",
+  "version": "1.0.0",
+  "author": "ArvoTsuki",
+  "description": "Conta espaços repetidos no trecho selecionado e permite trocá-los por um único espaço.",
+  "permissions": ["selection.read", "editor.write"],
+  "main": "main.js",
+  "commands": [
+    { "id": "contar-espacos", "name": "Contar espaços extras" },
+    { "id": "ajustar-espacos", "name": "Ajustar espaços da seleção" }
+  ]
+}

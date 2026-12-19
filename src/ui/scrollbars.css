@@ -1,0 +1,43 @@
+/* Keep native scrollbars and their hit targets in place while the thumb fades. */
+:root {
+  --scroll-thumb: light-dark(rgb(0 0 0 / 24%), rgb(255 255 255 / 24%));
+  --scroll-thumb-hover: light-dark(rgb(0 0 0 / 40%), rgb(255 255 255 / 40%));
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+@media (forced-colors: none) {
+  :is(.paper-scroll, .toolbar, .tree-scroll, .tree-branch-scroll, .favorites-tree,
+      .reading-scrollbar, .paper-scroll .tableWrapper, .paper-scroll pre) {
+    /* Keep nested scroll areas independent of their parent's hover state. */
+    scrollbar-color: var(--scroll-thumb) transparent;
+    &:hover:not(:has(> :hover)) {
+      scrollbar-color: var(--scroll-thumb-hover) transparent;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: scrollbar-color var(--scroll-fade, 110ms) ease-out;
+    }
+  }
+
+  [data-auto-hide-library-scrollbars='true'] .library:not(:hover, :active, :has(:focus-visible))
+    :is(.tree-scroll, .tree-branch-scroll, .favorites-tree),
+  [data-auto-hide-horizontal-scrollbars='true'] .toolbar:not(:hover, :active, :focus-visible, :has(:focus-visible)),
+  [data-auto-hide-horizontal-scrollbars='true'] .paper-scroll:not(:hover, :active)
+    :is(.reading-scrollbar, .tableWrapper, pre):not(:focus-visible) {
+    scrollbar-color: transparent transparent;
+    --scroll-fade: 200ms;
+  }
+
+  [data-auto-hide-horizontal-scrollbars='true'] .tab-viewport:not(:hover, [data-drag], :has(:focus-visible))
+    .tab-scrollbar {
+    opacity: 0;
+    pointer-events: none;
+    --scroll-fade: 200ms;
+  }
+}
+
+@media (forced-colors: active) {
+  .tab-scroll-thumb {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

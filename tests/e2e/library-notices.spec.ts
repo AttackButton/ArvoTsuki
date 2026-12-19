@@ -1,0 +1,115 @@
+import type { Page } from '@playwright/test'
+import { test, expect } from './studyFixture'
+import { childNames, trashViaContextMenu, treeRow } from './tree'
+
+const notices = (page: Page) => page.getByRole('region', { name: 'Avisos da biblioteca' })
+const dismiss = (page: Page) => notices(page).getByRole('button', { name: 'Dispensar aviso' })
+
+async function openPreferences(page: Page) {
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
+  await page.getByRole('button', { name: /^Preferências/ }).click()
+}
+
+test('os avisos da lixeira contam a subárvore uma só vez e aparecem após a confirmação', async ({ page }) => {
+  const dialog = page.getByRole('dialog')
+  const openTrash = page.getByRole('button', { name: 'Lixeira', exact: true })
+  const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
+  await treeRow(page, 'Direito').click()
+  await treeRow(page, 'Constitucional').click({ modifiers: ['Control', 'Shift'] })
+  await trashViaContextMenu(page, 'Direito')
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(dismiss(page)).toHaveCount(0)
+  await expect(treeRow(page, 'Direito')).toBeVisible()
+
+  await trashViaContextMenu(page, 'Direito')
+  await dialog.getByRole('button', { name: 'Enviar para a lixeira', exact: true }).click()
+  await expect(notices(page)).toContainText(/3 cadernos e 1 nota enviados para a lixeira/i)
+  await dismiss(page).click()
+  await expect(dismiss(page)).toHaveCount(0)
+
+  await openTrash.click()
+  await trash.getByRole('listitem', { name: 'Direito' }).getByRole('button', { name: 'Restaurar', exact: true }).click()
+  const restore = page.getByRole('dialog', { name: 'Restaurar da lixeira', exact: true })
+  await restore.getByRole('button', { name: 'Confirmar restauração' }).click()
+  await expect(notices(page)).toContainText(/3 cadernos e 1 nota restaurados/i)
+  await dismiss(page).click()
+  await trash.getByRole('button', { name: 'Fechar', exact: true }).click()
+
+  await trashViaContextMenu(page, 'Direito')
+  await dialog.getByRole('button', { name: 'Enviar para a lixeira', exact: true }).click()
+  await dismiss(page).click()
+  await openTrash.click()
+  await trash.getByRole('button', { name: 'Esvaziar lixeira' }).click()
+  const empty = page.getByRole('dialog', { name: 'Esvaziar lixeira', exact: true })
+  await empty.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(empty).toHaveCount(0)
+  await expect(dismiss(page)).toHaveCount(0)
+  await trash.getByRole('button', { name: 'Esvaziar lixeira' }).click()
+  await empty.getByRole('button', { name: 'Confirmar exclusão permanente' }).click()
+  await expect(notices(page)).toContainText(/lixeira esvaziada/i)
+  await expect(notices(page)).toContainText(/3 cadernos e 1 nota excluídos permanentemente/i)
+  await expect(trash.getByText('Lixeira vazia.', { exact: true })).toBeVisible()
+})
+
+test('mover uma nota informa o destino e o aviso expira automaticamente', async ({ page }) => {
+  await page.clock.install()
+  await treeRow(page, 'Artigo 5º').click({ button: 'right' })
+  await page.getByRole('button', { name: 'Mover para…' }).click()
+  const picker = page.getByRole('dialog', { name: 'Mover para', exact: true })
+  await picker.getByLabel('Caderno de destino').selectOption({ label: 'Projetos' })
+  await picker.getByRole('button', { name: 'Mover', exact: true }).click()
+  await expect(notices(page)).toContainText(/movida/i)
+  await expect(notices(page)).toContainText('Projetos')
+  await dismiss(page).hover()
+  await page.clock.fastForward(10_000)
+  await expect(dismiss(page)).toBeVisible()
+  await page.mouse.move(5, 5)
+  await page.clock.fastForward(10_000)
+  await expect(dismiss(page)).toHaveCount(0)
+})
+
+test('dois avisos de exclusão permanente deixam o botão Lixeira acessível ao mouse', async ({ page }) => {
+  await openPreferences(page)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('checkbox', { name: 'Enviar itens excluídos para a lixeira' }).uncheck()
+  await dialog.getByRole('button', { name: 'Salvar', exact: true }).click()
+
+  for (const name of ['ArcoVerde', 'Direito']) {
+    const row = treeRow(page, name)
+    await row.click({ button: 'right' })
+    await page.getByRole('button', { name: /Excluir permanentemente/ }).click()
+    await dialog.getByRole('button', { name: 'Excluir permanentemente', exact: true }).click()
+    await expect(row).toHaveCount(0)
+  }
+  await expect(dismiss(page)).toHaveCount(2)
+  await expect(notices(page)).toContainText('1 nota excluída permanentemente.')
+  await expect(notices(page)).toContainText('3 cadernos e 1 nota excluídos permanentemente.')
+  const openTrash = page.getByRole('button', { name: 'Lixeira', exact: true })
+  const centerIsClickable = await openTrash.evaluate(button => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })
+  expect(centerIsClickable).toBe(true)
+  await openTrash.click()
+  await expect(page.getByRole('dialog', { name: 'Lixeira', exact: true })).toBeVisible()
+  await expect(dismiss(page)).toHaveCount(2)
+})
+
+test('a preferência de avisos começa ativa e desativá-la persiste ao reabrir a biblioteca', async ({ page }) => {
+  const dialog = page.getByRole('dialog')
+  const setting = dialog.getByRole('checkbox', { name: 'Mostrar avisos de ações da biblioteca', exact: true })
+  await openPreferences(page)
+  await expect(setting).toBeChecked()
+  await setting.uncheck()
+  await dialog.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await openPreferences(page)
+  await expect(setting).not.toBeChecked()
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await trashViaContextMenu(page, 'ArcoVerde')
+  await expect.poll(() => childNames(page, 'Projetos')).toEqual([])
+  await expect(treeRow(page, 'ArcoVerde')).toHaveCount(0)
+  await expect(dismiss(page)).toHaveCount(0)
+})

@@ -1,0 +1,49 @@
+.navigation-controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.navigation-controls::after {
+  content: '';
+  height: 17px;
+  margin-inline-start: 6px;
+  border-inline-end: 1px solid var(--line);
+}
+.navigation-controls .history-toggle {
+  min-width: 24px;
+  padding-inline: 4px;
+}
+.history-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 780px) {
+  .doc-nav:has(.navigation-controls) {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+}
+.navigation-history {
+  width: min(328px, calc(100vw - 24px));
+  max-height: min(50vh, 380px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+  padding-top: 3px;
+}
+.navigation-history .menu-item {
+  padding-block: 6px;
+}
+.navigation-history .menu-item[aria-current='page'] {
+  background: var(--accent-soft);
+  font-weight: 550;
+}
+.navigation-history .visit-marker,
+.navigation-history .visit-hint {
+  color: var(--accent);
+  font-weight: 550;
+}
+.navigation-history .visit-hint {
+  margin-inline-start: auto;
+  font-size: 11px;
+}

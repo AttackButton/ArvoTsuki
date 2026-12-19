@@ -1,0 +1,25 @@
+.attachment-dialog {
+  width: min(26rem, 72vw);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.attachment-dialog p, .attachment-dialog dt, .attachment-dialog legend {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.attachment-dialog p[role=alert] { color: var(--danger, #e66969) }
+.attachment-dialog fieldset {
+  padding: .3rem .9rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  margin: 1rem 0;
+}
+.attachment-dialog fieldset label {
+  display: flex;
+  align-items: center;
+  color: var(--text);
+  cursor: pointer;
+}
+.attachment-dialog input[type=radio] { accent-color: var(--accent) }
+.attachment-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: .6rem 1rem; margin: 1.2rem 0 }
+.attachment-dialog dd { margin: 0; align-self: center; font-variant-numeric: tabular-nums }

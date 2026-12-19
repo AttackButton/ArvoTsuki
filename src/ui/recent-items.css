@@ -1,0 +1,72 @@
+.recent-items {
+  width: min(270px, calc(100vw - 24px));
+}
+.recent-items > h3 {
+  margin: 0;
+  padding: 3px 8px 7px;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+}
+.recent-items ul {
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(46vh, 350px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.recent-caption {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.recent-caption > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recent-caption small,
+.recent-empty {
+  color: var(--muted);
+}
+.recent-empty {
+  margin: 11px 8px;
+  font-size: 12px;
+}
+.recent-path-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.recent-path-option input {
+  accent-color: var(--accent);
+}
+.library-favorites-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 48%;
+  min-height: 0;
+  overflow: hidden;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.favorites-toggle[aria-expanded=true] svg {
+  fill: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.menu-item .favorite-menu-arrow { margin-left: auto; width: 14px; }
+.popup[aria-label="Encontrar nos Favoritos"] {
+  max-width: min(460px, calc(100vw - 12px));
+  overflow-wrap: anywhere;
+}
+@container library (max-width: 245px) {
+  .library-head > svg:first-child { display: none; }
+  .library .library-head { gap: 2px; padding-inline: 7px; }
+}
+@container library (max-width: 190px) {
+  .library .library-head { gap: 0; padding-inline: 4px; }
+  .library .library-head .tool { min-width: 26px; padding-inline: 4px; }
+  .library .library-head h2 { font-size: 13px; }
+}

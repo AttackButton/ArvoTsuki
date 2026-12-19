@@ -1,0 +1,239 @@
+.backup-preference {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  text-align: left;
+}
+.backup-preference > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.backup-preference small,
+.backup-preference small span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.backup-preference svg {
+  color: var(--accent);
+  flex: none;
+}
+dialog:has(> .backup-settings) {
+  width: min(540px, 94vw);
+  max-height: calc(100dvh - 24px);
+}
+.backup-settings {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.backup-settings p {
+  margin: 0;
+  color: var(--body);
+}
+.backup-settings strong {
+  font-weight: 600;
+}
+.backup-suggestion {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 12px;
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+.backup-suggestion svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
+.backup-settings .backup-later {
+  color: var(--muted);
+  font-size: 12px;
+}
+.import-notice.backup-reminder {
+  flex-wrap: wrap;
+  color: var(--body);
+}
+.backup-reminder span {
+  flex-basis: 220px;
+}
+.backup-reminder button {
+  padding: 5px 7px;
+  border-radius: 4px;
+}
+.backup-reminder svg,
+.backup-reminder button:first-of-type {
+  color: var(--accent);
+}
+.backup-failure > svg {
+  color: var(--danger);
+}
+.import-notice.backup-failure > span {
+  flex: 1 1 min(360px, calc(100% - 32px));
+  max-height: 5lh;
+  overflow: auto;
+  user-select: text;
+}
+.backup-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-left: auto;
+}
+.backup-failure small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.backup-failure time {
+  white-space: nowrap;
+}
+.backup-schedule,
+.backup-destination,
+.backup-settings button,
+.backup-completed strong,
+.backup-tip,
+.backup-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.backup-schedule {
+  margin-bottom: -7px;
+}
+.backup-schedule svg,
+.backup-settings [role='status'] {
+  color: var(--accent);
+}
+.backup-destination {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: var(--bg);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.backup-destination > div {
+  flex: 1 1 230px;
+}
+.backup-recent {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.backup-recent legend {
+  padding: 0;
+  font-weight: 600;
+}
+.backup-recent summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+}
+.backup-folder {
+  display: flex;
+  align-items: center;
+  margin: 5px 0;
+  padding-right: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--body);
+  font-size: 12px;
+}
+.backup-folder label,
+.backup-folder > span {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  color: inherit;
+}
+.backup-folder label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.backup-recent input {
+  margin: 0 3px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.backup-folder:has(label:hover) {
+  background: var(--hover);
+}
+.backup-folder:has(:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.backup-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.backup-history-actions button:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.backup-folder button.tool {
+  color: var(--muted);
+  padding: 5px;
+}
+.backup-folder button.tool:hover:not(:disabled) {
+  color: var(--danger);
+}
+.backup-confirm {
+  line-height: 1.55;
+  color: var(--body);
+}
+.backup-destination span,
+.backup-completed span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  user-select: text;
+}
+.backup-settings button {
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.backup-completed strong {
+  display: inline-flex;
+  color: var(--green);
+}
+.backup-completed time {
+  margin-left: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.backup-settings .backup-tip {
+  align-items: start;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.backup-error {
+  color: var(--danger);
+  user-select: text;
+}
+.backup-actions {
+  flex-wrap: wrap;
+}
+.backup-disable {
+  margin-right: auto;
+}

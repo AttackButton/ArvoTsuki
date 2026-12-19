@@ -1,0 +1,63 @@
+import { expect, test } from './studyFixture'
+import { treeRow } from './tree'
+
+test('alterna os ícones da árvore, aplica cor individual ou em grupo e restaura a cor do tema', async ({ page }) => {
+  const root = treeRow(page, 'Estudos')
+  const folder = treeRow(page, 'Direito')
+  const note = treeRow(page, 'Artigo 5º')
+  const icon = (item: typeof root) => item.locator('.tree-icon')
+  await expect(icon(root)).toHaveClass(/lucide-book-open/)
+  await expect(icon(folder)).toHaveClass(/lucide-folder-open/)
+  await expect(icon(note)).toHaveClass(/lucide-file-text/)
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
+  await page.getByRole('button', { name: 'Preferências', exact: true }).click()
+  const prefs = page.getByRole('dialog', { name: 'Preferências' })
+  await prefs.getByLabel('Ícones da biblioteca').selectOption('folders')
+  await prefs.getByRole('button', { name: 'Salvar' }).click()
+  await expect(icon(root)).toHaveClass(/lucide-folder /)
+  await expect(icon(folder)).toHaveClass(/lucide-folder /)
+
+  const colors = page.getByRole('dialog', { name: 'Cor do ícone' })
+  async function openColors(target: typeof root) {
+    await target.click({ button: 'right' })
+    await page.getByRole('button', { name: 'Cor do ícone…', exact: true }).click()
+  }
+  await openColors(root)
+  await colors.getByRole('button', { name: 'Vermelho', exact: true }).click()
+  await colors.getByRole('button', { name: 'Aplicar cor' }).click()
+  await expect(icon(root)).toHaveCSS('color', 'rgb(220, 121, 115)')
+  await folder.click()
+  await note.click({ modifiers: ['Shift', 'Control'] })
+  await openColors(note)
+  await expect(colors).toContainText('1 caderno e 1 nota')
+  await colors.getByLabel('Hexadecimal').fill('124fea')
+  await colors.getByRole('button', { name: 'Aplicar cor' }).click()
+  await page.reload()
+  for (const item of [folder, note]) await expect(icon(item)).toHaveCSS('color', 'rgb(18, 79, 234)')
+  await expect(icon(root)).toHaveCSS('color', 'rgb(220, 121, 115)')
+  await expect(icon(root)).toHaveClass(/lucide-folder /)
+  await openColors(note)
+  await colors.getByRole('button', { name: 'Usar cor padrão' }).click()
+  await colors.getByRole('button', { name: 'Aplicar cor' }).click()
+  await expect(icon(note)).not.toHaveCSS('color', 'rgb(18, 79, 234)')
+  await expect(icon(folder)).toHaveCSS('color', 'rgb(18, 79, 234)')
+})
+
+test('localizar a aba realça a página mesmo com o ramo fechado e respeita movimento reduzido', async ({ page }) => {
+  const tab = page.getByRole('tab', { name: 'Artigo 5º' })
+  const row = treeRow(page, 'Artigo 5º')
+  async function locate() {
+    await tab.press('Shift+F10')
+    await page.getByRole('menuitem', { name: 'Mostrar nota na árvore' }).press('Enter')
+    await expect(row).toBeFocused()
+  }
+  const animations = () => row.evaluate(element => element.getAnimations().filter(animation => animation.id === 'tree-reveal').length)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await treeRow(page, 'Estudos').getByRole('button', { name: 'Recolher Estudos' }).click()
+  await expect(row).toHaveCount(0)
+  await locate()
+  expect(await animations()).toBe(1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await locate()
+  expect(await animations()).toBe(0)
+})

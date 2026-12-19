@@ -1,0 +1,193 @@
+.document-file {
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(18rem, 100%);
+  max-width: 100%;
+  margin: .65em 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.document-file:has(.document-preview:not([hidden])) { width: 100% }
+.document-file [hidden] { display: none }
+.document-file figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .7rem;
+  padding: .45rem .65rem;
+  font: .86rem/1.4 Inter, sans-serif;
+}
+.document-file figcaption strong, .document-type { overflow-wrap: anywhere }
+.document-type { color: var(--muted) }
+.document-file .document-preview {
+  max-height: calc(65vh * var(--preview-scale, 1));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+  cursor: text;
+  user-select: text;
+}
+.document-markdown, .document-file pre.document-text {
+  margin: 0;
+  padding: .85em 1em;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+}
+.document-file pre.document-text { white-space: pre-wrap; color: inherit }
+.document-markdown > :first-child { margin-top: 0 }
+.document-markdown > :last-child { margin-bottom: 0 }
+.document-markdown ul { list-style: disc; padding-inline-start: 1.6em }
+.document-markdown ol { list-style: decimal; padding-inline-start: 1.6em }
+.document-markdown table { width: auto; border-collapse: collapse }
+.document-markdown :is(td, th) { border: 1px solid var(--line); padding: .25em .5em }
+.document-pdf-nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .25em 1em;
+  padding: .35em .6em;
+  background: var(--panel);
+  font: .8rem/1.4 Inter, sans-serif;
+}
+.document-pdf-nav button { color: var(--accent); padding: .25em .5em }
+.document-pdf-nav button:disabled { color: var(--muted); opacity: .6 }
+.document-pdf-nav input {
+  width: 5em;
+  max-width: 100%;
+  padding: .2em .3em;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--field);
+  font: inherit;
+}
+.document-pdf-page { position: relative; overflow: hidden; background: white }
+.document-pdf-page canvas { display: block; width: 100%; height: 100% }
+.document-pdf-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  letter-spacing: normal;
+  text-align: initial;
+  transform-origin: 0 0;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  user-select: text;
+  transform-origin: 0 0;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
+.pdf-text-layer .markedContent { display: contents }
+.pdf-text-layer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%) }
+.pdf-text-layer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%) }
+.pdf-text-layer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%) }
+@media print {
+  .document-file figcaption button, .document-pdf-nav { display: none }
+  .document-file .document-preview { max-height: none; overflow: visible }
+}
+
+.pdf-mark-tools, .pdf-marks { flex-basis: 100% }
+.pdf-mark-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .15rem .6rem }
+.pdf-mark-tools [role=status]:not(:empty) { flex-basis: 100%; text-align: center }
+.pdf-highlight { position: absolute; background: #ffdc43a6; mix-blend-mode: multiply; pointer-events: none }
+html[data-night-mode][data-night-pdf] .document-pdf-page {
+  background: var(--bg);
+  & canvas.pdf-painting { visibility: hidden }
+  & .pdf-text-layer ::selection { color: transparent; background: #83bcff80 }
+  /* A translucent fill also works over a preserved scan with white paper. */
+  & .pdf-highlight { background: #ffcb4166; mix-blend-mode: normal }
+}
+html[data-night-mode][data-night-pdf][data-night-monochrome] .document-pdf-page {
+  & .pdf-text-layer ::selection { background: #909090a6 }
+  & .pdf-highlight { background: #aaa8 }
+}
+.pdf-marks { max-height: 10rem; overflow: auto; color: var(--muted); padding: .4rem 0; border-top: 1px solid var(--line) }
+.pdf-mark { display: flex; flex-wrap: wrap; gap: .2rem; align-items: center }
+.pdf-mark + .pdf-mark { border-top: 1px solid var(--line) }
+.pdf-mark > button:first-child { flex: 1 1 10rem; text-align: left; overflow-wrap: anywhere }
+.pdf-mark > span, .pdf-mark > div { flex-basis: 100%; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere }
+.pdf-mark > span:not(:empty) { padding: 0 .5rem .45rem }
+.pdf-mark > span:empty { display: none }
+.pdf-mark textarea { display: block; resize: vertical; width: 100%; min-height: 3rem; padding: .4rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px }
+
+.pdf-card figcaption { align-items: center; padding-block: .3rem }
+.pdf-card figcaption > svg { flex: none; color: var(--accent) }
+.pdf-card figcaption > strong { min-width: 0; max-width: calc(100% - 2rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pdf-card .media-file-actions { align-items: center; gap: .08rem }
+.pdf-card .media-file-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .32rem;
+  min-height: 1.85rem;
+  padding: .32rem .4rem;
+  color: var(--muted);
+}
+.pdf-card .media-file-actions button[hidden] { display: none }
+.pdf-card .pdf-toggle-preview[aria-expanded=true] { order: 1 }
+.pdf-card .media-file-actions > button:last-child { order: 2 }
+.pdf-card .media-file-actions button:disabled { opacity: .45 }
+.pdf-card .media-file-actions button.pdf-toggle-preview,
+.pdf-card .media-file-actions button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.pdf-card .media-file-actions button.pdf-save-options { padding-inline: .07rem }
+.pdf-card .media-file-actions button.pdf-save-options svg { width: .85rem }
+.pdf-card .media-file-actions button:enabled:hover { background: var(--hover); color: var(--accent) }
+.pdf-card-menu { width: max-content; max-width: calc(100vw - 8px) }
+.pdf-export-dialog { font: 13px/1.5 Inter, sans-serif; overflow-wrap: anywhere }
+.pdf-export-dialog .dialog-heading strong { font-size: 17px }
+@media screen {
+  /* The nearest note pane contains the fixed card, even inside a nested
+     split. Clipping the note keeps its scroll wheel out of the enlarged PDF. */
+  .paper-scroll:has(.pdf-card[data-pdf-expanded]) {
+    contain: layout paint;
+    overflow: clip;
+    min-height: 0;
+    & > .paper { visibility: hidden }
+    & .paper .tiptap { container-type: normal; overflow: visible }
+    &:has(> .split-header) { --pdf-header-height: 34px }
+  }
+  .paper .tiptap .pdf-card[data-pdf-expanded] {
+    visibility: visible;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: var(--pdf-header-height, 0) 0 0;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+    z-index: 3;
+    zoom: calc(1 / var(--page-zoom, 1));
+  }
+  .paper .tiptap .pdf-card[data-pdf-expanded] .document-preview {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .paper .tiptap .pdf-card[data-pdf-expanded] .object-handles { display: none }
+}

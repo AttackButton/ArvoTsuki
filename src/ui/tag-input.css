@@ -1,0 +1,28 @@
+.tag-input { min-width: 0; font-size: 13px }
+.tag-input > label { margin: 0 0 6px; color: var(--text) }
+.tag-input > input { width: 100% }
+.tag-input > small { display: block; color: var(--muted); line-height: 1.5; margin-top: 6px }
+.tag-suggestions {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 3px;
+  background: var(--side);
+  max-height: min(24vh, 184px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tag-suggestions > [role=option] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px;
+  min-height: 30px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tag-suggestions > [role=option]:hover { background: var(--hover) }
+.tag-suggestions > [aria-selected=true] { background: var(--accent-soft); color: var(--accent) }
+.tag-suggestions > div > svg { flex: none }
+.tag-suggestions > div > span { flex: 1; overflow-wrap: anywhere }
+.tag-suggestions > div > button { color: var(--muted); padding: 3px 6px; display: grid; place-items: center }

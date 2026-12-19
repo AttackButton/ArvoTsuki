@@ -1,0 +1,64 @@
+.app:has(.library-notice) .library-trash {
+  anchor-name: --library-trash-button;
+}
+.library-notices {
+  position: fixed;
+  left: 14px;
+  bottom: 39px;
+  bottom: calc(anchor(--library-trash-button top, 31px) + 8px);
+  z-index: 6;
+  width: min(345px, calc(100vw - 28px));
+  pointer-events: none;
+}
+.library-notices [role='log'] {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+.library-notice {
+  --notice-color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 8px 7px 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--notice-color) 32%, var(--line));
+  border-inline-start: 3px solid var(--notice-color);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--notice-color) 6%, var(--panel));
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+.library-notice[data-tone='trash'] { --notice-color: light-dark(#875716, #ebbe78); }
+.library-notice[data-tone='delete'] { --notice-color: var(--danger); }
+.library-notice[data-tone='restore'] { --notice-color: var(--green); }
+.library-notice[data-tone='move'] { --notice-color: light-dark(#366b98, #91bde3); }
+.library-notice > svg { color: var(--notice-color); flex: none; }
+.library-notice span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.library-notice button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.library-notice button svg { width: 14px; height: 14px; }
+.library-notice .library-notice-undo {
+  width: auto;
+  padding-inline: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+@media print { .library-notices { display: none; } }

@@ -1,0 +1,58 @@
+dialog:has(.footnote-form) {
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+dialog:has(.footnote-text-field) {
+  width: min(480px, 90vw);
+}
+.footnote-text-field { position: relative; }
+.footnote-text-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 48vh;
+  min-height: 3.6em;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 7px 29px 7px 8px;
+  background: var(--field);
+  color: var(--text);
+  outline-color: var(--accent);
+  font: inherit;
+  line-height: 1.5;
+}
+.footnote-text-field > button {
+  position: absolute;
+  inset: auto 4px 4px auto;
+  height: 23px;
+  width: 23px;
+}
+.footnote-form summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.footnote-form fieldset {
+  display: grid;
+  min-width: 0;
+  border: 0;
+  gap: 9px;
+  padding: 10px 0 0;
+}
+.footnote-form .pref-check { margin: 0; }
+.footnote-destinations {
+  max-height: min(170px, 25vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.footnote-destinations .pref-check { padding: 4px 2px; }
+.footnote-destinations span { overflow-wrap: anywhere; }
+.footnote-form blockquote {
+  max-height: 22vh;
+  overflow: auto;
+  margin: 0 0 14px;
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.footnote-form [role=alert] { white-space: pre-line; }

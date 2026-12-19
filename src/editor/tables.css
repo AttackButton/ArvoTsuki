@@ -1,0 +1,324 @@
+.tiptap {
+  --table-wrapper-padding: 2px;
+  --table-expand-room: 18px;
+  --cell-ink: light-dark(#000, #fff);
+}
+.tiptap .tableWrapper {
+  position: relative;
+  container-type: inline-size;
+  overflow-x: auto;
+  /* The wrapper grows with the rows. Rounding the anchored button at a
+     fractional zoom must not reserve a vertical scrollbar inside the note. */
+  overflow-y: hidden;
+  margin-block: .35em;
+  padding: var(--table-wrapper-padding);
+  padding-inline-end: calc(var(--table-wrapper-padding) + var(--table-expand-room));
+  padding-block-end: calc(var(--table-wrapper-padding) + var(--table-expand-room));
+  anchor-scope: --note-table;
+}
+.tiptap .tableWrapper > table { anchor-name: --note-table }
+/* Preview the line in the gap widget only. The document has no paragraph
+   here until the first edit. A card already has its own line. */
+.tiptap[data-table-gap='line'] .ProseMirror-gapcursor {
+  position: relative;
+  height: 1lh;
+}
+.tiptap[data-table-gap] .ProseMirror-gapcursor::after {
+  top: calc((1lh - 1.15em) / 2);
+  width: 0;
+  height: 1.15em;
+  border: 0;
+  border-left: 1px solid currentColor;
+}
+.tiptap[data-table-gap='object'] .ProseMirror-gapcursor {
+  margin: .65em 0 0 -3px;
+  z-index: 1;
+}
+[data-table-expand-buttons=false] .tiptap { --table-expand-room: 0px }
+[data-table-expand-buttons=false] .tiptap .table-expand,
+.tiptap[contenteditable=false] .table-expand { display: none }
+.tiptap .table-expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  position-anchor: --note-table;
+  padding: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  color: var(--muted);
+  border-radius: 4px;
+  background: var(--field);
+  font: 500 14px/1 Inter, sans-serif;
+  user-select: none;
+}
+.tiptap .table-expand-row {
+  left: anchor(left);
+  top: calc(anchor(bottom) + 4px);
+  width: anchor-size(width);
+  height: calc(var(--table-expand-room) - 2px);
+}
+.tiptap .table-expand-column {
+  top: anchor(top);
+  left: calc(anchor(right) + 4px);
+  height: anchor-size(height);
+  width: calc(var(--table-expand-room) - 2px);
+}
+.tiptap .table-expand-row span {
+  position: sticky;
+  inset-inline: 6px;
+}
+/* Bridge the four-pixel gap so the controls stay reachable on the way out
+   of the grid, without activating them over the rest of a wide wrapper. */
+.tiptap .table-expand::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.tiptap .table-expand-row::before { top: -4px }
+.tiptap .table-expand-column::before { left: -4px }
+.tiptap[contenteditable=true] .tableWrapper:has(> :is(table, .table-expand, .table-copy-button, .table-edge-select):hover, > .table-expand:focus-visible) > .table-expand,
+.tiptap[contenteditable=true]:focus .tableWrapper[data-table-active] > .table-expand {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  &:disabled { opacity: .35; }
+  @starting-style { opacity: 0; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .tiptap .table-expand {
+    transition: opacity 150ms var(--motion-ease), visibility 150ms;
+  }
+}
+.tiptap .table-expand:is(:hover, :focus-visible):enabled {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.tiptap .table-expand:active:enabled {
+  color: var(--panel);
+  background: var(--accent);
+}
+.tiptap .table-copy-button {
+  position: fixed;
+  position-anchor: --note-table;
+  position-visibility: anchors-visible;
+  top: anchor(top);
+  left: calc(anchor(left) + var(--copy-x, 0px));
+  transform: translateY(-100%);
+  z-index: 3;
+  height: 20px;
+  width: 20px;
+  padding: 0;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  display: grid;
+  place-items: center;
+  &[hidden] { display: none; }
+  &:hover, &:focus-visible { color: var(--accent); background: var(--accent-soft); }
+  &[data-copy-state='copied'] { color: var(--green); }
+  &[data-copy-state='failed'] { color: var(--danger); }
+  & svg {
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+}
+.tiptap .tableWrapper table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 1px;
+}
+.tiptap .tableWrapper > table[data-auto-layout] {
+  table-layout: auto;
+  width: auto;
+  max-width: 100%;
+  --folio-auto-width: clamp(36px,
+    (min(100cqi, attr(data-table-width px, 100cqi)) - 1px - var(--fixed-space)) / var(--auto-columns),
+    3 * var(--default-cell-min-width));
+}
+.tiptap table[data-auto-layout][data-table-width] > colgroup > col {
+  min-width: var(--column-floor, 36px);
+}
+/* Reserve space per column, so a short word can't redistribute the table's
+   minimum width. Leave one pixel for the two collapsed outside borders. */
+.tiptap table[data-auto-layout]:not([data-table-width]) > colgroup > col {
+  min-width: var(--column-floor, clamp(36px, (100cqi - 1px - var(--fixed-space)) / var(--auto-columns), var(--default-cell-min-width)));
+}
+.tiptap table[data-auto-layout]:not([data-table-width]) > tbody > tr > :is(td, th) {
+  max-width: calc(3 * var(--default-cell-min-width) * attr(colspan type(<number>), 1));
+}
+.tiptap :is(td, th) {
+  /* The writing width reserved for deep outlines would overflow narrow cells. */
+  --folio-min-column: 0px;
+  position: relative;
+  vertical-align: top;
+  padding: .3em .55em;
+  overflow-wrap: anywhere;
+}
+/* With collapsed borders the table itself can draw the perimeter, including
+   around spanning cells. Keep this scoped to the cells of this table only. */
+.tiptap :is(td, th), .tiptap table[data-hidden-dividers] {
+  border: 1px solid color-mix(in srgb, var(--body) 44%, var(--bg));
+}
+.tiptap :where(table:is([data-hidden-dividers="rows"], [data-hidden-dividers="both"]) > tbody > tr) > :is(td, th) {
+  border-block-style: none;
+}
+.tiptap :where(table:is([data-hidden-dividers="columns"], [data-hidden-dividers="both"]) > tbody > tr) > :is(td, th) {
+  border-inline-style: none;
+}
+/* Resolve one step for the whole cell. Reserve writing room at the deepest
+   level, keeping all peers aligned as the divider moves. A marker needs
+   its full width only once, since nested labels can hang under their parent. */
+.tiptap :is(td, th)[data-cell-indent] {
+  --cell-padding: clamp(1px, (var(--cell-width) - 2em) / 2, .55em);
+  padding-inline: var(--cell-padding);
+  /* Keep one step in reserve. Even the deepest line moves farther right
+     on each indent instead of staying pinned to the edge of the budget. */
+  --cell-room: calc((var(--cell-width) - 2 * var(--cell-padding) - 1px) * .7);
+  --cell-depth: max(var(--cell-levels), var(--pending-cell-levels, 0));
+  --cell-label-width: max(var(--cell-marker-width), var(--pending-cell-width, 0px));
+  --cell-step: calc(var(--cell-room) / (var(--cell-depth) + 1));
+  --cell-nested-step: calc((var(--cell-room) - var(--cell-label-width) - .25em) / var(--cell-depth));
+  --folio-line-step: clamp(1px, min(var(--cell-step), var(--cell-nested-step)), 4ch);
+  --folio-indent-step: var(--folio-line-step);
+  --cell-gap-limit: max(.12em, var(--folio-line-step) / 5, var(--cell-step) - 4ch);
+}
+.tiptap [data-cell-indent] :is(ul, ol)[data-marker-align] {
+  --folio-marker-gutter: max(var(--folio-line-step), var(--cell-label-width) + var(--folio-marker-gap));
+}
+.tiptap [data-cell-indent] :is(ul, ol) :is(ul, ol)[data-marker-align] {
+  padding-inline-start: max(1px, min(var(--folio-marker-gutter), var(--cell-step), var(--cell-nested-step)));
+}
+.tiptap [data-cell-indent] :is(p, h1, h2, h3, h4, h5, h6)[data-pending-marker] {
+  --pending-gutter: max(var(--folio-line-step), var(--cell-label-width) + var(--pending-gap));
+}
+/* A nested label hangs into the parent gutter, just like a committed sublist. */
+.tiptap [data-cell-indent] li p[data-pending-marker]:not([data-pending-continuation]) {
+  margin-inline-start: calc(max(1px, min(var(--pending-gutter), var(--cell-step), var(--cell-nested-step))) - var(--pending-gutter));
+}
+.tiptap th {
+  background: color-mix(in srgb, var(--body) 9%, var(--bg));
+  font-weight: 600;
+}
+.tiptap th:not([align]) { text-align: start; }
+.tiptap :is(td, th)[align="left"] { text-align: left; }
+.tiptap :is(td, th)[align="center"] { text-align: center; }
+.tiptap :is(td, th)[align="right"] { text-align: right; }
+/* Let the longest line size the outer block. Nested lists keep their normal
+   indent and share the same origin, including when a long item wraps. */
+.tiptap [data-cell-list-align] { text-align: left; }
+.tiptap .cell-list-text { text-align: left !important; }
+.tiptap :is([data-cell-list-align="center"], [data-cell-list-align="right"]) {
+  box-sizing: border-box;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+.tiptap [data-cell-list-align="center"] { margin-inline-end: auto; }
+.tiptap :is(td, th) > [data-cell-list-preview] {
+  position: relative;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  text-align: left !important;
+  margin-inline: 0;
+  --preview-space: max(0px, 100% - var(--pending-list-width, 100%));
+  inset-inline-start: var(--preview-space);
+}
+.tiptap :is(td, th) > [data-cell-list-preview="center"] {
+  inset-inline-start: calc(var(--preview-space) / 2);
+}
+.tiptap [data-cell-ink='dark'] { --cell-ink: #000; }
+.tiptap [data-cell-ink='light'] { --cell-ink: #fff; }
+.tiptap :is(td, th)[data-cell-ink] {
+  color: var(--cell-ink);
+  caret-color: currentColor;
+}
+.tiptap [data-cell-ink] :is(h1, h2, h3, h4, h5, h6, strong, a),
+.tiptap [data-cell-ink] h1 + p:has(> em:only-child),
+.tiptap [data-cell-ink] li::marker,
+.tiptap [data-cell-ink] :is(ol, ul) > li[data-list-marker]::before { color: inherit; }
+/* Code has its own themed surface. */
+.tiptap [data-cell-ink] :is(code, pre) { color: var(--body); }
+.tiptap :is(td, th) > :first-child { margin-top: 0; }
+.tiptap :is(td, th) > :last-child { margin-bottom: 0; }
+.paper .tiptap :is(td, th) pre { min-inline-size: 0; }
+.tiptap .selectedCell { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
+.tiptap .selectedCell[data-cell-ink] {
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px var(--cell-ink);
+}
+.tiptap .tableWrapper.ProseMirror-selectednode { outline: none }
+.tiptap .tableWrapper:is([data-table-edge], [data-table-order], .ProseMirror-selectednode) > table {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+@media screen {
+  .tiptap .tableWrapper[data-table-order] > :is(.table-expand, .table-copy-button) { display: none; }
+  .tiptap .tableWrapper[data-table-order]::before {
+    content: attr(data-table-order);
+    position: absolute;
+    position-anchor: --note-table;
+    top: calc(anchor(bottom) + 2px);
+    left: anchor(left);
+    min-width: 18px;
+    padding-inline: 4px;
+    border-radius: 4px;
+    font: 600 11px/16px Inter, sans-serif;
+    text-align: center;
+    color: var(--panel);
+    background: var(--accent);
+    pointer-events: none;
+  }
+}
+.tiptap .tableWrapper[data-resize-axis='column'],
+.tiptap .tableWrapper[data-resize-axis='column'] * { cursor: col-resize; }
+.tiptap .tableWrapper[data-resize-axis='row'],
+.tiptap .tableWrapper[data-resize-axis='row'] * { cursor: row-resize; }
+@media print {
+  .tiptap .table-copy-button, .tiptap .table-expand { display: none; }
+  .tiptap { --table-expand-room: 0px }
+  .tiptap .tableWrapper { overflow: visible; }
+}
+
+/* Each hidden edge wins against the opposite edge of a neighbouring cell. */
+.tiptap :is(td, th):is([data-hidden-borders="1"], [data-hidden-borders="3"], [data-hidden-borders="5"], [data-hidden-borders="7"],
+  [data-hidden-borders="9"], [data-hidden-borders="11"], [data-hidden-borders="13"], [data-hidden-borders="15"]) { border-top-style: hidden }
+.tiptap :is(td, th):is([data-hidden-borders="2"], [data-hidden-borders="3"], [data-hidden-borders="6"], [data-hidden-borders="7"],
+  [data-hidden-borders="10"], [data-hidden-borders="11"], [data-hidden-borders="14"], [data-hidden-borders="15"]) { border-right-style: hidden }
+.tiptap :is(td, th):is([data-hidden-borders="4"], [data-hidden-borders="5"], [data-hidden-borders="6"], [data-hidden-borders="7"],
+  [data-hidden-borders="12"], [data-hidden-borders="13"], [data-hidden-borders="14"], [data-hidden-borders="15"]) { border-bottom-style: hidden }
+.tiptap :is(td, th):is([data-hidden-borders="8"], [data-hidden-borders="9"], [data-hidden-borders="10"], [data-hidden-borders="11"],
+  [data-hidden-borders="12"], [data-hidden-borders="13"], [data-hidden-borders="14"], [data-hidden-borders="15"]) { border-left-style: hidden }
+
+.tiptap :is(td, th)[data-cell-rotation] > :is(p, h1, h2, h3, h4, h5, h6, pre, .code-block, ol, ul, blockquote) {
+  display: inline-block;
+  vertical-align: middle;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+  max-inline-size: min(60vh, 480px);
+  margin: 0;
+}
+.tiptap :is(td, th)[data-cell-rotation="270"] > :is(p, h1, h2, h3, h4, h5, h6, pre, .code-block, ol, ul, blockquote) {
+  rotate: 180deg;
+}
+.tiptap :is(td, th)[data-group-edges] { --group-divider: hidden }
+.tiptap :is(td, th)[data-editing-group] { --group-divider: dotted }
+.tiptap :is(td, th)[data-group-edges*="t"] { border-top-style: var(--group-divider) }
+.tiptap :is(td, th)[data-group-edges*="r"] { border-right-style: var(--group-divider) }
+.tiptap :is(td, th)[data-group-edges*="b"] { border-bottom-style: var(--group-divider) }
+.tiptap :is(td, th)[data-group-edges*="l"] { border-left-style: var(--group-divider) }
+.tiptap :is(td, th)[data-group-title] > * { position: relative; z-index: 1 }
+.tiptap :is(td, th)[data-group-title="row"],
+.tiptap :is(td, th)[data-group-title="row"] > :is(p, h1, h2, h3, h4, h5, h6) { text-align: center !important }
+.tiptap :is(td, th)[data-group-title="row"] > * { translate: var(--group-offset) 0 }
+.tiptap :is(td, th)[data-group-title="column"] { vertical-align: middle !important }
+.tiptap :is(td, th)[data-group-title="column"] > * { translate: 0 var(--group-offset) }
