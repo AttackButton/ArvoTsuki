@@ -15,14 +15,18 @@ export default {
     desktopName: executableName + '.desktop',
   },
   directories: { output: 'release' },
-  files: ['dist/**', 'dist-electron/**', 'package.json', '!node_modules/**'],
-  extraResources: notices,
-  linux: { extraResources: linuxNotices, executableName, icon, syncDesktopName: true, category: 'Office' },
+  fileOptions: {
+    files: ['dist/**', 'dist-electron/**', 'package.json', '!node_modules/**'],
+    extraResources: notices,
+  },
+  // Match the AppImage runtime and libraries credited in build/notices/linux.
+  toolsets: { appimage: '1.2.1' },
+  linux: { fileOptions: { extraResources: linuxNotices }, executableName, icon, category: 'Office' },
   win: {
     target: 'zip',
-    signExecutable: false,
+    sign: false,
     artifactName: '${productName}-${version}-windows-${arch}.${ext}',
     icon,
   },
-  npmRebuild: false,
+  nativeModules: { npmRebuild: false },
 }
