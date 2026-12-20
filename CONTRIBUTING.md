@@ -4,6 +4,8 @@ A short example is often the most useful contribution. If a list loses its inden
 
 ## Report a problem
 
+Search existing issues first. If someone has reported the same problem, add any new details there. For a new report, focus on one problem at a time.
+
 Use a fresh library and made-up content if you can. Include your operating system, the version shown in **Tools → About ArvoTsuki** or the source commit, and the steps that reproduce the problem. For a translation, mention the interface language and where you saw the text.
 
 Please keep personal notes, backups, and library databases out of public reports. For a potential vulnerability, follow the [private reporting instructions](SECURITY.md).
