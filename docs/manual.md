@@ -502,8 +502,6 @@ Select the lines you want to move. Press **Alt+↑** or **Alt+↓** to move the 
   <img src="media/move-list.gif" alt="Photo walk and its two tasks move above Photo review. Undo returns them to their original position.">
 </picture>
 
-[View the list after the move](media/move-list.png)
-
 - To move a table, image, video or audio clip, right-click and choose **Select table** or **Select media**. **Alt+↑/↓** moves the item up or down in the note. **Alt+←/→** decreases or increases the indent. This also works with attached and linked animated GIFs and WebPs. An image in the middle of a sentence moves with its entire line.
 - To drag an object or several selected lines, pause over them and grab the four-arrow handle at the top right. The rectangle shows the indent and the line with two circles marks the insertion point. Use the wheel or hold the pointer near an edge to scroll. Release to drop at the nearest valid location, even if the pointer is outside the note. **Esc** cancels and **Ctrl+Z** undoes the entire drag.
 - To hide the handle, clear **Show handles for moving blocks in the note** in **Tools → Preferences**. See [Move blocks with the mouse](lists.md#move-blocks-with-the-mouse).
@@ -559,7 +557,9 @@ Inline formulas follow the surrounding text size and alignment and keep their ba
 3. Under **Animate**, choose `t` and click **Play**. Watch the height change at the same `x`. Move the `A` slider to change the amplitude. Select **Point** and check **Trail** to trace the curve. You can pause, advance one step, restart, or adjust the speed.
 4. Zoom with **−** and **+** or set the ranges under **Axes**. The note remembers points, parameters, and limits. Animations reopen paused. In read-only mode, you can explore the graph without saving adjustments.
 
-[![A physics note with two points pinned on a sine wave and sliders for amplitude and time.](media/notebook.png)](media/notebook.png)
+[![A physics note with two marked points on a sine wave and sliders for amplitude and time.](media/notebook.png)](media/notebook.png)
+
+*Above the graph, each value has the same color as its point on the curve.*
 
 The preview uses [KaTeX](https://katex.org/docs/supported) offline. You can plot numeric functions of one variable with up to four parameters, such as `y=ax+b`, `f(x)=\frac{1}{1+x^2}`, and `y=\sqrt{x}`. Group arguments with parentheses. You can still display matrices and integrals as formulas.
 
@@ -1055,7 +1055,16 @@ Read-only mode still lets you organize the library, use the Trash, manage shared
 
 ## Night mode
 
-Press **Ctrl+Shift+D** or click the book with a moon and star in the top bar. Night mode darkens notes and PDF pages for reading. The separate moon button changes the interface theme.
+Night mode adjusts the appearance of notes and PDFs independently of the interface theme.
+
+To darken the page, press **Ctrl+Shift+D** or click the book with a moon and star in the top bar. The moon button beside it switches between light and dark themes.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/night-mode.png">
+  <img src="media/night-mode.gif" alt="The note and PDF darken while the toolbar stays light. With Black and white on and Preserve images off, both bird photos appear in grayscale.">
+</picture>
+
+*On the left, a note with a photo of a northern cardinal. On the right, a PDF bird guide open in the side reader.*
 
 To choose what gets darker, click the arrow beside the book or right-click the book. You’ll find the same settings in **Tools → Preferences → Night mode**.
 

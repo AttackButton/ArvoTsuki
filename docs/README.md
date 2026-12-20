@@ -6,6 +6,8 @@ If you’re new here, try [writing and finding your first note](getting-started.
 
 ## Try a few things
 
+[Move items](#move-a-group-of-items) · [Convert a list to a table](#turn-a-list-into-a-table) · [Plot a wave](#plot-the-wave) · [Reference](#reference)
+
 ### Move a group of items
 
 Select a heading and the lines you want to move with it. Drag the four-arrow handle to the new spot. The line shows where the group will land.
@@ -17,11 +19,36 @@ You can also press **Alt+↑** or **Alt+↓** to move the group. Use **Alt+←**
   <img src="media/move-list.gif" alt="Photo walk and its two tasks move above Photo review. Undo puts the three lines back together in their original place.">
 </picture>
 
-[View the list after the move](media/move-list.png) · [Turn a list into a table](../README.md#turn-a-reading-list-into-a-table)
+### Turn a list into a table
+
+Your first library includes a reading guide. Here’s how to put its questions side by side using the English examples.
+
+1. Open **ArvoTsuki examples → Templates → Sample list**.
+2. Select **Before reading** and **After reading**, including the questions under both headings.
+3. Choose **Edit → Convert to table…** and keep **One column per block** selected in the preview.
+4. Click **Create copy**. The new table appears below the list, leaving the original in place.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/list-to-table.png">
+  <img src="media/list-to-table.gif" alt="The questions appear in two columns headed Before reading and After reading, with the original list above the table.">
+</picture>
 
 ### Plot the wave
 
-To try the graph in the [physics notebook](media/notebook.png), start a blank paragraph. Press **Alt+=**, click **Wave**, then press **Ctrl+Enter**. Drag the point along the curve. Move the **A** slider to change the amplitude.
+In an empty paragraph, type `$$y = A\sin(x-t)$$` and click **Show graph**. Drag the point along the curve. Click **Pin point** and move the other point to compare their heights. Adjust **A** to change the amplitude.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/plot-wave.png">
+  <img src="media/plot-wave.gif" alt="The formula becomes a graph. One point stays in place while the other moves along the wave. The amplitude increases.">
+</picture>
+
+To try the preset instead, press **Alt+=**, choose **Wave**, and press **Ctrl+Enter**.
+
+### Open a linked file
+
+Drag a project file into your note and choose **Link to original** when prompted. Click **Open** on the card to use your system’s default app. The library backup saves only the link, so back up the original file separately.
+
+[Choose how to insert each file type](manual.md#files-and-attachments)
 
 ### Copy text from a picture
 

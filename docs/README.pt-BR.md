@@ -6,6 +6,8 @@ Se você está começando, experimente [escrever e encontrar sua primeira nota](
 
 ## Experimente na sua nota
 
+[Mover itens](#mover-um-grupo-de-itens) · [Converter uma lista em tabela](#transformar-uma-lista-em-tabela) · [Traçar um gráfico](#traçar-o-gráfico-de-uma-onda) · [Referência](#referência)
+
 ### Mover um grupo de itens
 
 Selecione um título e as linhas que deseja mover com ele. Arraste a alça de quatro setas. A linha indica onde o grupo vai ficar.
@@ -17,11 +19,34 @@ Pelo teclado, use **Alt+↑** ou **Alt+↓** para mover o grupo e **Alt+←** ou
   <img src="media/move-list.pt-BR.gif" alt="Saída fotográfica e suas duas tarefas passam para antes de Análise das fotos. Ao desfazer, as três linhas voltam à posição original.">
 </picture>
 
-[Ver a lista depois do arraste](media/move-list.pt-BR.png) · [Transformar uma lista em tabela](../README.pt-BR.md#transforme-uma-lista-de-leitura-em-tabela)
+### Transformar uma lista em tabela
+
+1. Abra **Exemplos do ArvoTsuki → Modelos → Exemplo de lista**.
+2. Selecione **Antes de ler** e **Depois de ler** com as respectivas perguntas.
+3. Escolha **Editar → Converter em tabela…** e mantenha **Uma coluna por bloco** na prévia.
+4. Clique em **Criar cópia**. A tabela aparece logo abaixo da lista original.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/list-to-table.pt-BR.png">
+  <img src="media/list-to-table.pt-BR.gif" alt="As perguntas de Antes de ler e Depois de ler viram duas colunas em uma nova tabela.">
+</picture>
 
 ### Traçar o gráfico de uma onda
 
-Para experimentar o gráfico do [caderno de Física](media/notebook.pt-BR.png), comece em um parágrafo vazio. Pressione **Alt+=**, clique em **Onda** e confirme com **Ctrl+Enter**. Arraste o ponto pela curva. Mova o controle de **A** para mudar a amplitude.
+Em um parágrafo vazio, digite `$$y = A\sin(x-t)$$` e clique em **Mostrar gráfico**. Arraste o ponto pela curva. Clique em **Fixar ponto** e mova o outro para comparar as alturas. Ajuste **A** para mudar a amplitude.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/plot-wave.pt-BR.png">
+  <img src="media/plot-wave.pt-BR.gif" alt="A fórmula vira um gráfico. Um ponto fica fixo enquanto o outro percorre a onda. A amplitude aumenta.">
+</picture>
+
+Para usar o exemplo pronto, pressione **Alt+=**, escolha **Onda** e confirme com **Ctrl+Enter**.
+
+### Abrir um arquivo vinculado
+
+Arraste um arquivo de projeto para a nota e escolha **Vincular ao original** quando o aplicativo perguntar. No cartão, clique em **Abrir** para usar o aplicativo padrão do sistema. O backup guarda apenas o vínculo. Faça uma cópia do original separadamente.
+
+[Escolher como inserir cada tipo de arquivo](manual.pt-BR.md#arquivos-e-anexos)
 
 ### Copiar texto de uma imagem
 

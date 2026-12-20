@@ -15,6 +15,13 @@ When building from source, `package-lock.json` records dependency versions. The 
 - **Text recognition.** Tesseract.js and its core include Apache-2.0 notices. The English and Portuguese data packages list MIT in their npm metadata. The [model repository](https://github.com/naptha/tessdata/blob/806cd9adc8c6e8abc11c782db1818c990576bebc/LICENSE) publishes Apache-2.0 terms for the [model set](https://github.com/naptha/tessdata/tree/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_best_int). Preserve those notices for the weights, including optional downloads.
 - **Runtime and packaging.** The distribution includes separate notices for QuickJS, its bindings, compression code and WebAssembly support libraries. AppImage builds also carry launcher and system library notices under `linux/`.
 
+## Night mode demonstration
+
+The [night mode example](docs/manual.md#night-mode) uses material from the U.S. Fish and Wildlife Service (USFWS).
+
+- The note shows [Northern cardinal](https://www.fws.gov/media/northern-cardinal-6), a public domain photograph by Dr. Thomas G. Barnes / USFWS.
+- The PDF reader shows part of page 7 of the [Blackwater NWR Bird Checklist](https://www.fws.gov/media/blackwater-nwr-bird-checklist) by Thomas J. Miller. The checklist credits the indigo bunting photograph to USFWS.
+
 ## Redistributing a build
 
 Keep the notices with the exact versions you ship. Check the source and relinking requirements for the libraries, fonts and runtime in each package. Where required, supply their corresponding source, patches and build instructions alongside the application source. Recheck the files when changing a dependency, platform or packager.

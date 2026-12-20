@@ -76,7 +76,7 @@ Essas cópias guardam referências aos anexos. Se o arquivo desapareceu, você p
 
 ## Onde ficam as notas
 
-A pasta do perfil também contém a biblioteca original. O ArvoTsuki usa a conta do sistema operacional sem pedir outra senha. O aplicativo não criptografa notas nem backups. Quem tiver permissão de leitura nas pastas poderá ler as notas.
+A biblioteca original fica na pasta do perfil. Você pode escolher uma pasta diferente para cada [nova biblioteca](#gerenciar-bibliotecas).
 
 | Sistema | Pasta padrão do perfil |
 | --- | --- |
@@ -85,7 +85,13 @@ A pasta do perfil também contém a biblioteca original. O ArvoTsuki usa a conta
 
 Instalações anteriores podem usar uma pasta chamada `ArvoTsuki` ou `Notarium`. Mantenha a pasta no lugar ao atualizar. Se a versão anterior usava outra pasta ou outro formato de link, teste uma [cópia do backup](#conferir-um-backup-completo) e confira alguns links internos antes de editar a biblioteca principal. Cada nota tem um arquivo Markdown em `pages/`. Os anexos locais ficam em `assets/`. O catálogo `library.sqlite` guarda os nomes e a estrutura dos cadernos.
 
-Você pode escrever, pesquisar e reconhecer texto em imagens locais sem internet. O OCR já inclui português e inglês. Baixar outros idiomas, abrir sites, reproduzir mídia online e carregar miniaturas do YouTube são ações que acessam serviços externos.
+## Privacidade e acesso à internet
+
+O ArvoTsuki usa a conta do sistema operacional e não criptografa as notas nem os backups. Quem tiver acesso de leitura à [biblioteca](#onde-ficam-as-notas) ou à [pasta de backup](#fazer-backup-da-biblioteca) poderá ler as notas. Se você escolher uma pasta sincronizada por outro serviço, ele poderá copiar os arquivos para outros dispositivos ou para a nuvem.
+
+A busca e o reconhecimento de texto (OCR) funcionam no seu computador. O ArvoTsuki não envia imagens nem PDFs a um servidor para reconhecer o texto. O OCR já inclui português e inglês. Quando você adiciona outro idioma, o aplicativo baixa os arquivos necessários do jsDelivr.
+
+Ao abrir uma nota, o aplicativo pode carregar imagens da internet. Um cartão do YouTube, por exemplo, pode baixar a miniatura antes de você iniciar o vídeo. Sites incorporados e mídias online também se conectam aos respectivos serviços ao carregar.
 
 ## Conferir um backup completo
 

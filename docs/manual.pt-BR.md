@@ -52,6 +52,8 @@ Siga o [exemplo do clube do livro](getting-started.pt-BR.md) para criar um cader
 
 ![Caderno de Física com o gráfico de uma onda e a lista de tarefas.](media/notebook.pt-BR.png)
 
+*Na nota “Ondas”, a fórmula, o gráfico interativo e as tarefas do experimento ficam na mesma página.*
+
 Em **Ferramentas → Preferências → Idioma da interface**, escolha Português (Brasil), English, 简体中文, हिन्दी, Español ou 日本語, salve e reabra o ArvoTsuki. As notas e os exemplos existentes ficam como você os deixou. O **Guia rápido** no menu **Ferramentas** funciona offline nos seis idiomas. [Como mudar o idioma ou acrescentar uma tradução](languages.pt-BR.md)
 
 Você pode escrever, pesquisar e consultar os arquivos locais sem internet. As fontes do aplicativo já vêm instaladas com ele. Sites, miniaturas e vídeos do YouTube, mídias por link e o download de idiomas adicionais do OCR usam a rede.
@@ -292,8 +294,6 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
   <source media="(prefers-reduced-motion: reduce)" srcset="media/move-list.pt-BR.png">
   <img src="media/move-list.pt-BR.gif" alt="Saída fotográfica e seus dois subitens passam para antes de Análise das fotos e voltam à posição anterior ao desfazer.">
 </picture>
-
-[Ver a lista depois do arraste](media/move-list.pt-BR.png)
 
 - Para mover uma tabela, imagem, vídeo ou áudio, clique com o botão direito e use **Selecionar tabela** ou **Selecionar mídia**. **Alt+↑/↓** move o elemento para cima ou para baixo na nota. **Alt+←/→** diminui ou aumenta o recuo. Isso vale também para GIFs e WebPs animados, anexados ou por link. Se uma imagem estiver no meio de uma frase, a linha inteira se move com ela.
 - Pelo mouse, pare o ponteiro sobre o objeto ou uma seleção de várias linhas e arraste a alça de quatro setas que aparece no alto à direita. O retângulo mostra o recuo e a linha com dois círculos indica o local de inserção. Use a roda ou mantenha o ponteiro na borda para rolar. Soltar confirma o destino permitido mais próximo, mesmo fora da nota. **Esc** cancela e **Ctrl+Z** desfaz o arraste completo. Para ocultar a alça, desmarque **Mostrar alças para mover blocos na nota** em **Ferramentas → Preferências**. [Movimentação pelo mouse](lists.pt-BR.md#movimentação-pelo-mouse)
@@ -1056,7 +1056,16 @@ O modo evita edições acidentais dentro do ArvoTsuki. A organização da biblio
 
 ## Modo noturno
 
-Clique no **livro com lua e estrela** na barra superior ou pressione **Ctrl+Shift+D** para ligar ou desligar o modo noturno. Por padrão, ele escurece as notas e as páginas dos PDFs e ajusta o contraste para leitura. O botão de lua ao lado controla o tema da interface de forma independente.
+O modo noturno ajusta a aparência das notas e dos PDFs sem mudar o tema da interface.
+
+Para escurecer a página, pressione **Ctrl+Shift+D** ou clique no **livro com lua e estrela** na barra superior. O botão de lua ao lado alterna entre os temas claro e escuro.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/night-mode.pt-BR.png">
+  <img src="media/night-mode.pt-BR.gif" alt="A nota e o PDF escurecem e a barra de ferramentas continua clara. Com Preto e branco ativado e Preservar imagens desativado, as duas fotos de aves aparecem em tons de cinza.">
+</picture>
+
+*À esquerda, uma nota com a fotografia de um cardeal-vermelho. À direita, um guia de aves em PDF aberto no leitor lateral.*
 
 Clique na **seta à direita do livro** ou use o **botão direito** sobre ele. Em **Aplicar a**, escolha **Notas e PDFs** (padrão), **Somente PDFs** ou **Somente notas**. Em **Somente PDFs**, a nota mantém as cores originais enquanto você lê um PDF na nota, em tela cheia ou no leitor lateral. Quem já tinha desmarcado **Aplicar aos PDFs** começa com **Somente notas**.
 

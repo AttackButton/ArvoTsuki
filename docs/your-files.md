@@ -76,7 +76,7 @@ These copies reference existing attachments. They can’t bring back a missing f
 
 ## Where your notes live
 
-Your profile folder also holds the original library. ArvoTsuki uses your operating system account without an extra password. It stores notes and backups without encryption. Anyone with read access to the folders can read the notes.
+Your original library lives in your profile folder. You can choose a different folder for each [additional library](#manage-libraries).
 
 | System | Default profile folder |
 | --- | --- |
@@ -85,7 +85,13 @@ Your profile folder also holds the original library. ArvoTsuki uses your operati
 
 Older installations may still use a folder named `ArvoTsuki` or `Notarium`. Leave it in place when upgrading. If your previous build used another folder or link format, test a [copy of your backup](#check-a-full-backup) first. Check a few internal links before editing your main library. Each note has a Markdown file in `pages/`. Local attachments live in `assets/`. The `library.sqlite` catalog keeps track of names and notebook structure.
 
-You can write, search and recognize text in local images offline. English and Portuguese OCR are built in. Downloading other languages, loading websites, playing online media and fetching YouTube thumbnails contact external services.
+## Privacy and network access
+
+ArvoTsuki uses your operating system account. It doesn’t encrypt your notes or backups. Anyone with read access to the [library](#where-your-notes-live) or [backup folder](#back-up-your-library) can read your notes. If you choose a folder that another service syncs, that service can copy the files to other devices or the cloud.
+
+Search and text recognition (OCR) run on your computer. ArvoTsuki doesn’t upload your images or PDFs for recognition. English and Portuguese are built in. When you add another OCR language, ArvoTsuki downloads the language files from jsDelivr.
+
+Opening a note can load images from the web. For example, a YouTube card can fetch its thumbnail before you press Play. Embedded websites and online media also contact their providers when they load.
 
 ## Check a full backup
 
