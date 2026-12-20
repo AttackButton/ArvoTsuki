@@ -6,6 +6,8 @@ Se você está começando, experimente [escrever e encontrar sua primeira nota](
 
 ## Experimente na sua nota
 
+[Mover itens](#mover-um-grupo-de-itens) · [Converter uma lista em tabela](#transformar-uma-lista-em-tabela) · [Traçar um gráfico](#traçar-o-gráfico-de-uma-onda) · [Referência](#referência)
+
 ### Mover um grupo de itens
 
 Selecione um título e as linhas que deseja mover com ele. Arraste a alça de quatro setas. A linha indica onde o grupo vai ficar.
@@ -17,7 +19,17 @@ Pelo teclado, use **Alt+↑** ou **Alt+↓** para mover o grupo e **Alt+←** ou
   <img src="media/move-list.pt-BR.gif" alt="Saída fotográfica e suas duas tarefas passam para antes de Análise das fotos. Ao desfazer, as três linhas voltam à posição original.">
 </picture>
 
-[Transformar uma lista em tabela](../README.pt-BR.md#transforme-uma-lista-de-leitura-em-tabela)
+### Transformar uma lista em tabela
+
+1. Abra **Exemplos do ArvoTsuki → Modelos → Exemplo de lista**.
+2. Selecione **Antes de ler** e **Depois de ler** com as respectivas perguntas.
+3. Escolha **Editar → Converter em tabela…** e mantenha **Uma coluna por bloco** na prévia.
+4. Clique em **Criar cópia**. A tabela aparece logo abaixo da lista original.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/list-to-table.pt-BR.png">
+  <img src="media/list-to-table.pt-BR.gif" alt="As perguntas de Antes de ler e Depois de ler viram duas colunas em uma nova tabela.">
+</picture>
 
 ### Traçar o gráfico de uma onda
 
