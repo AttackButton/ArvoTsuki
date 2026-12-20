@@ -1,8 +1,10 @@
 # <img src="build/icon.png" width="40" height="40" align="top" alt=""> ArvoTsuki
 
-[Português (Brasil)](README.pt-BR.md) · [First steps](docs/getting-started.md) · [User manual](docs/manual.md)
+[Português (Brasil)](README.pt-BR.md) · [First steps](docs/getting-started.md) · [User manual](docs/manual.md) · [Privacy](docs/your-files.md#privacy-and-network-access)
 
-ArvoTsuki is a **note-taking app for Linux and Windows**. Read a PDF beside your notes, link a quote to its source, or plot a formula right in the editor. You can write and search offline. Each note is a Markdown file on your computer.
+ArvoTsuki is a **note-taking app for Linux and Windows**. Read a PDF beside your notes, link a quote to its source, or plot a formula right in the editor.
+
+Each note is a Markdown file on your computer. You can write, search and extract text from local images offline, without an account.
 
 Official binaries aren’t available yet. You can [build ArvoTsuki from source](#build-and-run).
 

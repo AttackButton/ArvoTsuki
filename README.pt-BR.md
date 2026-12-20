@@ -1,14 +1,16 @@
 # <img src="build/icon.png" width="40" height="40" align="top" alt=""> ArvoTsuki
 
-[English](README.md) · [Como compilar](#como-compilar) · [Sua primeira nota](docs/getting-started.pt-BR.md) · [Manual do usuário](docs/manual.pt-BR.md)
+[English](README.md) · [Como compilar](#como-compilar) · [Sua primeira nota](docs/getting-started.pt-BR.md) · [Manual do usuário](docs/manual.pt-BR.md) · [Privacidade](docs/your-files.pt-BR.md#privacidade-e-acesso-à-internet)
 
-O ArvoTsuki é um **aplicativo de notas para Linux e Windows**. Escreva no editor visual, arraste um PDF para a nota e pesquise nos cadernos mesmo offline. Cada nota fica em um arquivo Markdown no seu computador.
+O ArvoTsuki é um **aplicativo de notas para Linux e Windows**. Leia um PDF ao lado da nota, vincule uma citação ao trecho original ou trace o gráfico de uma fórmula no próprio editor.
+
+Cada nota fica em um arquivo Markdown no seu computador. Você pode escrever, pesquisar e extrair texto de imagens locais sem internet e sem criar uma conta.
 
 **Disponível pelo código-fonte.** O ArvoTsuki está em desenvolvimento e ainda não oferece pacotes oficiais. Testamos o aplicativo no Linux x64.
 
 [![Caderno de Física com o gráfico de uma onda, dois pontos marcados na curva e uma lista de tarefas para o experimento.](docs/media/notebook.pt-BR.png)](docs/media/notebook.pt-BR.png)
 
-[Crie o gráfico na sua nota](docs/manual.pt-BR.md#gráficos-interativos) · [Ampliar a imagem](docs/media/notebook.pt-BR.png)
+[Crie o gráfico na sua nota](docs/README.pt-BR.md#traçar-o-gráfico-de-uma-onda) · [Ampliar a imagem](docs/media/notebook.pt-BR.png)
 
 ## Como compilar
 
