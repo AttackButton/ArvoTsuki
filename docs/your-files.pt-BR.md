@@ -83,7 +83,9 @@ A biblioteca original fica na pasta do perfil. Você pode escolher uma pasta dif
 | Linux | `~/.config/folio-local` ou `$XDG_CONFIG_HOME/folio-local` se a variável estiver definida |
 | Windows | `%APPDATA%\folio-local` |
 
-Instalações anteriores podem usar uma pasta chamada `ArvoTsuki` ou `Notarium`. Mantenha a pasta no lugar ao atualizar. Se a versão anterior usava outra pasta ou outro formato de link, teste uma [cópia do backup](#conferir-um-backup-completo) e confira alguns links internos antes de editar a biblioteca principal. Cada nota tem um arquivo Markdown em `pages/`. Os anexos locais ficam em `assets/`. O catálogo `library.sqlite` guarda os nomes e a estrutura dos cadernos.
+Ao atualizar o ArvoTsuki, mantenha a [pasta do perfil atual](storage.pt-BR.md#localização) no lugar. Se a versão anterior usava outra pasta ou outro formato de link, teste uma [cópia do backup](#conferir-um-backup-completo) e confira alguns links internos antes de editar a biblioteca principal.
+
+Cada nota tem um arquivo Markdown em `pages/`. Os anexos locais ficam em `assets/`. O catálogo `library.sqlite` guarda os nomes e a estrutura dos cadernos.
 
 ## Privacidade e acesso à internet
 

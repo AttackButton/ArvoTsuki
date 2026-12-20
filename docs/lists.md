@@ -342,4 +342,4 @@ With the cursor in text, a text range selected or media selected, **Alt+→** in
 
 Turning off the marker on a nested list line can leave a continuation paragraph inside the parent item. The toolbar shows that the line has no marker. **Tab** changes the paragraph’s indent. The list shortcut can join it to adjacent sublists of the same type. When you add a marker to a paragraph with its own indent, the margin shifts the whole item and the gap between marker and text stays constant.
 
-If the line has sublists or other dependent blocks, removing the marker groups them with the line inside `<div data-notarium="unmarked-item">`. This extension preserves their relationship in the file. You can edit or move the group, close the note and later restore the marker with the children still in their original positions.
+When you remove a marker, any sublists or other blocks under that item stay with it. You can move the group, close the note and restore the marker later. The subitems keep their place.

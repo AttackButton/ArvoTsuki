@@ -83,7 +83,9 @@ Your original library lives in your profile folder. You can choose a different f
 | Linux | `~/.config/folio-local` or `$XDG_CONFIG_HOME/folio-local` if set |
 | Windows | `%APPDATA%\folio-local` |
 
-Older installations may still use a folder named `ArvoTsuki` or `Notarium`. Leave it in place when upgrading. If your previous build used another folder or link format, test a [copy of your backup](#check-a-full-backup) first. Check a few internal links before editing your main library. Each note has a Markdown file in `pages/`. Local attachments live in `assets/`. The `library.sqlite` catalog keeps track of names and notebook structure.
+When you upgrade, leave your [existing profile folder](storage.md#profile-locations) in place. If your previous build used another folder or link format, test a [copy of your backup](#check-a-full-backup) first. Check a few internal links before editing your main library.
+
+Each note has a Markdown file in `pages/`. Local attachments live in `assets/`. The `library.sqlite` catalog keeps track of names and notebook structure.
 
 ## Privacy and network access
 

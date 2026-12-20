@@ -21,9 +21,10 @@ const credits = [
   'compiler-rt-LICENSE.txt', 'libcxx-LICENSE.txt', 'libcxxabi-LICENSE.txt',
 ]
 const linux = [
-  'AppImageKit-MIT.txt', 'AppImageKit-runtime-MIT.txt', 'SquashFuse-LICENSE.txt',
-  'libxss1-copyright.txt', 'libxtst6-copyright.txt', 'libappindicator1-copyright.txt',
-  'libgconf-2-4-copyright.txt', 'libindicator7-copyright.txt', 'libnotify4-copyright.txt',
+  'runtime-notices.txt', 'type2-runtime-LICENSE.txt', 'libfuse-LICENSE.txt',
+  'SquashFuse-LICENSE.txt', 'mimalloc-LICENSE.txt', 'zlib-LICENSE.txt', 'zstd-LICENSE.txt',
+  'libxss1-copyright.txt', 'libxtst6-copyright.txt', 'libappindicator3-1-copyright.txt',
+  'libgconf-2-4-copyright.txt', 'libindicator3-7-copyright.txt', 'libnotify4-copyright.txt',
   'GPL-3.0-only.txt', 'LGPL-2.0-only.txt', 'LGPL-2.1-only.txt', 'LGPL-3.0-only.txt',
 ]
 

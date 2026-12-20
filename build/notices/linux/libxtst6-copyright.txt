@@ -1,5 +1,5 @@
 This package was downloaded from
-http://xorg.freedesktop.org/releases/individual/lib/
+https://xorg.freedesktop.org/releases/individual/lib/
 
 Copyright 1990, 1991 by UniSoft Group Limited
 Copyright 1992, 1993, 1995, 1998  The Open Group
