@@ -283,4 +283,4 @@ Com o cursor no texto, uma faixa de texto ou uma mídia selecionada, Alt+→ exe
 
 Ao desligar o marcador de uma linha de sublista, ela pode ficar como parágrafo de continuação dentro do item pai. A barra indica a ausência de marcador nessa linha. Tab altera o recuo desse parágrafo e o atalho de lista permite reuni-lo às sublistas adjacentes do mesmo tipo. Quando um parágrafo com recuo próprio ganha um marcador, a margem desloca o item inteiro e a distância entre o marcador e o texto permanece constante.
 
-Quando a linha possui sublistas ou outros blocos dependentes, desligar o marcador agrupa a linha e esses blocos em `<div data-notarium="unmarked-item">`. Essa extensão mantém a relação de parentesco no arquivo. É possível editar ou mover o grupo, fechar a nota e reativar o marcador com os filhos na posição original.
+Ao remover o marcador, as sublistas e os demais blocos do item continuam agrupados com ele. Você pode mover o grupo, fechar a nota e reativar o marcador mais tarde. Os subitens mantêm a posição.

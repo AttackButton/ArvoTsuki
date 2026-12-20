@@ -23,7 +23,7 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 
 ## Open ArvoTsuki
 
-**Upgrading from an earlier version of ArvoTsuki or Notarium?** Back up your library, close the old version, and check [where ArvoTsuki looks for your profile](storage.md#profile-locations). If the old version used a different folder or link protocol, test your links on a copy of your library first.
+**Upgrading ArvoTsuki?** Back up your library, close the old version, and check [where ArvoTsuki looks for your profile](storage.md#profile-locations). If the old version used a different folder or link protocol, test your links on a copy of your library first.
 
 ### Run from source
 

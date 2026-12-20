@@ -24,7 +24,7 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 
 ## Abrir o aplicativo
 
-**Se você já usa o ArvoTsuki ou o Notarium**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.pt-BR.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
+**Se você já usa o ArvoTsuki**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.pt-BR.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
 
 ### Pelo código-fonte
 
