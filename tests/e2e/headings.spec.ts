@@ -167,6 +167,56 @@ test('Ctrl+arraste escolhe parte de um link e Ctrl+clique ainda o abre', async (
   await expect.poll(() => opened.jsonValue()).toEqual(['https://example.org/nota'])
 })
 
+test('a barra mantém as posições ao selecionar títulos, parágrafos e recuar um vídeo', async ({ page }) => {
+  const movie = '<figure data-notarium="media"><a href="https://example.test/trecho.mp4">Trecho</a></figure>'
+  await openDocument(page, ['Alfa', '###### Beta', movie].join('\n\n'))
+  const editor = editorOf(page)
+  const toolbar = page.getByRole('toolbar', { name: 'Formatação' })
+  const style = toolbar.getByRole('button', { name: 'Estilo do parágrafo' })
+  const video = editor.locator('figure.media-file')
+  const left = () => video.evaluate(el => el.getBoundingClientRect().left)
+  const layout = () => toolbar.locator('.apply-heading, .choose-heading, .font-select, .page-zoom, .header-options-trigger')
+    .evaluateAll(controls => controls.map(el => {
+      const { x, width } = el.getBoundingClientRect()
+      return { x, width }
+    }))
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  for (const width of [1440, 760]) {
+    await page.setViewportSize({ width, height: 800 })
+    const paragraph = editor.getByText('Alfa', { exact: true })
+    await paragraph.click()
+    await expect(style).toHaveText('Parágrafo')
+    await expect(style.locator('span')).toBeVisible({ visible: width === 1440 })
+    const initial = await layout()
+    const check = async (name: string) => {
+      await expect(style).toHaveText(name)
+      await expect(style).toHaveAccessibleDescription(name)
+      expect(await layout()).toEqual(initial)
+    }
+    await editor.getByText('Beta', { exact: true }).click()
+    await check('Título 6')
+    await paragraph.click({ modifiers: ['Control'] })
+    await check('Misto')
+    await video.locator('figcaption strong').click()
+    await check('Estilo')
+    const before = await left()
+    await page.keyboard.press('Alt+ArrowRight')
+    await expect.poll(left).toBeGreaterThan(before)
+    await check('Parágrafo')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect.poll(left).toBe(before)
+    await check('Estilo')
+    await paragraph.click()
+    await choose(page, 'Parágrafo')
+    await check('Parágrafo')
+    await page.keyboard.press('Control+-')
+    await expect(toolbar.locator('.page-zoom')).toHaveText('90%')
+    await check('Parágrafo')
+    await page.keyboard.press('Control+0')
+    await expect(toolbar.locator('.page-zoom')).toHaveText('100%')
+  }
+})
+
 test('Ctrl+clique escolhe linhas distantes para títulos, conserva a sublista e permite reaplicar o estilo', async ({ page }) => {
   const id = await openDocument(page)
   const editor = editorOf(page)

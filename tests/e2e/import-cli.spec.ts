@@ -138,7 +138,11 @@ test('importa pelo menu Arquivo e mantém a edição da página atual', async ({
   await editor.fill(edit)
   await expect(treeRow(page, name)).toHaveCount(0)
   await page.getByRole('button', { name: 'Arquivo', exact: true }).click()
-  await page.getByRole('button', { name: 'Importar estrutura…', exact: true }).click()
+  const structure = page.getByRole('button', { name: 'Importar estrutura…', exact: true })
+  const description = 'Cria cadernos e notas a partir de um arquivo JSON.'
+  await expect(structure).toHaveAttribute('title', description)
+  await expect(structure).toHaveAccessibleDescription(description)
+  await structure.click()
 
   const notice = page.getByRole('status').filter({ hasText: 'Estrutura importada' })
   await expect(notice).toContainText('Itens criados: 1. Itens já existentes: 1.')

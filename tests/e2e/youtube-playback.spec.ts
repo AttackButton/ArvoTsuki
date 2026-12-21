@@ -1,7 +1,8 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { once } from 'node:events'
 import { expect, launch, test } from './studyFixture'
-import { openTreeNoteInNewTab } from './tree'
+import { openTreeNoteInNewTab, treeRow } from './tree'
+import { minimizeAndRestore } from './window-visibility'
 
 const videoId = 'dQw4w9WgXcQ'
 const videoURL = 'https://www.youtube.com/watch?v=' + videoId
@@ -430,7 +431,7 @@ test('reproduz na nota e lembra a posição por ocorrência e página após rein
   await expect(player(floating)).toBeVisible()
   await expect(playerBody(floating)).toHaveAttribute('data-playback', '1')
   expect(await playerBody(floating).evaluate(() => window.simulatedPlayer?.instanceTag)).toBe('mesmo player')
-  await floating.getByRole('button', { name: 'Voltar à nota' }).click()
+  await floating.getByRole('button', { name: 'Ir à nota' }).click()
   await expect(playerBody(first)).toHaveAttribute('data-playback', '1')
   expect(await playerBody(first).evaluate(() => window.simulatedPlayer?.instanceTag)).toBe('mesmo player')
   await page.getByRole('tab', { name: 'ArcoVerde' }).click()
@@ -483,6 +484,58 @@ test('inserir linhas acima mantém a reprodução e fechar a aba encerra o playe
   await page.getByRole('tab', { name: /Artigo 5º$/ }).click({ button: 'middle' })
   await expect(floating).toHaveCount(0)
   await expect(page.locator('iframe')).toHaveCount(0)
+})
+
+test('minimizar pausa o YouTube sem recarregar o vídeo na nota ou no player flutuante', async ({ page, app }) => {
+  await seed(page)
+  const card = cards(page).first()
+  await play(card, 0)
+  await changePlayback(page, card, 'seek', 63.25)
+  await playerBody(card).evaluate(() => { window.simulatedPlayer!.instanceTag = 'original' })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].blur())
+  expect(await page.evaluate(() => document.hidden)).toBe(false)
+  await expect(playerBody(card)).toHaveAttribute('data-playback', '1')
+
+  await minimizeAndRestore(app, page, () => expectPaused(card, 63.25))
+  await expectPaused(card, 63.25)
+  expect(await playerBody(card).evaluate(() => window.simulatedPlayer?.instanceTag)).toBe('original')
+  await playerBody(card).evaluate(() => window.simulatedPlayer!.playVideo())
+  await changePlayback(page, card, 'seek', 70.5)
+  await openTreeNoteInNewTab(page, 'ArcoVerde')
+  const floating = page.locator('.floating-youtube')
+  await expect(playerBody(floating)).toHaveAttribute('data-playback', '1')
+  await minimizeAndRestore(app, page, () => expectPaused(floating, 70.5))
+  await expectPaused(floating, 70.5)
+  await floating.getByRole('button', { name: 'Ir à nota' }).click()
+  await expectPaused(card, 70.5)
+  expect(await playerBody(card).evaluate(() => window.simulatedPlayer?.instanceTag)).toBe('original')
+})
+
+test('a retomada após minimizar respeita a pausa manual e a substituição da nota', async ({ page, app }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ resumeYoutubeOnReturn: true }))
+  await seed(page)
+  const card = cards(page).first()
+  await play(card, 0)
+  await changePlayback(page, card, 'seek', 52)
+  await minimizeAndRestore(app, page, () => expectPaused(card, 52))
+  await expect(playerBody(card)).toHaveAttribute('data-playback', '1')
+  await openTreeNoteInNewTab(page, 'ArcoVerde')
+  const floating = page.locator('.floating-youtube')
+  await expect(playerBody(floating)).toHaveAttribute('data-playback', '1')
+  await minimizeAndRestore(app, page, () => expectPaused(floating, 52))
+  await expect(playerBody(floating)).toHaveAttribute('data-playback', '1')
+  await changePlayback(page, floating, 'pause', 52)
+  await minimizeAndRestore(app, page, () => expectPaused(floating, 52))
+  await floating.getByRole('button', { name: 'Ir à nota' }).click()
+  await expectPaused(card, 52)
+  await page.getByRole('tab', { name: 'ArcoVerde' }).click({ button: 'middle' })
+  await playerBody(card).evaluate(() => window.simulatedPlayer!.playVideo())
+  await changePlayback(page, card, 'seek', 90)
+  await treeRow(page, 'ArcoVerde').click()
+  await expect(page.getByRole('tab', { name: 'ArcoVerde', selected: true })).toBeVisible()
+  await expect(page.locator('iframe.youtube-player, .floating-youtube')).toHaveCount(0)
+  await treeRow(page, 'Artigo 5º').click()
+  await expectPaused(card, 90)
 })
 
 test('a retomada opcional só religa um vídeo que estava tocando na aba', async ({ page, app, dataDir }) => {
@@ -752,6 +805,73 @@ test('uma seleção entre dois vídeos mantém a reprodução na ocorrência esc
   }
 })
 
+async function openMedia(page: Page) {
+  await page.getByRole('button', { name: 'Exibir', exact: true }).click()
+  await page.getByRole('button', { name: /^Mídias abertas/ }).click()
+  return page.getByRole('dialog', { name: 'Mídias abertas' })
+}
+
+test('Mídias abertas mantém a pausa na origem e retoma o YouTube suspenso só na ocorrência escolhida', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ resumeYoutubeOnReturn: true }))
+  await seed(page, [cardMarkdown, cardMarkdown].join('\n\n'))
+  const second = cards(page).nth(1)
+  await play(second, 0)
+  await changePlayback(page, second, 'seek', 79)
+  await changePlayback(page, second, 'pause', 79)
+  await openTreeNoteInNewTab(page, 'ArcoVerde')
+  const dialog = await openMedia(page)
+  await expect(dialog.getByRole('button', { name: 'Retomar todas' })).toBeDisabled()
+  await expect(page.locator('iframe.youtube-player, .floating-youtube')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Ir para Aula' }).click()
+  await expectPaused(second, 79)
+
+  await page.getByRole('tab', { name: 'ArcoVerde' }).click()
+  await openMedia(page)
+  const resume = dialog.getByRole('button', { name: 'Retomar na nota: Aula', exact: true })
+  await expect(resume).toBeVisible()
+  await expect(page.locator('iframe.youtube-player, .floating-youtube')).toHaveCount(0)
+  await resume.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /Artigo 5º$/, selected: true })).toBeVisible()
+  await expect(second).toHaveClass(/ProseMirror-selectednode/)
+  await expect(playerBody(second)).toHaveAttribute('data-playback', '1')
+  await expect(playerBody(second)).toHaveAttribute('data-seconds', '79')
+  await expect(page.locator('iframe.youtube-player')).toHaveCount(1)
+})
+
+test('Retomar na nota encerra o outro YouTube antes de o SDK confirmar a reprodução', async ({ page }) => {
+  await seed(page)
+  const card = cards(page).first()
+  await play(card, 0)
+  await changePlayback(page, card, 'seek', 79)
+  await changePlayback(page, card, 'pause', 79)
+  await openTreeNoteInNewTab(page, 'ArcoVerde')
+  await play(card, 0)
+  await changePlayback(page, card, 'seek', 26)
+
+  // Hold the next play request. The real player can already be audible
+  // before its first PLAYING notification arrives in the editor.
+  await page.addInitScript(() => {
+    if (location.protocol !== 'folio-player:') return
+    window.addEventListener('message', event => {
+      if (event.source === parent && event.data?.type === 'folio-youtube-resume') {
+        event.stopImmediatePropagation()
+        document.body.dataset.resumeRequested = 'true'
+      }
+    })
+  })
+  const dialog = await openMedia(page)
+  await dialog.getByRole('button', { name: 'Retomar na nota: Aula', exact: true }).click()
+  await expect(playerBody(card)).toHaveAttribute('data-resume-requested', 'true')
+  await expect(page.locator('.floating-youtube')).toHaveCount(0)
+  await expect(page.locator('iframe.youtube-player')).toHaveCount(1)
+  await playerBody(card).evaluate(() => window.simulatedPlayer!.playVideo())
+  await expect(playerBody(card)).toHaveAttribute('data-playback', '1')
+  await expect(playerBody(card)).toHaveAttribute('data-seconds', '79')
+  await page.getByRole('tab', { name: 'ArcoVerde' }).click()
+  await expectPaused(card, 26)
+})
+
 test('Mídias abertas conta o YouTube flutuante uma vez, pausa e recolhe sem perder o ponto assistido', async ({ page }) => {
   const { id } = await seed(page)
   const card = cards(page).first()
@@ -760,9 +880,7 @@ test('Mídias abertas conta o YouTube flutuante uma vez, pausa e recolhe sem per
   await openTreeNoteInNewTab(page, 'ArcoVerde')
   const floating = page.locator('.floating-youtube')
   await expect(playerBody(floating)).toHaveAttribute('data-seconds', '79')
-  await page.getByRole('button', { name: 'Exibir', exact: true }).click()
-  await page.getByRole('button', { name: /^Mídias abertas/ }).click()
-  const dialog = page.getByRole('dialog', { name: 'Mídias abertas' })
+  const dialog = await openMedia(page)
   await expect(dialog.getByRole('button', { name: /^Todas/ })).toContainText('1')
   await expect(dialog.getByRole('button', { name: /^YouTube/ })).toContainText('1')
   await expect(dialog.getByRole('button', { name: /^Ir para Aula/ })).toHaveCount(1)
@@ -771,6 +889,7 @@ test('Mídias abertas conta o YouTube flutuante uma vez, pausa e recolhe sem per
   await expect(playerBody(floating)).toHaveAttribute('data-playback', '2')
   await expect(playerBody(floating)).toHaveAttribute('data-seconds', '79')
   await expect(dialog).toContainText('Pausado · flutuante')
+  await expect(dialog.getByRole('button', { name: 'Retomar na nota: Aula' })).toHaveCount(0)
   await dialog.getByRole('button', { name: /^Retomar Aula/ }).click()
   await expect(playerBody(floating)).toHaveAttribute('data-playback', '1')
   await expect(playerBody(floating)).toHaveAttribute('data-seconds', '79')
@@ -787,4 +906,31 @@ test('Mídias abertas conta o YouTube flutuante uma vez, pausa e recolhe sem per
   await page.getByRole('tab', { name: /Artigo 5º$/ }).click()
   await expect(player(card)).toHaveCount(0)
   await play(card, 79)
+})
+
+test('pausar no flutuante conserva o ponto ao substituir outra nota e depois a própria origem', async ({ page }) => {
+  await page.evaluate(() => window.desktop.create('page', null, 'Resumo'))
+  await seed(page)
+  const card = cards(page).first()
+  await play(card, 0)
+  await changePlayback(page, card, 'seek', 64)
+  await openTreeNoteInNewTab(page, 'ArcoVerde')
+  const floating = page.locator('.floating-youtube')
+  await changePlayback(page, floating, 'pause', 64)
+
+  // Replace the other tab while the paused player's own tab is still open.
+  await treeRow(page, 'Resumo').click()
+  await expect(page.getByRole('tab', { name: 'Resumo', selected: true })).toBeVisible()
+  await expectPaused(floating, 64)
+  await floating.getByRole('button', { name: 'Ir à nota' }).click()
+  await expectPaused(card, 64)
+  await expect(floating).toHaveCount(0)
+
+  // Replacing the origin releases its player. Returning restores it paused.
+  await treeRow(page, 'ArcoVerde').click()
+  await expect(page.getByRole('tab', { name: 'ArcoVerde', selected: true })).toBeVisible()
+  await expect(page.locator('iframe.youtube-player, .floating-youtube')).toHaveCount(0)
+  await treeRow(page, 'Artigo 5º').click()
+  await expectPaused(card, 64)
+  await expect(page.locator('iframe.youtube-player')).toHaveCount(1)
 })
