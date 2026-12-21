@@ -154,6 +154,32 @@ test('o cursor no início é lembrado somente se a nota recebeu foco para ediç�
   await expect(editor.locator('p').first()).toHaveText('Antes de Alfa')
 })
 
+test('Home no início da nota fica gravado mesmo quando a árvore recebe o foco imediatamente', async ({ page }) => {
+  const { editor } = await prepare(page, ['Fases da Lua', 'Beta'])
+  const line = editor.locator('p').first()
+  await line.click()
+  await expect.poll(() => page.evaluate(() => getSelection()?.anchorOffset)).toBe('Fases da Lua'.length)
+  // Move focus as soon as the native caret reaches the start, before the
+  // editor can process the deferred selectionchange after losing focus.
+  await treeRow(page, project).evaluate(row => {
+    const leave = () => {
+      const sel = getSelection()
+      if (!sel?.isCollapsed || sel.anchorOffset !== 0) return
+      document.removeEventListener('selectionchange', leave, true)
+      if (row instanceof HTMLElement) row.focus()
+    }
+    document.addEventListener('selectionchange', leave, true)
+  })
+  await page.keyboard.press('Home')
+  await expect(treeRow(page, project)).toBeFocused()
+  await treeRow(page, project).click()
+  await expect(page.getByRole('tab')).toHaveText([project])
+  await treeRow(page, article).click()
+  await expect(editor).toBeFocused()
+  await page.keyboard.insertText('Aula 1 — ')
+  await expect(line).toHaveText('Aula 1 — Fases da Lua')
+})
+
 test('a árvore descarta o ponto de edição quando muda a revisão da nota fechada', async ({ page }) => {
   const { editor, id } = await prepare(page, ['Alfa', 'Beta'])
   await editor.locator('p').last().click()

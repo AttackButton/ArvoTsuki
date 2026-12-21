@@ -6,6 +6,7 @@ import { hasUnmarkedIndent } from './list-depth'
 import { taskCheckboxBefore, taskReplacesMarker } from './list-task-checkbox'
 import { MarkerTextSelection, type MarkerParts } from './marker-text-selection'
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const textOnly = { marker: false, task: false }
 const marker = { marker: true, task: false }
 const box = { marker: false, task: true }
@@ -42,6 +43,27 @@ function textBoundary(view: EditorView, pos: ResolvedPos) {
   return steps(view, pos)[0]
 }
 
+// A pending focus sync can undo a return to document start before
+// selectionchange. Commit it during keydown, including after Home and →.
+function handleFirstLineKey(view: EditorView, cursor: ResolvedPos, key: 'Home' | 'ArrowLeft') {
+  const start = cursor.start()
+  if (start !== Selection.atStart(cursor.doc).head) return false
+  if (key === 'Home') {
+    if (!view.endOfTextblock('up')) return false
+  } else {
+    const first = cursor.parent.firstChild?.text
+    if (!first || graphemes.segment(first).containing(0)?.segment.length !== cursor.parentOffset) return false
+    // Let Chromium choose the visual direction in bidirectional text.
+    // Once it has moved, consume the key even if the destination differs.
+    const native = view.dom.ownerDocument.getSelection()
+    if (!native?.isCollapsed || !native.focusNode || !view.dom.contains(native.focusNode)) return false
+    native.modify('move', 'left', 'character')
+    if (!native.focusNode || view.posAtDOM(native.focusNode, native.focusOffset) !== start) return true
+  }
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(cursor.doc, start)).scrollIntoView())
+  return true
+}
+
 // Intercept only the movements the browser cannot represent. In particular,
 // Chromium still determines wrapped line boundaries and grapheme clusters.
 export function stepMarkerSelection(view: EditorView, event: KeyboardEvent, selection: TextSelection) {
@@ -53,6 +75,9 @@ export function stepMarkerSelection(view: EditorView, event: KeyboardEvent, sele
   }
   if (isolated && ((!shiftKey && ['Home', 'ArrowLeft', 'ArrowRight'].includes(key)) ||
       (key === 'End' && !selection.$head.parent.content.size))) return move(new TextSelection(selection.$head))
+  if ((key === 'Home' || key === 'ArrowLeft') && !shiftKey && selection.$cursor?.parentOffset &&
+      event.target === view.dom && view.hasFocus() && !view.composing)
+    return handleFirstLineKey(view, selection.$cursor, key)
   if (!shiftKey) return false
   if (selection.head > selection.anchor || selection.$head.parentOffset) return false
   const parts = selection instanceof MarkerTextSelection ? selection.headParts : undefined

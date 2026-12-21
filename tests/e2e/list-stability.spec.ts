@@ -990,3 +990,29 @@ test('a sugestão conserva a coluna do título e o controle de recolher a seçã
   await toggle.click()
   await expect(editor.getByText('Detalhe', { exact: true })).toBeHidden()
 })
+
+for (const [first, rest] of [['T', 'ítulo'], ['A\u0301', 'rvore']]) {
+  const text = first + rest
+  test('após Home, voltar com ← mantém o cursor antes da primeira letra de ' + text, async ({ page }) => {
+    const editor = await openMarkdown(page, '18888. ## ' + text + '\n18889. Outra linha', text)
+    const title = editor.getByRole('heading', { name: text, level: 2 })
+    // A click exactly at the glyph midpoint can land on either side.
+    const point = await title.evaluate((el, length) => {
+      const range = document.createRange()
+      range.setStart(el.firstChild!, 0)
+      range.setEnd(el.firstChild!, length)
+      const box = range.getBoundingClientRect()
+      return { x: box.left + box.width * 0.8, y: box.top + box.height / 2 }
+    }, first.length)
+    await page.mouse.click(point.x, point.y)
+    expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(first.length)
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowRight')
+    expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(first.length)
+    await page.keyboard.press('ArrowLeft')
+    // The native caret can be correct until the deferred selectionchange.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await page.keyboard.insertText('Novo ')
+    await expect(editor.locator('li > h2')).toHaveText('Novo ' + text)
+  })
+}
