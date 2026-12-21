@@ -767,7 +767,7 @@ Os dois avisos vêm ativados e aparecem em uma faixa na primeira abertura após 
 
 Na faixa, use **Configurar agora**, **Lembrar depois** ou **Não lembrar novamente**. Fechar o aplicativo sem escolher uma ação também adia o aviso. Desativar um lembrete preserva o outro, os backups programados e os alertas de falha.
 
-Cada subpasta datada `folio-local-…` contém uma biblioteca independente com notas, estrutura dos cadernos, anexos locais, lixeira, preferências e cópias de recuperação. As cópias antigas com os prefixos `ArvoTsuki-…` e `Notarium-…` podem ser abertas da mesma forma. Links para arquivos externos ou para sites continuam sendo links. O backup é legível por quem tiver acesso à pasta. Como cada cópia pode incluir vídeos grandes, confira o espaço disponível e remova manualmente as versões de que já não precisar.
+Cada subpasta datada `folio-local-…` contém uma biblioteca independente com notas, estrutura dos cadernos, anexos locais, lixeira, preferências e cópias de recuperação. Siga os mesmos passos para [backups de versões anteriores](storage.pt-BR.md#backup-independente), inclusive as pastas `ArvoTsuki-…`. Links para arquivos externos ou para sites continuam sendo links. O backup é legível por quem tiver acesso à pasta. Como cada cópia pode incluir vídeos grandes, confira o espaço disponível e remova manualmente as versões de que já não precisar.
 
 Para interromper o agendamento, clique em **Desativar** e confirme. As cópias concluídas ficam na pasta. Se abrir o painel com o backup já desativado e clicar em **Concluir**, confirme que deseja continuar sem backup ou use **Voltar** para escolher o destino.
 

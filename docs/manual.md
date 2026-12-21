@@ -1356,7 +1356,7 @@ Wait for the backup to finish before moving the folder or unplugging the drive. 
 
 ArvoTsuki checks for changes every 24 hours. If you miss a scheduled check, it runs the next time you open that library. Changes to [settings](#restore-settings), annotations, or reading progress count even if you haven’t edited a note.
 
-Each dated `folio-local-…` folder contains a complete library, including notes, notebooks, local attachments, Trash, version history, preferences, and recovery copies. It also includes every reading session, even when several share one PDF. Older `ArvoTsuki-…` and `Notarium-…` folders open the same way.
+Each dated `folio-local-…` folder contains a complete library, including notes, notebooks, local attachments, Trash, version history, preferences, and recovery copies. It also includes every reading session, even when several share one PDF. Use the same steps for [backups from earlier versions](storage.md#standalone-backups), including folders named `ArvoTsuki-…`.
 
 **Back up linked files separately.** External files and websites remain links. ArvoTsuki saves plugin preferences. Keep your local plugin projects separately so you can [reinstall them](plugins.md) on another computer.
 
