@@ -12,6 +12,7 @@ Click the library name at the bottom of **Notebooks** or open **File → Librari
 
 - **New library…** creates an empty library in a subfolder named after it. The default location is `libraries/` in your profile. Use **Choose another folder** to pick a different parent folder.
 - **Open library…** adds an existing ArvoTsuki library. Choose the folder containing `library.sqlite`. Only open libraries you trust. Linked media can access the internet and scheduled backups can resume.
+- **Restore backup…** [opens a dated backup as a new library](#check-a-full-backup).
 - **Manage libraries…** lets you open the folder in your file manager or rename a library in the list. **Remove from list** leaves the files on disk. The original and current libraries always stay on the list.
 
 If the last library is unavailable at startup, ArvoTsuki opens the original and displays a warning. Reconnect the drive and select the library again.
@@ -97,29 +98,18 @@ Opening a note can load images from the web. For example, a YouTube card can fet
 
 ## Check a full backup
 
-1. Choose a completed backup from the date you need. **Last full backup** shows the most recent folder. For **Book club**, use a copy made after you saved the note and its image. Skip any unfinished `.folio-local-partial-…` folders.
-2. Close ArvoTsuki. **Duplicate that dated folder** in a separate location, including hidden files. Keep the backup and your current library untouched.
-3. Open the duplicate in your file manager. You should see `library.sqlite` alongside `pages/` and `assets/`. If you see a list of dated folders, go one level deeper.
+**Last full backup** shows the most recent completed copy. Skip unfinished folders with names that start with `.folio-local-partial-`.
 
-Open the duplicate as a separate profile using one of the commands below. Leave the dated backup out of your library list. Replace the example path with the full path to the folder containing the duplicate’s `library.sqlite`.
+1. Choose **File → Restore backup…**. Select the dated folder containing `library.sqlite`, `pages/`, `assets/`, and `trash/`. For **Book club**, choose a backup you made after saving the note and its image.
+2. Check the date, folder, and counts. To leave the preview without creating a library or changing your notes, click **Cancel** or press **Esc**.
+3. To restore a copy, leave **Entire library** selected. Give the new library a name and check the destination below it.
+4. Only proceed if you know where the backup came from. Saved tabs may load content from the web. Check **I trust the source of this backup** and click **Restore and open**.
+5. Open **Book club** and check the image. Try a link to another note, a PDF annotation, and an item in Trash. To return to your previous library, click the library name at the bottom of **Notebooks**.
 
-After [building from source](../README.md#build-and-run), open a new terminal in the project folder.
+Restoring creates an independent library under `libraries/` in your profile. It keeps the note names, links, and Trash from that date. You can restore the same backup twice under different names. The original backup and your more recent work stay in place. Set up automatic backups separately for the restored library.
 
-**Linux**
+If you only want preferences, select **Settings only → Review settings**. Choose which groups to bring into your current library, click **Review changes**, then **Save**. Older backups may lack the separate settings file.
 
-```sh
-FOLIO_LOCAL_DATA_DIR="/path/to/duplicate" npm start
-```
+Use **Import notes…** for exported Markdown, HTML, or text files. If you select a dated backup folder or its `pages/` subfolder in **Import notes…** or **Libraries → Open library…**, the restore preview shows the dated folder and the totals for the entire backup. Selecting `trash/` during import also opens this preview. You can still import individual files from an ordinary folder named `pages` outside a library or backup.
 
-**Windows (PowerShell)**
-
-```powershell
-$env:FOLIO_LOCAL_DATA_DIR = 'C:\path\to\duplicate'
-npm start
-```
-
-Check that the notes match the backup date before making edits. Open a few attachments. If you see only the examples, close the app and double-check the path. An empty folder starts a new profile.
-
-Edits in this session go to the duplicate. Close the app and that terminal, then launch normally or [reopen your test profile](getting-started.md#use-a-test-library).
-
-See [automatic library backups](manual.md#automatic-library-backups) for scheduling and [profile locations](storage.md#profile-locations) for details about storage.
+See [automatic library backups](manual.md#automatic-library-backups) for scheduling and [how restoration works](storage.md#restoring-a-library) for details about the checks ArvoTsuki runs.

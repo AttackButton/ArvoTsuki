@@ -88,6 +88,7 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `video-thumbnails.json` | Video thumbnails by source. Attached videos show a frame by default. Fetching thumbnails from links is optional. |
 | `document-previews.json` | In-note viewing of PDF, Markdown and TXT documents. All three formats are enabled by default. Click the card to open the document. |
 | `pdf-reader.json` | Four highlight colors in `pdfColors` (`#RRGGBB` values). By default, the reader resumes reading (`pdfResume` on), opens inside the card (`pdfExpand` off) and skips confirmation for deletion of a single unlinked annotation (`pdfConfirmDelete` off). |
+| `pdf-selection-links.json` | `pdfSelectionLinks` shows the option to create links with the text selection tool. It defaults to off. Destinations are local to the open reader. |
 | `file-associations.json` | `fileAssociations` maps each lowercase extension without its dot to `copy`, `link` or `ask`. The saved map is complete. Removed extensions stay unassigned after restart and prompt again on the next insertion. `storageIndicators` sets the display mode for storage indicators to `external` (default), `always`, `hover` or `hidden`. Unavailable files always show a warning. |
 | `project-files.json` | In profiles with no association map, the legacy `projectImport` option initializes the rules for `.ase`, `.aseprite` and `.ldtk`. `previewAseprite` shows the last frame as a thumbnail and defaults to on. |
 | `embed-preferences.json` | Defaults for embedding pasted links, with per-note exceptions by UUID. Websites start as links and PDFs as cards. Each format can follow the default or use a note-specific choice. |
@@ -99,7 +100,7 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `plugin-settings.json` | Enabled state and settings by ID. Each local installation gets a new identifier so that even a project with the same name or ID requires activation again. |
 | `calendar-dates.json` | Dates linked to notes through the [calendar](plugins.md#calendar). Included in backups and preference recovery. |
 | `preferences.json` | Theme, panel state, expanded notebooks, last open note, last note visited per notebook, move and delete confirmations, highlighting, font, global and per-note zoom and shortcuts. |
-| `window.json` | Size and position of the window in its normal state. |
+| `window.json` | Normal window size and position, plus an optional `maximized` flag. Switching libraries preserves the window’s size, position, and maximized state. A restart uses the saved settings for the library that opens. |
 | `trash/<uuid>.md` | Markdown of notes the user removed. |
 
 To restore a single library, use a [complete backup](your-files.md#check-a-full-backup). A manual copy of the profile directory may contain other libraries and a list that still points to their original locations. To test a manual copy, close the app, keep the SQLite sidecar files and omit the library list from the copy.
@@ -259,6 +260,14 @@ Each complete backup contains independent files. Where supported, the transfer c
 
 The check includes document and progress records in SQLite. Editing a PDF comment can trigger a new backup even if the Markdown has not changed. On a volume with copy-on-write cloning, ArvoTsuki tries to clone an attachment from the previous backup and verifies the result against the current snapshot. Otherwise, it copies the whole file. You can restore a completed dated directory even after deleting earlier backups.
 
+### Restoring a library
+
+New backups include `arvotsuki-backup.json`. Its format version, timestamp, and checksum describe one completed snapshot. The checksum covers the sorted relative file paths and their verified contents. It can reveal changes since the backup was made. Anyone able to replace the files can also replace the manifest, so only restore backups from a source you trust.
+
+**File → Restore backup…** reads the catalog without writing to the source. The app copies the data into a new folder, checks the files and database, then registers the library under a new ID. Note, attachment, and reading IDs stay the same. Backups made before the manifest was introduced still get structural and copy checks, but the app cannot compare their contents with a checksum from the day of the backup.
+
+The backup schedule and plugin installations stay separate. The first session defers age-based cleanup of automatic versions and recovery copies. Storage limits still apply. If saving your current edits fails after registration, your current library stays open. The restored library remains available in **File → Libraries**.
+
 ## Saving and handling failures
 
 Each open note keeps the SHA-256 of the bytes read as its revision. The main process serializes writes. A revision mismatch raises an error and leaves pending edits available in the editor for copying. The main process checks the digest when it receives the request and again after writing the temporary file. Filesystems lack a universal compare-and-swap operation, so two independent editors writing at the instant of the final rename can still conflict.
@@ -340,6 +349,8 @@ Website cards share an in-memory browsing session isolated from the library. The
 
 Website navigation, the current PDF page and video and animation players can stay in memory while a note tab is open. ArvoTsuki releases them when you close or replace the tab. **Play all GIFs when opening a note** also covers animated WebPs. It suspends animation continuity while preserving the previous setting.
 
+When you replace a note in a tab, ArvoTsuki keeps a temporary record of each open PDF card alongside the note cursor. It stores the card position, page number and PDF.js fingerprint for this session. A different note revision invalidates the record. Opening the card checks the fingerprint before resuming, so returning to the note alone never fetches a remote PDF. Attached PDFs retain their normal reading position across sessions.
+
 For YouTube, `youtube_positions` stores the last second watched by note, video, link start time and occurrence among identical cards. Cards starting at zero retain the key used by older versions. The position survives renames, moves and restoration from Trash. After a video ends, the next playback starts at the time defined on the card. Turning off **Resume where I left off** keeps saved progress and pauses updates.
 
 The library stores [time markers](header-media.md#save-several-timestamps-for-one-recording) in `media_bookmarks`. Each record includes a UUID, media identifier, time in seconds and optional title of up to 200 characters. YouTube and Spotify use whole seconds. Attached and directly linked audio, video and animated GIFs or WebPs support milliseconds. Opening a library that stored `seconds` as `INTEGER` converts the column to `REAL` in a transaction, preserving markers and the order of markers at the same time.
@@ -352,7 +363,7 @@ Both tables share a media identifier across notes and start times. For YouTube a
 
 For a local MP4, MKV or WebM, ArvoTsuki can query `ffprobe` for presentation timestamps near the current position when stepping through frames. For an MKV converted for playback, it queries the copy in use. Timestamps stay in memory. If the query is unavailable or the video comes from a direct link, the step is approximate.
 
-By default, a playing YouTube video stays visible in a floating player when switching tabs. **Resume video when returning to the tab** defaults to off. When enabled, it allows playback to resume after minimizing the window or switching tabs with the floating player disabled.
+By default, a playing YouTube video stays visible in a floating player when switching tabs. Minimizing the window pauses the player in place. **Resume video when returning to the tab** defaults to off. When enabled, it can resume a video interrupted by minimizing the window or switching tabs with the floating player disabled. At least half the player must be in view.
 
 `preferences.json` records which card was expanded in each note. On restart, the card reappears paused with controls available. **Collapse video** saves the choice to show the thumbnail.
 

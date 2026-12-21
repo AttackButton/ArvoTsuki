@@ -88,6 +88,7 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `video-thumbnails.json` | Miniaturas de vídeo por origem. Os anexos exibem um quadro por padrão. A leitura de miniaturas de links é opcional. |
 | `document-previews.json` | Permite ler PDF, Markdown e TXT na nota. Cada formato vem habilitado e o documento abre ao clicar no cartão. |
 | `pdf-reader.json` | Guarda as quatro cores de destaque em `pdfColors` (valores `#RRGGBB`). Por padrão, o leitor retoma a leitura (`pdfResume` ativo), abre no cartão (`pdfExpand` desativado) e dispensa a confirmação ao excluir uma única marcação sem vínculos (`pdfConfirmDelete` desativado). |
+| `pdf-selection-links.json` | `pdfSelectionLinks` permite exibir a opção de criar links com a ferramenta de seleção de texto. Vem desativada. Os destinos escolhidos valem apenas no leitor aberto. |
 | `file-associations.json` | `fileAssociations` relaciona cada extensão, em minúsculas e sem ponto, a `copy`, `link` ou `ask`. O mapa salvo é completo. Extensões removidas continuam sem regra ao reiniciar e voltam a gerar uma pergunta na próxima inserção. `storageIndicators` controla a exibição dos indicadores de armazenamento com `external` (padrão), `always`, `hover` ou `hidden`. Arquivos indisponíveis sempre recebem um aviso. |
 | `project-files.json` | A opção anterior `projectImport` inicializa as regras `.ase`, `.aseprite` e `.ldtk` em perfis sem mapa de associações. `previewAseprite` ativa a miniatura do último quadro e vem ligada. |
 | `embed-preferences.json` | Guarda os padrões de incorporação ao colar links e as exceções por UUID de nota. Sites começam como links e PDFs como cartões. Cada formato pode seguir o padrão ou ter uma escolha própria na nota. |
@@ -99,7 +100,7 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `plugin-settings.json` | Ativação e ajustes por identificador. Cada instalação local recebe uma nova identificação para que um projeto com o mesmo nome ou ID precise de nova ativação. |
 | `calendar-dates.json` | Datas vinculadas às notas pelo [Calendário](plugins.pt-BR.md#calendário). O arquivo participa do backup e da recuperação de preferências. |
 | `preferences.json` | Tema, estado dos painéis, cadernos expandidos, última nota aberta, última nota visitada de cada caderno, confirmações de movimentação e exclusão, realce, fonte, zoom geral e por nota e atalhos |
-| `window.json` | Dimensões e posição normal da janela |
+| `window.json` | Tamanho e posição da janela em modo normal e campo opcional `maximized`. A troca de biblioteca preserva essas três informações. Ao reiniciar, o aplicativo usa os dados salvos na biblioteca que abrir. |
 | `trash/<uuid>.md` | Markdown de notas removidas pelo usuário |
 
 Para restaurar uma biblioteca isolada, use uma [cópia completa do backup](your-files.pt-BR.md#conferir-um-backup-completo). Uma cópia manual da pasta do perfil pode incluir outras bibliotecas e uma lista com caminhos que ainda apontam para os originais. Ao testar uma cópia manual, feche o aplicativo, preserve os arquivos auxiliares do SQLite e deixe o arquivo de lista fora da cópia.
@@ -259,6 +260,14 @@ Cada backup completo contém arquivos independentes. A transferência confere o 
 
 A verificação inclui os registros de documentos e de progresso no SQLite. Mesmo sem mudanças no Markdown, editar um comentário no PDF pode gerar um novo backup. Se o volume de destino suportar clonagem de arquivos por cópia na escrita, o ArvoTsuki tenta clonar um anexo da pasta anterior e confere o resultado com os bytes da captura atual. Caso contrário, copia o arquivo integralmente. Uma pasta datada concluída pode ser restaurada mesmo após a remoção das anteriores.
 
+### Restauração da biblioteca
+
+Os novos backups incluem `arvotsuki-backup.json`, com a versão do formato, a data e uma soma de verificação calculada a partir dos caminhos relativos em ordem e do conteúdo conferido de cada arquivo. Ela permite detectar alterações desde a criação da cópia. Quem pode substituir os arquivos também pode trocar esse manifesto. Restaure apenas backups de origem conhecida.
+
+**Arquivo → Restaurar backup…** lê o catálogo sem escrever na origem. O aplicativo copia os dados para uma nova pasta, confere os arquivos e o banco e só então registra a biblioteca com outro identificador. As notas, os anexos e as leituras conservam seus identificadores. Nos backups anteriores ao manifesto, o aplicativo ainda confere a estrutura e a cópia, mas não tem uma soma de verificação da data original para comparar o conteúdo.
+
+O agendamento de backups e a instalação de plugins ficam separados. A primeira sessão adia a limpeza por idade de versões automáticas e cópias de recuperação. Os limites de espaço continuam valendo. Se ocorrer uma falha ao salvar as edições atuais depois do registro, a biblioteca atual continua aberta e a restaurada fica disponível em **Arquivo → Bibliotecas**.
+
 ## Salvamento e falhas
 
 A nota aberta mantém uma revisão SHA-256 dos bytes lidos. O Main serializa os pedidos de escrita. Uma revisão divergente causa erro e o editor mantém as alterações pendentes para que o usuário possa copiá-las. O hash é verificado ao receber o pedido e ao concluir a escrita do temporário. Como o sistema de arquivos não oferece uma operação universal de comparação e troca, dois editores independentes que gravem exatamente durante a última renomeação ainda podem conflitar.
@@ -331,6 +340,8 @@ Os cartões de sites usam uma sessão de navegação em memória, compartilhada 
 
 A navegação no site, a página do PDF e os reprodutores de vídeo e animações podem permanecer em memória enquanto a aba da nota estiver aberta. O ArvoTsuki libera esses recursos ao fechar ou substituir a aba. A opção **Reproduzir todos os GIFs ao abrir a nota** também inclui WebPs animados. Ela suspende a continuidade das animações e preserva a escolha anterior.
 
+Ao substituir uma nota na aba, o ArvoTsuki guarda junto ao cursor a posição de cada cartão de PDF aberto, a página e o identificador do arquivo fornecido pelo PDF.js. Esse registro vale para a sessão atual e é descartado se a revisão da nota mudar. A conferência do identificador só acontece ao abrir o cartão. Assim, voltar à nota por si só não baixa um PDF da web. Nos anexos, a posição de leitura continua salva entre sessões.
+
 Para o YouTube, a tabela `youtube_positions` guarda o último segundo assistido por nota, vídeo, instante inicial do link e ordem de ocorrência entre cartões iguais. Cartões com início em zero conservam a chave usada pelas versões anteriores. A posição acompanha a nota ao mudar o nome, movê-la ou restaurá-la da lixeira. Ao chegar ao fim do vídeo, o próximo play volta ao início definido no cartão. Desativar **Retomar de onde parei** preserva o progresso já guardado e suspende as atualizações dessa posição.
 
 Os [marcadores de tempo](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia) ficam na tabela `media_bookmarks` da biblioteca. Cada registro tem um UUID, a identificação da mídia, o instante em segundos e um título opcional de até 200 caracteres. O YouTube e o Spotify usam segundos inteiros. Áudios, vídeos e animações GIF ou WebP anexados ou por link direto aceitam milissegundos. Ao abrir uma biblioteca que gravava `seconds` como `INTEGER`, o ArvoTsuki converte a coluna para `REAL` em uma transação, preservando os marcadores e a ordem dos que têm o mesmo instante.
@@ -343,7 +354,7 @@ O arquivo `media-controls.json` também guarda os atalhos para mudar de quadro (
 
 Ao pedir um passo em vídeo local MP4, MKV ou WebM, o ArvoTsuki pode consultar o `ffprobe` para ler os tempos de apresentação próximos à posição atual. No caso de MKV convertido para reprodução, a consulta usa a cópia em uso. Os tempos ficam apenas em memória. Se a consulta estiver indisponível ou se o vídeo vier de um link direto, o passo é aproximado.
 
-Por padrão, o vídeo do YouTube em reprodução permanece visível em um player flutuante quando se muda de aba. **Retomar o vídeo ao voltar à aba** vem desligada. Se ativada, permite a retomada depois de minimizar a janela ou trocar de aba com o player flutuante desativado.
+Por padrão, o vídeo do YouTube em reprodução permanece visível em um player flutuante quando se muda de aba. Minimizar a janela pausa o vídeo e mantém o player aberto. **Retomar o vídeo ao voltar à aba** vem desligada. Se ativada, permite retomar o vídeo interrompido pela minimização ou pela troca de aba com o player flutuante desativado. Pelo menos metade do player precisa estar visível.
 
 O arquivo `preferences.json` registra qual cartão ficou expandido em cada nota. Ao reiniciar o aplicativo, ele reaparece pausado, com os controles disponíveis. **Recolher vídeo** guarda a escolha de mostrar a miniatura.
 
