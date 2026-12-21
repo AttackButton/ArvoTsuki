@@ -65,6 +65,7 @@ export class NativePrecision implements PrecisionController {
     const media = this.media
     return {
       rate: this.rate, paused: media?.paused ?? true, seconds: this.options.time(),
+      requiresRemoteLoad: !media && /^https?:/i.test(this.src),
       pending: this.stepping,
       approximate: this.kind === 'video' && (!this.options.videoFrameTimes || this.frames?.times.length === 0 ||
         (media ? media.src.startsWith('folio-media://web/') : /^https?:/i.test(this.src))),
@@ -92,6 +93,15 @@ export class NativePrecision implements PrecisionController {
     const events = new AbortController()
     const options = { signal: events.signal }
     const changed = this.options.changed
+    if (media instanceof HTMLVideoElement) {
+      // Chromium's play button and timeline consume keydown inside their shadow tree.
+      // Return pointer focus to the player, preserving Tab navigation and focus elsewhere.
+      const focusPlayer = () => {
+        if (media.ownerDocument.activeElement === media && !media.matches(':focus-visible'))
+          media.focus({ preventScroll: true })
+      }
+      for (const event of ['play', 'pause', 'seeked']) media.addEventListener(event, focusPlayer, options)
+    }
     media.addEventListener('ratechange', () => {
       this.rate = media.playbackRate
       if (media.defaultPlaybackRate !== this.rate) media.defaultPlaybackRate = this.rate

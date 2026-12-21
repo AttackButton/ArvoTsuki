@@ -1,7 +1,7 @@
 import { getLanguage, t } from '../i18n'
 import { useMemo, useState } from 'react'
 import { ArrowRight, BookOpen, CheckCircle2, FileText, Files, FolderTree, LibraryBig, LoaderCircle } from 'lucide-react'
-import type { DesktopAPI, TreeItem } from '../shared/api'
+import type { BackupPreview, DesktopAPI, TreeItem } from '../shared/api'
 import type { TransferPreview, TransferRequest, TransferResult } from '../shared/note-transfer'
 import { Dialog } from './Controls'
 import { itemPathLabel } from './Library'
@@ -18,6 +18,7 @@ interface Props {
   run(work: () => Promise<void>): void
   refresh(): Promise<void>
   open(id: string): void
+  restore(preview: BackupPreview): void
   close(): void
 }
 
@@ -50,7 +51,7 @@ function Report({ preview, importing }: { preview: TransferPreview; importing: b
   </>
 }
 
-export function NoteTransfer({ api, direction, page, notebook, items, useTrash, run, refresh, open, close }: Props) {
+export function NoteTransfer({ api, direction, page, notebook, items, useTrash, run, refresh, open, restore, close }: Props) {
   const importing = direction === 'import'
   const title = importing ? t('Importar notas') : t('Exportar notas')
   const [subfolders, setSubfolders] = useState(true)
@@ -80,7 +81,9 @@ export function NoteTransfer({ api, direction, page, notebook, items, useTrash, 
   }
   function start(request: TransferRequest) {
     perform(t('Conferindo as notas e os anexos…'), async () => {
-      setPreview(await api.previewNoteTransfer(request) ?? undefined)
+      const next = await api.previewNoteTransfer(request)
+      if (next && 'restore' in next) return restore(next.restore)
+      setPreview(next ?? undefined)
     })
   }
   function back() {

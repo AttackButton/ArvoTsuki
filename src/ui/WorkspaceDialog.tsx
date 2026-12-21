@@ -21,7 +21,7 @@ import { TAG_COLORS } from '../shared/tags'
 import { PluginFields, type PluginManager } from './PluginPreferences'
 import { PreferenceSearch } from './PreferenceSearch'
 import { SettingsFile, type SettingsApi } from './SettingsFile'
-import type { PortableSettings } from '../shared/settings-file'
+import type { PortableSettings, SettingsImport } from '../shared/settings-file'
 import { FileAssociations } from './FileAssociations'
 import { OcrPreferences, type OcrApi, type OcrOptions } from './OcrPreferences'
 import { nightOptions, nightScopeLabels, nightScopes, preferenceFields as fields, tagStyleOptions } from './palette-preferences'
@@ -47,7 +47,7 @@ export type Form =
       reorder: boolean
     }
   | { type: 'video' | 'webImage' }
-  | { type: 'preferences'; pluginsOpen?: boolean; initialQuery?: string }
+  | { type: 'preferences'; pluginsOpen?: boolean; initialQuery?: string; backupSettings?: SettingsImport }
 type DeletionPreferences = Pick<
   Preferences,
   'useTrash' | 'confirmTrashNotebooks' | 'confirmTrashMultiplePages' | 'confirmTrashSinglePage'
@@ -69,7 +69,7 @@ export interface DialogValues {
     | 'keepPdfOpen' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'
     | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'showOpenMediaInDefaultApp' | 'showSelectedImageInfo'
     | 'previewPdf' | 'previewMarkdown' | 'previewText' | 'pasteWebsiteCards' | 'pastePdfCards'
-    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand'
+    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand' | 'pdfSelectionLinks'
     | 'previewAseprite' | 'fileAssociations' | 'storageIndicators'
     | 'enableConversationImport' | 'downloadConversationImages' | keyof OcrOptions
     | 'lineHeight' | 'pageWidth' | 'pageWidthMode' | 'rememberReadingPosition' | 'restoreTabsOnStartup' | 'showTabCount' | 'tabCountMode'
@@ -434,6 +434,7 @@ function WorkspaceFields({
   const [documentPreviews, setDocumentPreviews] = useState({
     previewPdf: prefs.previewPdf, previewMarkdown: prefs.previewMarkdown, previewText: prefs.previewText,
     pdfColors: prefs.pdfColors, pdfConfirmDelete: prefs.pdfConfirmDelete, pdfResume: prefs.pdfResume, pdfExpand: prefs.pdfExpand,
+    pdfSelectionLinks: prefs.pdfSelectionLinks,
     previewAseprite: prefs.previewAseprite,
   })
   const [fileAssociations, setFileAssociations] = useState(prefs.fileAssociations)
@@ -632,6 +633,7 @@ function WorkspaceFields({
                 </button>
               </label>
               <SettingsFile api={settingsApi} busy={busy} current={() => ({ ...prefs, ...draft() })}
+                initial={reviewing ? undefined : form.backupSettings}
                 review={patch => review({ ...draft(), ...patch })} />
               <PluginFields manager={pluginManager} preferences={plugins} change={setPlugins} expanded={form.pluginsOpen} />
               <label data-preference-keywords={fields.pageAlignment.keywords}>
@@ -1161,8 +1163,8 @@ function WorkspaceFields({
               </fieldset>
               <fieldset className="confirm-options">
                 <legend>{t('Leitor de PDF')}</legend>
-                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete'] as const).map(key => (
-                  <label key={key} className="pref-check">
+                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete', 'pdfSelectionLinks'] as const).map(key => (
+                  <label key={key} className="pref-check" data-preference-keywords={fields[key].keywords}>
                     <input type="checkbox" checked={documentPreviews[key]} onChange={event =>
                       setDocumentPreviews({ ...documentPreviews, [key]: event.target.checked })} />
                     {fields[key].label}

@@ -25,6 +25,7 @@ export interface WindowBounds {
   y?: number
   width: number
   height: number
+  maximized?: boolean
 }
 
 export const defaults: Preferences = {
@@ -89,6 +90,7 @@ export const defaults: Preferences = {
   previewPdf: true,
   pdfColors: defaultPdfColors,
   pdfConfirmDelete: false,
+  pdfSelectionLinks: false,
   pdfResume: true,
   pdfExpand: false,
   previewMarkdown: true,
@@ -296,6 +298,7 @@ export function validatePrefs(patch: Partial<Preferences>) {
     pdfColors: v => Array.isArray(v) && v.length === defaultPdfColors.length &&
       [...v].every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)),
     pdfConfirmDelete: v => typeof v === 'boolean',
+    pdfSelectionLinks: v => typeof v === 'boolean',
     pdfResume: v => typeof v === 'boolean',
     pdfExpand: v => typeof v === 'boolean',
     previewMarkdown: (v) => typeof v === 'boolean',

@@ -194,6 +194,17 @@ it('não restaura uma permissão revogada se a atualização da cópia de segura
   expect(lib.preferenceWarning).toContain('configurações padrão')
 })
 
+it('aceita a geometria antiga e recupera a maximização se o valor salvo for inválido', async () => {
+  const normal = { x: 75, y: 5, width: 1150, height: 680 }
+  await writeFile(file('window'), JSON.stringify(normal))
+  expect(await lib.getBounds()).toEqual(normal)
+  await lib.saveBounds({ ...normal, maximized: true })
+  await writeFile(file('window'), JSON.stringify({ ...normal, maximized: 'false' }))
+  await restart()
+  expect(await lib.getBounds()).toEqual({ ...normal, maximized: true })
+  expect(lib.preferenceWarning).toContain('window.json')
+})
+
 it('não regrava cópias sem alterações e recupera a última posição da janela', async () => {
   const bounds = { x: 75, y: 5, width: 1150, height: 680 }
   await lib.saveBounds(bounds)

@@ -2,14 +2,16 @@ import type { DesktopAPI } from '../shared/api'
 import type { AttachmentReference } from '../shared/attachment-state'
 import { t } from '../i18n'
 import { openPDF } from '../editor/pdf-preview'
+import type { PdfPoint } from '../editor/pdf-point'
 import { readingForReference } from '../editor/attachment-reading'
 
 export async function openPdfReference(
   api: DesktopAPI,
   ref: AttachmentReference,
-  detail: { id: string; page: number; y?: number }
+  detail: PdfPoint
 ) {
   const file = await api.readDocument(ref.src, crypto.randomUUID())
+  if (detail.signal?.aborted) return
   if (file.format !== 'pdf') throw Error(t('Não foi possível exibir o PDF.'))
   const dialog = document.createElement('dialog')
   dialog.className = 'pdf-reference document-file'
@@ -26,8 +28,8 @@ export async function openPdfReference(
     dialog.remove()
   }
   try {
+    reader.showPoint(detail)
     await reader.ready
-    preview.querySelector('.document-pdf-nav')?.dispatchEvent(new CustomEvent('pdf-open-point', { detail }))
   } catch (error) {
     dialog.close()
     throw error

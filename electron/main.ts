@@ -26,13 +26,16 @@ import { libraryActions, lockLibrary, openLibrarySession, type LibrarySession } 
 import { websitePartition } from '../src/shared/website'
 import { ocrModels, changeOcrModel } from './ocr-models'
 import { validOcrRegions } from '../src/shared/ocr'
-import { NoteTransfers } from './note-transfers'
+import { NativeLibrarySource, NoteTransfers } from './note-transfers'
+import { RestoreSession } from './restore-session'
 import { PluginStore } from './plugins'
 import { pluginPermissions } from '../src/shared/plugins'
 import { Backups } from './backups'
 import { atomicWrite } from './storage'
 import { parseSettings, readSettingsFile, serializeSettings, settingsDestination, settingsFileName } from './settings-file'
 import { SessionShutdown } from './session-shutdown'
+import type { WindowBounds } from './preferences'
+import { restoreScaledBounds, windowPlacement } from './window-placement'
 import { exportNoteImage } from './image-export'
 import { AnnotatedPdfExporter } from './pdf-export'
 import { attachmentFilename, copyOpenedFile, exportMediaFile, mediaFilename, type MediaInput } from './av-file'
@@ -94,6 +97,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 const entry = join(__dirname, '../dist/index.html')
 let window: BrowserWindow | null = null
+let handoff: { quit: boolean } | undefined
 
 function validSender(event: IpcMainEvent | IpcMainInvokeEvent) {
   return (
@@ -116,7 +120,7 @@ async function initialize() {
 
 // A switch gets a new renderer and a fresh set of per-library services.
 // Keep the old bindings local: a late result cannot mutate the next library.
-async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
+async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inherited?: WindowBounds) {
   const { library } = active
   let listening = false
   let closing = false
@@ -153,13 +157,13 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     net.fetch(pathToFileURL(join(__dirname, 'youtube-bridge.js')).href)))
   ses.protocol.handle('folio-media', request => new URL(request.url).hostname === 'compatible'
     ? compatibleVideos.response(request) : mediaResponse(dataRoot, request))
-  release.push(() => {
+  function clearSession() {
     for (const scheme of ['folio-asset', 'folio-player', 'folio-media']) ses.protocol.unhandle(scheme)
     ses.webRequest.onBeforeRequest(null)
     ses.webRequest.onBeforeSendHeaders(null)
     ses.setPermissionCheckHandler(null)
     ses.setPermissionRequestHandler(null)
-  })
+  }
   // Chromium supplies a resource type here even for custom-scheme requests.
   // A vector attachment may only be loaded in its isolated image mode.
   ses.webRequest.onBeforeRequest({ urls: ['folio-asset://local/*.svg', 'folio-asset://video-thumbnail/*', 'folio-media://*/*'] }, (details, done) => {
@@ -189,37 +193,23 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     done({ requestHeaders: headers })
   })
   Menu.setApplicationMenu(null)
-  const bounds = await library.getBounds()
-  const visible =
-    bounds.x !== undefined &&
-    bounds.y !== undefined &&
-    screen.getAllDisplays().some((display) => {
-      const area = display.workArea
-      return (
-        bounds.x! + 64 > area.x &&
-        bounds.x! < area.x + area.width - 64 &&
-        bounds.y! >= area.y &&
-        bounds.y! < area.y + area.height - 48
-      )
-    })
-  const workArea = visible
-    ? screen.getDisplayMatching({
-        x: bounds.x!,
-        y: bounds.y!,
-        width: bounds.width,
-        height: bounds.height,
-      }).workArea
-    : screen.getPrimaryDisplay().workArea
+  // Still validate the destination's settings on a switch, so damaged files
+  // are recovered before the next save. Only a cold start uses its geometry.
+  const saved = await library.getBounds()
+  const bounds = inherited ?? saved
+  const placement = windowPlacement(bounds, screen.getPrimaryDisplay().workArea, screen.getAllDisplays().map(d => d.workArea))
+  const scaled = !Number.isInteger(screen.getDisplayMatching(placement).scaleFactor)
   const win = new BrowserWindow({
-    ...(visible ? { x: bounds.x, y: bounds.y } : {}),
-    width: Math.min(bounds.width, workArea.width),
-    height: Math.min(bounds.height, workArea.height),
+    ...placement,
+    show: false,
     minWidth: 640,
     minHeight: 480,
     title: displayName,
     icon: join(__dirname, 'icon.png'),
     backgroundColor: '#181a1d',
     webPreferences: {
+      // A hidden replacement needs to paint at the foreground frame rate.
+      backgroundThrottling: !inherited,
       session: ses,
       preload: join(__dirname, 'preload.cjs'),
       additionalArguments: ['--folio-ui=' + getLanguage()],
@@ -230,6 +220,14 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     },
   })
   window = win
+  // Keep the source's permission checks in force until its renderer is gone.
+  win.once('closed', clearSession)
+  if (scaled) restoreScaledBounds(win, placement)
+  function showWindow() {
+    if (bounds.maximized) win.maximize()
+    win.show()
+  }
+  if (!inherited) showWindow()
   const backups = new Backups(library, message => {
     if (!win.isDestroyed()) win.webContents.send('notes:backup-error', message)
   }, status => {
@@ -262,7 +260,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     if (host.focusedFrame && host.focusedFrame !== host.mainFrame)
       host.send('notes:frame-selection-modifier', !input.alt && (input.control || input.meta || input.shift))
   })
-  allowWebsiteCards(win.webContents, pathToFileURL(entry).href)
+  const stopWebsiteCards = allowWebsiteCards(win.webContents, pathToFileURL(entry).href)
 
   let search: AbortController | undefined
   let previousTabs: Promise<TabSession> | undefined
@@ -272,6 +270,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
   const pdfOcr = new Map<string, AbortController>()
   let modelChange: AbortController | undefined
   const conversations = new ConversationFiles(source => library.importImage(source))
+  const restores = new RestoreSession(catalog, () => backups.pauseForLibrarySwitch())
   const noteTransfers = new NoteTransfers(library, async options => {
     const result = await dialog.showOpenDialog(win, options)
     return result.canceled ? [] : result.filePaths
@@ -323,10 +322,12 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     imageTextCopy?.abort()
     imageExtraction?.abort()
     conversations.close()
-    cleanup = Promise.all([clearMedia(), backups.close()]).finally(() => active.close(interactive)).then(() => {})
+    cleanup = Promise.all([clearMedia(), restores.close(), backups.close()]).finally(() => active.close(interactive)).then(() => {})
     return cleanup
   }
   win.webContents.on('render-process-gone', () => {
+    if (cleanup) return
+    void restores.close()
     imageExtraction?.abort()
     void clearMedia()
     void library.rendererGone()
@@ -369,18 +370,19 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     })
     if (!canceled) return filePath
   })
-  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
+  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
     libraryCatalog: async () => catalog.state(),
     libraryAction: libraryActions(catalog, {
       checkReady(switching) {
-        if (closing || win.isDestroyed() || saveDelayed || !listening)
+        if (handoff || closing || win.isDestroyed() || saveDelayed || !listening)
           throw Error(t('Aguarde o salvamento das notas antes de trocar de biblioteca.'))
         if (switching) backups.assertConfigurable()
       },
       async chooseFolder(create) {
         const result = await dialog.showOpenDialog(win, {
-          title: create ? t('Escolha onde criar a biblioteca') : t('Abrir biblioteca'),
-          properties: create ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
+          title: create === 'restore' ? t('Escolha a pasta do backup que deseja restaurar') :
+            create ? t('Escolha onde criar a biblioteca') : t('Abrir biblioteca'),
+          properties: create === true ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
         })
         if (!result.canceled) return result.filePaths[0]
       },
@@ -399,7 +401,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
         if (error) throw Error(error)
       },
       switchTo,
-    }),
+    }, restores),
     list: () => library.list(),
     headers: () => library.headers(),
     updateHeaders: (revision, action) => library.updateHeaders(revision, action),
@@ -522,7 +524,8 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
       await atomicWrite(target, content).catch(() => { throw Error(t('Não foi possível gravar o arquivo de configurações.')) })
       return true
     },
-    async importSettings() {
+    async importSettings(backupToken) {
+      if (backupToken !== undefined) return parseSettings(restores.settings(backupToken), await ocrModels(dataRoot))
       const { canceled, filePaths } = await dialog.showOpenDialog(win, {
         title: t('Importar configurações…'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }],
       })
@@ -737,7 +740,15 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
       await shell.openExternal(url)
       return true
     },
-    previewNoteTransfer: request => noteTransfers.preview(request),
+    async previewNoteTransfer(request) {
+      try { return await noteTransfers.preview(request) }
+      catch (error) {
+        if (!(error instanceof NativeLibrarySource)) throw error
+        const restore = await restores.preview(error.root)
+        if (!restore) throw error
+        return { restore }
+      }
+    },
     finishNoteTransfer: (...args) => noteTransfers.finish(...args),
     async importTreeFile() {
       const selection = await dialog.showOpenDialog(win, {
@@ -789,7 +800,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     release.push(() => ipcMain.removeHandler('notes:' + key))
   }
   const host = win.webContents
-  let lastBounds = win.getNormalBounds()
+  let lastBounds: WindowBounds = { ...win.getNormalBounds(), maximized: !!bounds.maximized }
   let approved = false
   let saveConfirmed = false
   let saveDelayed = false
@@ -799,16 +810,16 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
   let awaiting: number | undefined
   let transition: {
     entry: LibraryEntry
+    reviewingBackup: boolean
     resumeBackups(): void
     resolve(): void
     reject(error: unknown): void
   } | undefined
-  let replacement: LibrarySession | undefined
 
-  function switchTo(entry: LibraryEntry) {
+  function switchTo(entry: LibraryEntry, reviewingBackup = false) {
     const resumeBackups = backups.pauseForLibrarySwitch()
     return new Promise<void>((resolve, reject) => {
-      transition = { entry, resumeBackups, resolve, reject }
+      transition = { entry, reviewingBackup, resumeBackups, resolve, reject }
       startClose()
     })
   }
@@ -843,10 +854,21 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
   // Keep a recent geometry snapshot. During logout the compositor can
   // disappear before the renderer finishes saving, particularly on Wayland.
   function rememberBounds() {
-    if (!closing && !win.isDestroyed()) lastBounds = win.getNormalBounds()
+    if (closing || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return
+    const normal = win.getNormalBounds()
+    const maximized = win.isMaximized()
+    // Moving a maximized window to another monitor can leave its restore
+    // rectangle on the previous one. Keep the current monitor in that case.
+    if (maximized) {
+      const area = screen.getDisplayMatching(win.getBounds()).workArea
+      lastBounds = { ...windowPlacement(normal, area, [area]), maximized }
+    } else lastBounds = { ...normal, maximized }
   }
   win.on('move', rememberBounds)
   win.on('resize', rememberBounds)
+  win.on('maximize', rememberBounds)
+  win.on('unmaximize', rememberBounds)
+  win.on('restore', rememberBounds)
   const shutdown = new SessionShutdown({
     requestSave,
     resume,
@@ -864,12 +886,14 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     }
     shutdown.start(committed)
   }
-  win.on('query-session-end', event => {
+  const onQuerySessionEnd = (event: Electron.Event) => {
     if (approved) return
     event.preventDefault()
     endSession(false)
-  })
-  win.on('session-end', () => endSession(true))
+  }
+  const onSessionEnd = () => endSession(true)
+  win.on('query-session-end', onQuerySessionEnd)
+  win.on('session-end', onSessionEnd)
   // Electron 45 declares a zero-argument listener, but passes the cancellable
   // event on platforms that can delay shutdown.
   const onShutdown = (event?: Electron.Event) => {
@@ -882,6 +906,8 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
   powerMonitor.on('shutdown', onShutdown)
   powerMonitor.on('suspend', onSuspend)
   release.push(() => {
+    win.off('query-session-end', onQuerySessionEnd)
+    win.off('session-end', onSessionEnd)
     powerMonitor.off('shutdown', onShutdown)
     powerMonitor.off('suspend', onSuspend)
   })
@@ -907,13 +933,15 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
         if (!saveConfirmed || !listening || host.isCrashed()) return resume()
         // Keep the current window alive until the new database is usable
         // and the selection has been durably recorded.
-        next = await openLibrarySession(await catalog.resolve(entry.id))
+        next = await openLibrarySession(await catalog.resolve(entry.id), transition.reviewingBackup)
         if (!interactive(id)) return await next.close(false)
         await catalog.activate(entry.id)
         if (!interactive(id)) return await next.close(false)
-        replacement = next
-        transition.resolve()
+        // An early reply would put the new library's name above the old notes.
+        const { resolve } = transition
         transition = undefined
+        void replaceWindow(next).finally(resolve).catch(openError)
+        return
       }
     } catch (error) {
       if (next) await next.close(false).catch(console.error)
@@ -933,7 +961,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     }
     if (!interactive(id)) return
     try {
-      await library.saveBounds(win.getNormalBounds())
+      await library.saveBounds(lastBounds)
     } catch (error) {
       if (!interactive(id)) return
       if (transition) return resume(error)
@@ -992,7 +1020,12 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     }
   })
   function startClose() {
+    if (handoff) {
+      handoff.quit = true
+      return
+    }
     if (closing || (saveDelayed && !host.isCrashed())) return
+    rememberBounds()
     closing = true
     win.setEnabled(false)
     disabled = true
@@ -1007,7 +1040,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
     if (isMainFrame && !isSameDocument) { listening = false; saveDelayed = false; void clearMedia() }
   })
   win.once('closed', () => {
-    window = null
+    if (window === win) window = null
   })
   // app.quit() can bypass window-all-closed. Let the normal window close
   // handle the save first, then quit once the storage queue has drained.
@@ -1018,18 +1051,51 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession) {
   }
   app.on('before-quit', onQuit)
   release.push(() => app.off('before-quit', onQuit))
-  app.once('window-all-closed', () => {
-    if (shutdown.active) return
+  function onAllClosed() {
+    if (handoff || shutdown.active) return
     for (const dispose of release) dispose()
-    void closeLibrary(saveConfirmed).then(async () => {
-      if (!replacement) return app.quit()
+    void closeLibrary(saveConfirmed).then(() => app.quit()).catch(openError)
+  }
+  app.once('window-all-closed', onAllClosed)
+  async function replaceWindow(next: LibrarySession) {
+    // The save and catalog change have committed. Keep only the disabled
+    // source window on screen while switching the per-library services.
+    handoff = { quit: false }
+    window = null
+    host.setAudioMuted(true)
+    for (const dispose of release) dispose()
+    try {
+      await stopWebsiteCards().catch(error => {
+        console.warn(error)
+        if (!win.isDestroyed()) win.destroy()
+      })
+      await closeLibrary(true)
       const sites = session.fromPartition(websitePartition)
       await sites.closeAllConnections()
       await Promise.all([sites.clearStorageData(), sites.clearCache(), sites.clearAuthCache()])
-      await openWindow(catalog, replacement)
-    }).catch(openError)
+      await openWindow(catalog, next, lastBounds)
+    } finally {
+      if (!win.isDestroyed()) win.destroy()
+      app.off('window-all-closed', onAllClosed)
+      const { quit } = handoff
+      handoff = undefined
+      if (quit) app.quit()
+    }
+  }
+  if (!inherited) return win.loadFile(entry)
+  const painted = new Promise<void>(resolve => {
+    listen('notes:library-ready', event => { if (validSender(event)) resolve() })
   })
-  await win.loadFile(entry)
+  // Never strand the user behind a disabled window if startup stalls.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<void>(resolve => { timer = setTimeout(resolve, 8000) })
+  try {
+    await Promise.race([win.loadFile(entry).then(() => painted), deadline])
+    const visible = new Promise<void>(resolve => win.once('show', () => resolve()))
+    showWindow()
+    host.setBackgroundThrottling(true)
+    await Promise.race([visible, deadline])
+  } finally { clearTimeout(timer) }
 }
 
 async function importFromCommandLine(args: string[]) {
@@ -1072,7 +1138,14 @@ if (importing) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
+  app.on('before-quit', event => {
+    if (handoff) {
+      event.preventDefault()
+      handoff.quit = true
+    }
+  })
   app.on('second-instance', (_event, _argv, _directory, data) => {
+    if (handoff) return
     if (
       data &&
       typeof data === 'object' &&

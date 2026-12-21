@@ -20,10 +20,17 @@ export function pagePoint(el: Element, e: MouseEvent): [number, number] {
   return [fraction((e.clientX - bounds.left) / bounds.width), fraction((e.clientY - bounds.top) / bounds.height)]
 }
 
-export function selectionMark(pages: HTMLElement): ReadingMark | undefined {
+export function pdfSelection(pages: Element | null) {
+  if (!pages) return
   const sel = pages.ownerDocument.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount || !pages.contains(sel.focusNode) || !pages.contains(sel.anchorNode))
     return
+  return sel
+}
+
+export function selectionMark(pages: HTMLElement): ReadingMark | undefined {
+  const sel = pdfSelection(pages)
+  if (!sel) return
   const range = sel.getRangeAt(0)
   const parts: { page: number; boxes: HighlightBox[] }[] = []
   const labels: string[] = []

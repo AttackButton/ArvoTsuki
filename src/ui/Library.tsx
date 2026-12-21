@@ -767,16 +767,16 @@ export function Library({
         className="tree-scroll"
         style={{ '--visible-branch-rows': visibleBranchRows } as CSSProperties}
         ref={list}
-        role="tree"
+        role={items.length ? 'tree' : 'group'}
         tabIndex={-1}
-        aria-multiselectable="true"
+        aria-multiselectable={items.length ? true : undefined}
         aria-keyshortcuts={ariaKey('treeSelectAll') || undefined}
-        aria-description={[
+        aria-description={items.length ? [
           t('Ctrl+clique{0} alterna um item. Shift seleciona um intervalo.', (toggleKey ? (' ' + t('ou {0}', toggleKey)) : '')),
           allKey && t('{0} seleciona as notas do mesmo nível no caderno.', allKey),
           newTabKey && t('{0} abre em nova aba.', newTabKey),
           t('O botão do meio abre em segundo plano. Esc limpa a seleção para criar na raiz.'),
-        ].filter(Boolean).join(' ')}
+        ].filter(Boolean).join(' ') : undefined}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             clearSelection()
@@ -825,9 +825,10 @@ export function Library({
       >
         {render(null, 0)}
         {!items.length && (
-          <button className="empty-add" onClick={() => add('notebook')}>
+          <button type="button" className="primary empty-add" onClick={() => add('notebook')}>
             <FolderPlus aria-hidden="true" />
-            {t('Criar primeiro caderno')}</button>
+            {t('Criar primeiro caderno')}
+          </button>
         )}
         {drag && (
           <div className={'root-drop ' + (drop && !drop.target ? 'inside' : '')}>{t('Raiz da biblioteca')}</div>

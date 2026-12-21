@@ -5,12 +5,12 @@ import { YoutubePlayback } from '../src/editor/youtube-playback'
 
 const videoId = 'M7lc1UVf-VE'
 
-async function openCards(settings: { start: number; resume?: boolean }[], values: Map<string, number>) {
+async function openCards(settings: { start: number; resume?: boolean }[], values: Map<string, number>, resumeOnReturn = false) {
   const openVideo = vi.fn()
   const setExpandedCard = vi.fn()
   const savePosition = vi.fn((key: string, seconds: number) => { values.set(key, seconds) })
   const playback = new YoutubePlayback({
-    position: key => values.get(key) ?? 0, savePosition, openVideo, setExpandedCard, resumeOnReturn: () => false,
+    position: key => values.get(key) ?? 0, savePosition, openVideo, setExpandedCard, resumeOnReturn: () => resumeOnReturn,
   })
   const element = document.body.appendChild(document.createElement('div'))
   const editor = new Editor({
@@ -35,6 +35,63 @@ async function openCards(settings: { start: number; resume?: boolean }[], values
     destroy() { editor.destroy(); playback.destroy(); element.remove() },
   }
 }
+
+test.each([false, true])('minimizar durante o carregamento impede o áudio em segundo plano (retomar = %s)', async resume => {
+  const { frame, play, playback, progress, collapse, destroy } = await openCards([{ start: 12 }], new Map(), resume)
+  const hidden = vi.spyOn(document, 'hidden', 'get')
+  const hide = (value: boolean) => {
+    hidden.mockReturnValue(value)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  let visible: ((ratio: number) => void) | undefined
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private callback: (entries: { intersectionRatio: number }[], observer: unknown) => void) {}
+    observe() { visible = ratio => this.callback([{ intersectionRatio: ratio }], this) }
+    disconnect() {}
+  })
+  try {
+    play.click()
+    const original = frame()
+    expect(new URL(original.src).searchParams.get('autoplay')).toBe('0')
+    const source = original.contentWindow!
+    const post = vi.spyOn(source, 'postMessage')
+    const origin = 'folio-player://youtube'
+    hide(true)
+    window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-ready' } }))
+    expect(post).not.toHaveBeenCalled()
+    expect(playback.liveMedia()?.playing).toBe(false)
+    hide(false)
+    expect(frame()).toBe(original)
+    visible?.(0.49)
+    expect(post).not.toHaveBeenCalled()
+    visible?.(0.5)
+    if (resume) expect(post).toHaveBeenCalledExactlyOnceWith({ type: 'folio-youtube-resume' }, origin)
+    else expect(post).not.toHaveBeenCalled()
+
+    progress(13)
+    playback.liveMedia()!.pause!()
+    hide(true)
+    progress(14, 2)
+    hide(false)
+    post.mockClear()
+    visible?.(1)
+    expect(post).not.toHaveBeenCalled()
+
+    progress(16)
+    hide(true)
+    progress(17, 2)
+    hide(false)
+    collapse.click()
+    post.mockClear()
+    visible?.(1)
+    expect(post).not.toHaveBeenCalled()
+    expect(frame()).toBeNull()
+  } finally {
+    hidden.mockRestore()
+    vi.unstubAllGlobals()
+    destroy()
+  }
+})
 
 test('o instante do link permanece disponível ao retomar e volta a valer quando o vídeo termina', async () => {
   const values = new Map([[videoId + ':0', 20], [videoId + '@30:0', 43]])

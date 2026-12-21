@@ -15,6 +15,8 @@ export interface LiveMedia {
   pos: number
   pause?(): void
   resume?(): void
+  /** Only an individual request may navigate back to resume this occurrence. */
+  resumeInNote?: boolean
   close(): void
 }
 
@@ -35,7 +37,7 @@ export function reportLiveMedia(element: HTMLElement, next?: Activity) {
   else activities.delete(element)
   if (!!previous !== !!next) element.toggleAttribute('data-live-media', !!next)
   if (previous?.status !== next?.status || previous?.playing !== next?.playing || previous?.title !== next?.title ||
-      previous?.pausedAt !== next?.pausedAt ||
+      previous?.pausedAt !== next?.pausedAt || previous?.resumeInNote !== next?.resumeInNote ||
       !!previous?.pause !== !!next?.pause || !!previous?.resume !== !!next?.resume)
     liveMediaChanged(element)
 }

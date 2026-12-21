@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { pdfDestination } from '../shared/pdf-link'
 import { pdfWorkspace } from '../editor/pdf-workspace'
+import { PdfReturns, type PdfReturnPoint } from '../editor/pdf-return'
 import { Editor, Extension } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
@@ -14,6 +15,7 @@ import { ReadingColors } from '../editor/reading-colors'
 import type { WebsiteViewOptions } from '../editor/website-card'
 import { YoutubePlayback } from '../editor/youtube-playback'
 import { refreshMediaFileViews, savePlaybackPositions } from '../editor/media-file-view'
+import { refreshAnimationPlayback } from '../editor/animated-image-view'
 import type { CopyControls } from '../editor/keep-copy-control'
 import { createMediaTransfer, isMediaTransferTransaction } from '../editor/media-transfer'
 import { ImageResize } from '../editor/image-resize'
@@ -38,7 +40,12 @@ import { VideoPositions } from './VideoPositions'
 import { PreserveSelectionView, scrollWritingColumn } from './scroll-editor'
 
 // Positions refer to one exact Markdown revision within this renderer session.
-const cursors = new Map<string, { revision: string; cursor: PageCursor; hadEditorFocus: boolean }>()
+const cursors = new Map<string, {
+  revision: string
+  cursor: PageCursor
+  hadEditorFocus: boolean
+  pdfPages?: Map<number, PdfReturnPoint>
+}>()
 const alreadySaved = new PluginKey('folioSavedPageChange')
 
 // An image or an empty table is real content even if it contains no text.
@@ -99,7 +106,7 @@ export async function loadSession(
     mediaPreferences: () => Pick<Preferences, 'includeImageSourceLink' | 'resumeYoutubeOnReturn'> &
       Partial<Pick<Preferences, 'autoLinkWebUrls' | 'rememberMediaSpeed' | 'pasteWebsiteCards' | 'pastePdfCards' | 'pasteYoutubeCards' | 'localAnimationMode' | 'webAnimationMode' | 'localMediaMode' | 'webMediaMode'
         | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'previewPdf' | 'previewMarkdown' | 'previewText' | 'previewAseprite'
-        | 'keepPdfOpen' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'>>
+        | 'keepPdfOpen' | 'pdfResume' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'>>
     openLinksOnClick?: () => boolean
     editWebsiteLink?: WebsiteViewOptions['editLink']
     openDestination?: (target: LibraryDestination, pos: number) => void
@@ -213,6 +220,7 @@ export async function loadSession(
       notify,
     })
     let playbackActive = false
+    let playbackTabOpen = false
     let keepMounted = false
     const saveMediaFile = api.saveMedia
     const copy: CopyControls = api.cacheMedia && api.cancelMediaCache ? {
@@ -220,6 +228,10 @@ export async function loadSession(
       pendingCopy: (pos, node) => media.pendingCopy(editor.view, pos, node),
     } : {}
     const extra = !!source
+    const pdfReturns = new PdfReturns(() => {
+      const prefs = mediaPreferences()
+      return prefs.keepPdfOpen !== false && prefs.previewPdf !== false && prefs.pdfResume !== false
+    })
     const editor: Editor = new Editor({
       extensions: [
         ...editorExtensions(markdownTyping, playback, notify, api.readAnimation && {
@@ -227,6 +239,7 @@ export async function loadSession(
           precisionApi,
           read: api.readAnimation,
           preferences: mediaPreferences,
+          inBackground: () => playbackTabOpen && !playbackActive,
           openLink: url => { void api.openLink(url).catch(notify) },
           openFile: (src, name) => { void api.exportNoteImage?.(src, 'saveAs', name).catch(notify) },
         }, saveMediaFile && {
@@ -235,6 +248,7 @@ export async function loadSession(
           attachmentDocument: api.attachmentDocument,
           precisionApi,
           isActive: () => playbackActive,
+          isTabOpen: () => playbackTabOpen,
           preferences: mediaPreferences,
           openLink: url => { void api.openLink(url).catch(notify) },
           saveFile: (src, name) => { void saveMediaFile(src, name).catch(notify) },
@@ -242,6 +256,7 @@ export async function loadSession(
           releaseCompatibleVideo: api.releaseCompatibleVideo,
         }, api.readDocument && {
           ...copy,
+          pdfReturns,
           projectInfo: api.projectInfo,
           copyAttachmentPath: api.copyAttachmentPath,
           changeAttachmentFile: api.changeAttachmentFile && ((pos, node, action) =>
@@ -273,7 +288,7 @@ export async function loadSession(
       enableContentCheck: true,
       editorProps: {
         ...noteLinkProps((href, pos) => {
-          if (pdfDestination(href)) return pdfWorkspace()?.show(href)
+          if (pdfDestination(href)) return pdfWorkspace()?.show(href, pos)
           const target = libraryDestination(href)
           if (target) openDestination?.(target, pos)
           else void api.openLink(href).catch(notify)
@@ -297,6 +312,8 @@ export async function loadSession(
     // when the user has actually focused this note or we restored such a caret.
     let hadEditorFocus = false
     if (savedCursor?.revision === revision) {
+      if (savedCursor.pdfPages && savedCursor.cursor.size === editor.state.doc.content.size)
+        pdfReturns.restore(editor.state.doc, savedCursor.pdfPages)
       const tr = restorePageCursor(editor.state.tr, savedCursor.cursor)
       hadEditorFocus = tr.selectionSet && savedCursor.hadEditorFocus
       editor.view.dispatch(tr)
@@ -346,7 +363,10 @@ export async function loadSession(
       for (const peer of views.keys()) peer.destroy()
       const saved = writer.savedRevision
       if (saved) {
-        cursors.set(id, { revision: saved, cursor: bookmarkPageCursor(editor.state), hadEditorFocus })
+        cursors.set(id, {
+          revision: saved, cursor: bookmarkPageCursor(editor.state), hadEditorFocus,
+          pdfPages: pdfReturns.save(editor.state.doc),
+        })
       } else {
         cursors.delete(id)
       }
@@ -365,8 +385,10 @@ export async function loadSession(
       setPlaybackActive(active, tabOpen = false) {
         const prefs = mediaPreferences()
         playbackActive = active
+        playbackTabOpen = active || tabOpen
         playback.setActive(active, tabOpen && prefs.keepYoutubePlaying !== false)
         refreshMediaFileViews(editor.view)
+        if (playbackTabOpen) refreshAnimationPlayback(editor.view)
         keepMounted = false
         if (active || !tabOpen) return
         const root = editor.view.dom
@@ -375,9 +397,6 @@ export async function loadSession(
         }
         if (prefs.keepWebsiteOpen === false) {
           for (const card of root.querySelectorAll('.website-card')) card.dispatchEvent(new Event('close-preview'))
-        }
-        if (prefs.keepAnimationPlaying === false || prefs.playAnimationsOnOpen) {
-          for (const card of root.querySelectorAll('.animation-card')) card.dispatchEvent(new Event('pause-animation'))
         }
         // Unmounting EditorContent discards every NodeView. Only pin the tab's
         // editor while media is open, including a paused YouTube card whose

@@ -36,7 +36,7 @@ export interface PdfWorkspace {
   edit(reading: Reading, edit: PdfEdit): Promise<void>
   undo(reading: Reading): Promise<void>
   follow(row: LibraryOccurrence): void
-  show(href: string): void
+  show(href: string, pos?: number): void
 }
 
 // Readers are imperative node views, also used outside the note editor.

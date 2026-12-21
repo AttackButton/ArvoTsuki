@@ -35,9 +35,12 @@ export const versionSchema = `
 export const versionMetadata = `SELECT ${columns} FROM page_versions ORDER BY seq`
 
 export class PageVersions {
-  constructor(private db: DatabaseSync, private transaction: <T>(work: () => T) => T) {}
+  constructor(private db: DatabaseSync, private transaction: <T>(work: () => T) => T, private reviewingBackup = false) {}
 
   private expire(prefs: Preferences) {
+    // On first opening an older snapshot, give the user a chance to recover
+    // historical text before applying today's age cutoff. Keep the size cap.
+    if (this.reviewingBackup) return
     this.db.prepare('DELETE FROM page_versions WHERE label IS NULL AND createdAt<=?').run(cutoff(prefs))
   }
 

@@ -140,6 +140,7 @@ const interfaceLanguage = isLanguage(requestedLanguage) ? requestedLanguage : ba
 setLanguage(interfaceLanguage)
 const api: DesktopAPI = {
   interfaceLanguage,
+  libraryReady: () => ipcRenderer.send('notes:library-ready'),
   libraryCatalog: () => ipcRenderer.invoke('notes:libraryCatalog'),
   libraryAction: action => ipcRenderer.invoke('notes:libraryAction', action),
   list: () => ipcRenderer.invoke('notes:list'),
@@ -234,7 +235,7 @@ const api: DesktopAPI = {
   beginTabSession: () => ipcRenderer.invoke('notes:beginTabSession'),
   preferences: () => ipcRenderer.invoke('notes:preferences'),
   exportSettings: settings => ipcRenderer.invoke('notes:exportSettings', settings),
-  importSettings: () => ipcRenderer.invoke('notes:importSettings'),
+  importSettings: token => ipcRenderer.invoke('notes:importSettings', token),
   preferenceWarning: () => ipcRenderer.invoke('notes:preferenceWarning'),
   setPreferences: (patch) => ipcRenderer.invoke('notes:setPreferences', patch),
   listPlugins: () => ipcRenderer.invoke('notes:listPlugins'),

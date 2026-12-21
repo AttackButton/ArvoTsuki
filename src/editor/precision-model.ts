@@ -9,6 +9,7 @@ export interface PrecisionState {
   total?: number
   approximate?: boolean
   unavailable?: boolean
+  requiresRemoteLoad?: boolean
   pending?: boolean
   // Undefined means continuous adjustment. An empty list means the provider is loading.
   rates?: number[]

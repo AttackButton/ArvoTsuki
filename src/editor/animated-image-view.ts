@@ -18,7 +18,8 @@ import { imageFormatLabel, imagePropertiesChanged, imagePropertiesText } from '.
 export interface AnimationOptions extends CopyControls {
   read: DesktopAPI['readAnimation']
   precisionApi?: Pick<DesktopAPI, 'mediaSpeed'>
-  preferences(): Partial<Pick<Preferences, 'localAnimationMode' | 'webAnimationMode' | 'playAnimationsOnOpen'>>
+  preferences(): Partial<Pick<Preferences, 'localAnimationMode' | 'webAnimationMode' | 'playAnimationsOnOpen' | 'keepAnimationPlaying'>>
+  inBackground?(): boolean
   openFile(src: string, name: string): void
   openLink(url: string): void
 }
@@ -26,6 +27,12 @@ export interface AnimationOptions extends CopyControls {
 export function refreshAnimationViews(view: EditorView, entering = false) {
   for (const element of view.dom.querySelectorAll('.animation-card'))
     element.dispatchEvent(new Event(entering ? 'animation-open' : 'animation-preferences'))
+}
+
+// A tab switch must never trigger the network read performed by refresh().
+export function refreshAnimationPlayback(view: EditorView) {
+  for (const element of view.dom.querySelectorAll('.animation-card'))
+    element.dispatchEvent(new Event('animation-playback'))
 }
 
 async function firstFrame(blob: Blob) {
@@ -131,7 +138,7 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
   const controller: PrecisionController = {
     kind: 'animation', src,
     state: () => ({ rate, paused: !opened || paused, unavailable: !available(), seconds: 0, pending: loading,
-      ...frames?.state() }),
+      requiresRemoteLoad: !!web && !media, ...frames?.state() }),
     setRate(value) {
       if (!alive || value === rate || !Number.isFinite(value) || value < .1 || value > 4) return
       rate = value
@@ -166,6 +173,14 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
   }
 
   function render() {
+    // Remember the pause even if the image finishes loading after we return.
+    // The explicit play-on-entry option starts afresh on the next visit.
+    let resumeInNote = false
+    if (opened && media?.animated !== false && options.inBackground?.()) {
+      const prefs = options.preferences()
+      if (prefs.playAnimationsOnOpen) opened = paused = false
+      else if (prefs.keepAnimationPlaying === false) paused = resumeInNote = true
+    }
     dom.toggleAttribute('data-animation-live', (mode !== 'file' || opened) && (loading || !!media?.animated))
     // Inherited local animation preferences keep static WebP/GIF visible.
     // An explicit choice also applies when the decoder discovers a still image.
@@ -230,7 +245,8 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
     reportLiveMedia(dom, live && getPos ? {
       kind: 'animation', title: name, playing: !paused, paused, status: paused ? t('Pausado') : t('Em reprodução'),
       position: getPos, close: stopAnimation,
-      pause: paused ? undefined : pauseAnimation, resume: paused ? resumeAnimation : undefined,
+      pause: paused ? undefined : pauseAnimation, resume: paused && !resumeInNote ? resumeAnimation : undefined,
+      resumeInNote,
     } : undefined)
     if (media?.animated && (!showOriginal || paused && !frames) && !file) posterLoad ??= loadPoster(media.blob)
   }
@@ -307,10 +323,15 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
     if (!media) void load()
     render()
   }
+  // A click selects this object for editing. The same image is also a
+  // keyboard stop between the playback controls of adjacent animations.
+  let pickedImage = false
+  img.onblur = () => { pickedImage = false }
   img.onclick = event => {
     if (img.tabIndex !== 0 || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || img.closest('a[href]')) return
     img.focus({ preventScroll: true })
+    pickedImage = true
   }
   img.onload = () => layoutPageImage(img)
   img.onerror = () => {
@@ -347,7 +368,10 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
     if (paused) resumeAnimation()
     else pauseAnimation()
   }
-  dom.addEventListener('pause-animation', stopAnimation)
+  function playbackChanged() {
+    if (opened && media?.animated !== false) render()
+  }
+  dom.addEventListener('animation-playback', playbackChanged)
   dom.addEventListener('animation-open', refresh)
   dom.addEventListener('animation-preferences', refresh)
 
@@ -364,7 +388,13 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
       if (modeChanged) void refresh()
       return true
     },
-    stopEvent: event => event.target instanceof Element && !!event.target.closest('button'),
+    stopEvent(event) {
+      if (event.target === img && event instanceof KeyboardEvent && event.key === 'Tab') {
+        const selection = view?.state.selection
+        return !pickedImage || !(selection instanceof NodeSelection) || view?.nodeDOM(selection.from) !== dom
+      }
+      return event.target instanceof Element && !!event.target.closest('button')
+    },
     ignoreMutation: mutation => mutation.type !== 'selection',
     destroy() {
       alive = false
@@ -372,10 +402,10 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
       registration?.destroy()
       copyControl?.destroy()
       dom.removeEventListener('animation-preferences', refresh)
-      dom.removeEventListener('pause-animation', stopAnimation)
+      dom.removeEventListener('animation-playback', playbackChanged)
       dom.removeEventListener('animation-open', refresh)
       frames?.destroy()
-      button.onclick = toggle.onclick = img.onclick = img.onload = img.onerror = null
+      button.onclick = toggle.onclick = img.onclick = img.onblur = img.onload = img.onerror = null
       if (media?.placeholder) URL.revokeObjectURL(media.placeholder)
       if (media) URL.revokeObjectURL(media.url)
       if (poster) URL.revokeObjectURL(poster)

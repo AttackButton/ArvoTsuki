@@ -197,6 +197,16 @@ svg {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* Size the label to the widest translated line without adding height or
+   measuring the toolbar again on every editor selection. */
+.stable-tool-label::before {
+  content: attr(data-labels);
+  display: block;
+  white-space: pre;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 .toolbar {
   height: 48px;
   padding: 0 8px;
@@ -621,18 +631,24 @@ select option {
 .tree-row.invalid {
   outline: 1px dashed var(--danger);
 }
-.root-drop,
-.empty-add {
+.root-drop {
   padding: 10px;
   font-size: 11px;
   color: var(--muted);
 }
+.tree-scroll:has(> .empty-add) {
+  display: flex;
+}
 .empty-add {
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 5px;
-  text-align: left;
+  margin: auto;
+  gap: 6px;
+  max-width: calc(100% - 8px);
+  text-wrap: balance;
+}
+.empty-add:focus-visible {
+  outline-offset: 2px;
 }
 .drop-hint {
   min-width: 0;
@@ -1606,6 +1622,11 @@ button.destructive {
   }
   .toolbar {
     padding-inline: 4px;
+  }
+}
+@media (max-width: 1280px) {
+  .choose-heading .stable-tool-label {
+    display: none;
   }
 }
 .library-panel {

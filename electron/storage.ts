@@ -43,7 +43,8 @@ import { serializeSettings, settingsFileName } from './settings-file'
 import { projectAssociations } from '../src/shared/file-associations'
 import { withPageDate, withoutPageDate } from './page-date-header'
 import { PageRecovery, emptyBody, hash, noteBody, syncDirectory, writeExclusive } from './recovery'
-import { PageVersions, versionMetadata, versionSchema } from './note-versions'
+import { PageVersions, versionMetadata } from './note-versions'
+import { librarySchema } from './library-schema'
 import type { ImportedEntry } from '../src/shared/note-transfer'
 import { importHierarchy, importMetadata } from './import-metadata'
 import { LibraryLinkIndex } from './link-index'
@@ -103,7 +104,7 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 // Previously released versions reject unknown keys in preferences.json and
 // library-icons.json. Keep each file readable by the version that created it.
-const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'pdf-reader', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
+const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
 function preferenceFiles(prefs: Preferences) {
   const {
     language, plugins, calendarDates, showTagCounts, showPageTags, typedTags, tagStyle, treeIconStyle, treeIconColors, showCurrentPageIcon, pasteYoutubeCards, showActionNotices,
@@ -114,7 +115,7 @@ function preferenceFiles(prefs: Preferences) {
     rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
     tableColorPalette, confirmTableDeletion, showTableExpandButtons, confirmMediaDeletion, confirmSingleMediaDeletion, recentTextColors,
     previewPdf, previewMarkdown, previewText, previewAseprite, projectImport, fileAssociations, storageIndicators, showHeadingFoldControls, readOnlyPageIds,
-    pdfColors, pdfConfirmDelete, pdfResume, pdfExpand,
+    pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks,
     nightMode, nightPreserveImages, nightMonochrome, nightScope,
     versionHistoryEnabled, versionIntervalMinutes, versionRetentionDays, versionStorageMB,
     pageWidthMode, pageLayoutOverrides,
@@ -157,6 +158,7 @@ function preferenceFiles(prefs: Preferences) {
     'external-media': { showOpenMediaInDefaultApp },
     'document-previews': { previewPdf, previewMarkdown, previewText },
     'pdf-reader': { pdfColors, pdfConfirmDelete, pdfResume, pdfExpand },
+    'pdf-selection-links': { pdfSelectionLinks },
     'project-files': { previewAseprite, projectImport },
     'file-associations': { fileAssociations, storageIndicators },
     'embed-preferences': { pasteWebsiteCards, pastePdfCards, pageEmbedOverrides },
@@ -275,6 +277,7 @@ async function captureBatch<T>(files: T[], signal: AbortSignal, work: (item: T) 
 function validBounds(b: WindowBounds) {
   return !!b && Number.isSafeInteger(b.width) && b.width >= 640 &&
     Number.isSafeInteger(b.height) && b.height >= 480 &&
+    (b.maximized === undefined || typeof b.maximized === 'boolean') &&
     ((b.x === undefined && b.y === undefined) || (Number.isSafeInteger(b.x) && Number.isSafeInteger(b.y)))
 }
 
@@ -363,16 +366,17 @@ export class Library {
   private constructor(
     readonly root: string,
     private db: DatabaseSync,
+    reviewingBackup: boolean,
   ) {
-    this.recovery = new PageRecovery(join(root, 'pages'))
-    this.versions = new PageVersions(db, work => this.transaction(work))
+    this.recovery = new PageRecovery(join(root, 'pages'), reviewingBackup)
+    this.versions = new PageVersions(db, work => this.transaction(work), reviewingBackup)
   }
 
-  static async open(root: string, initialLanguage: Language = baseLanguage, options: { examples?: boolean } = {}) {
+  static async open(root: string, initialLanguage: Language = baseLanguage, options: { examples?: boolean; reviewingBackup?: boolean } = {}) {
     await Promise.all(
       ['pages', 'assets', 'trash'].map((dir) => mkdir(join(root, dir), { recursive: true })),
     )
-    const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')))
+    const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')), !!options.reviewingBackup)
     try {
       await lib.initialize(initialLanguage, options.examples !== false)
       return lib
@@ -388,120 +392,7 @@ export class Library {
       PRAGMA foreign_keys = ON;
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = FULL;
-      CREATE TABLE IF NOT EXISTS items (
-        id TEXT PRIMARY KEY, parentId TEXT REFERENCES items(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL CHECK(kind IN ('notebook', 'page')),
-        name TEXT NOT NULL, position INTEGER NOT NULL CHECK(position >= 0), createdAt TEXT
-      );
-      CREATE INDEX IF NOT EXISTS siblings ON items(parentId,position);
-      CREATE TABLE IF NOT EXISTS pending_note_links (
-        id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE
-      );
-      CREATE TABLE IF NOT EXISTS initialization (version INTEGER PRIMARY KEY);
-      CREATE TABLE IF NOT EXISTS preference_backups (
-        name TEXT PRIMARY KEY, content TEXT NOT NULL, digest TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS pending_trash (id TEXT PRIMARY KEY);
-      CREATE TABLE IF NOT EXISTS trash_items (
-        id TEXT PRIMARY KEY, parentId TEXT, kind TEXT NOT NULL,
-        name TEXT NOT NULL, position INTEGER NOT NULL, createdAt TEXT
-      );
-      CREATE TABLE IF NOT EXISTS pending_purge (id TEXT PRIMARY KEY, location TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS pending_restore (id TEXT PRIMARY KEY);
-      CREATE TABLE IF NOT EXISTS header_revision (
-        id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=0)
-      );
-      INSERT OR IGNORE INTO header_revision(id,revision) VALUES(1,0);
-      CREATE TABLE IF NOT EXISTS page_headers (pageId TEXT PRIMARY KEY, layout TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS header_glyphs (propertyKey TEXT PRIMARY KEY, glyph TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS header_templates (
-        id TEXT PRIMARY KEY, name TEXT NOT NULL, nameKey TEXT NOT NULL UNIQUE,
-        body TEXT NOT NULL, fields TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS note_template_revision (
-        id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=0)
-      );
-      INSERT OR IGNORE INTO note_template_revision(id,revision) VALUES(1,0);
-      CREATE TABLE IF NOT EXISTS note_templates (
-        id TEXT PRIMARY KEY, name TEXT NOT NULL, nameKey TEXT NOT NULL UNIQUE,
-        markdown TEXT NOT NULL, header TEXT, tagIds TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS note_template_defaults (
-        notebookId TEXT PRIMARY KEY, templateId TEXT NOT NULL
-      );
-      CREATE TRIGGER IF NOT EXISTS purge_page_headers AFTER INSERT ON pending_purge BEGIN
-        UPDATE header_revision SET revision=revision+1
-          WHERE EXISTS(SELECT 1 FROM page_headers WHERE pageId=NEW.id);
-        DELETE FROM page_headers WHERE pageId=NEW.id;
-      END;
-      CREATE TABLE IF NOT EXISTS tag_revision (
-        id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=0)
-      );
-      INSERT OR IGNORE INTO tag_revision(id,revision) VALUES(1,0);
-      CREATE TABLE IF NOT EXISTS tags (
-        id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL,
-        parentId TEXT REFERENCES tags(id) DEFERRABLE INITIALLY DEFERRED
-      );
-      CREATE INDEX IF NOT EXISTS tags_by_parent ON tags(parentId);
-      CREATE TABLE IF NOT EXISTS page_tags (
-        pageId TEXT NOT NULL, tagId TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
-        PRIMARY KEY(pageId,tagId)
-      );
-      CREATE INDEX IF NOT EXISTS pages_by_tag ON page_tags(tagId);
-      CREATE TABLE IF NOT EXISTS inline_page_tags (
-        pageId TEXT NOT NULL, tagId TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
-        PRIMARY KEY(pageId,tagId)
-      );
-      CREATE INDEX IF NOT EXISTS inline_pages_by_tag ON inline_page_tags(tagId);
-      CREATE TABLE IF NOT EXISTS tag_aliases (
-        alias TEXT PRIMARY KEY, tagId TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE
-      );
-      CREATE INDEX IF NOT EXISTS aliases_by_tag ON tag_aliases(tagId);
-      CREATE TABLE IF NOT EXISTS indexed_tag_files (pageId TEXT PRIMARY KEY, stamp TEXT NOT NULL);
-      CREATE TRIGGER IF NOT EXISTS purge_tag_references AFTER INSERT ON pending_purge BEGIN
-        UPDATE tag_revision SET revision=revision+1
-          WHERE EXISTS(SELECT 1 FROM page_tags WHERE pageId=NEW.id)
-             OR EXISTS(SELECT 1 FROM inline_page_tags WHERE pageId=NEW.id);
-        DELETE FROM page_tags WHERE pageId=NEW.id;
-        DELETE FROM inline_page_tags WHERE pageId=NEW.id;
-        DELETE FROM indexed_tag_files WHERE pageId=NEW.id;
-      END;
-      CREATE TABLE IF NOT EXISTS previous_page_names (
-        pageId TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(pageId,name)
-      );
-      CREATE TRIGGER IF NOT EXISTS remember_page_name AFTER UPDATE OF name ON items
-        WHEN OLD.kind='page' AND OLD.name<>NEW.name BEGIN
-        DELETE FROM previous_page_names WHERE pageId=NEW.id AND name=NEW.name;
-        INSERT OR IGNORE INTO previous_page_names(pageId,name) VALUES(OLD.id,OLD.name);
-      END;
-      CREATE TRIGGER IF NOT EXISTS purge_previous_page_names AFTER INSERT ON pending_purge BEGIN
-        DELETE FROM previous_page_names WHERE pageId=NEW.id;
-      END;
-      CREATE TABLE IF NOT EXISTS project_links (id TEXT PRIMARY KEY, path TEXT UNIQUE NOT NULL);
-      CREATE TABLE IF NOT EXISTS attachment_documents (
-        id TEXT PRIMARY KEY, src TEXT NOT NULL, name TEXT NOT NULL,
-        createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, sourceId TEXT,
-        data TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS documents_by_asset ON attachment_documents(src);
-      CREATE TABLE IF NOT EXISTS youtube_positions (
-        pageId TEXT NOT NULL, card TEXT NOT NULL, seconds INTEGER NOT NULL CHECK(seconds > 0),
-        PRIMARY KEY(pageId,card)
-      );
-      CREATE TRIGGER IF NOT EXISTS purge_youtube_positions AFTER INSERT ON pending_purge BEGIN
-        DELETE FROM youtube_positions WHERE pageId=NEW.id;
-      END;
-      CREATE TABLE IF NOT EXISTS media_speeds (
-        source TEXT PRIMARY KEY, rate REAL NOT NULL CHECK(rate BETWEEN 0.1 AND 4)
-      ) STRICT;
-      CREATE TABLE IF NOT EXISTS heading_folds (
-        pageId TEXT NOT NULL, revision TEXT NOT NULL, position INTEGER NOT NULL CHECK(position >= 0),
-        PRIMARY KEY(pageId,position)
-      );
-      CREATE TRIGGER IF NOT EXISTS purge_heading_folds AFTER INSERT ON pending_purge BEGIN
-        DELETE FROM heading_folds WHERE pageId=NEW.id;
-      END;
-      ${versionSchema}
+      ${librarySchema}
     `)
     this.transaction(() => {
       // Preserve old whole-second bookmarks and their insertion order at equal times.

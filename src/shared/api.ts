@@ -203,6 +203,7 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   previewPdf: boolean
   pdfColors: string[]
   pdfConfirmDelete: boolean
+  pdfSelectionLinks: boolean
   pdfResume: boolean
   pdfExpand: boolean
   previewMarkdown: boolean
@@ -382,17 +383,36 @@ export interface LibraryCatalogState {
   warning?: string
 }
 
+export interface BackupPreview {
+  token: string
+  source: string
+  parent: string
+  name: string
+  date: number
+  notebooks: number
+  notes: number
+  trash: number
+  attachments: number
+  settings: boolean
+}
+
+export type LibraryActionResult = LibraryCatalogState & { restore?: BackupPreview }
+
 // Only Main may accept a new filesystem location, through the native folder picker.
 export type LibraryAction =
   | { type: 'create'; name: string; chooseParent?: boolean }
   | { type: 'open' }
+  | { type: 'previewBackup' }
+  | { type: 'restoreBackup'; token: string; name: string; trusted: boolean }
+  | { type: 'cancelRestore'; token: string }
   | { type: 'switch' | 'forget' | 'show'; id: string }
   | { type: 'rename'; id: string; name: string }
 
 export interface DesktopAPI {
   readonly interfaceLanguage: Language
+  libraryReady(): void
   libraryCatalog(): Promise<LibraryCatalogState>
-  libraryAction(action: LibraryAction): Promise<LibraryCatalogState | null>
+  libraryAction(action: LibraryAction): Promise<LibraryActionResult | null>
   list(): Promise<TreeItem[]>
   headers(): Promise<HeaderState>
   updateHeaders(revision: number, action: HeaderAction): Promise<HeaderState>
@@ -468,13 +488,13 @@ export interface DesktopAPI {
   beginTabSession(): Promise<TabSession>
   preferences(): Promise<Preferences>
   exportSettings(settings: PortableSettings): Promise<boolean>
-  importSettings(): Promise<SettingsImport | null>
+  importSettings(backupToken?: string): Promise<SettingsImport | null>
   preferenceWarning(): Promise<string | null>
   setPreferences(patch: Partial<Preferences>): Promise<void>
   listPlugins(): Promise<PluginCatalog>
   installPlugin(): Promise<PluginCatalog | null>
   uninstallPlugin(id: string): Promise<PluginCatalog | null>
-  previewNoteTransfer(request: TransferRequest): Promise<TransferPreview | null>
+  previewNoteTransfer(request: TransferRequest): Promise<TransferPreview | { restore: BackupPreview } | null>
   finishNoteTransfer(token: string, confirm: boolean): Promise<TransferResult | null>
   importTreeFile(): Promise<{ created: number; reused: number } | null>
   pickConversationHTML(): Promise<{ html: string; name: string; token: string } | null>

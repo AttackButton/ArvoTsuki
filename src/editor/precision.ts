@@ -117,6 +117,14 @@ class PrecisionRegistration {
     this.changed()
   }
 
+  stepFromSelection(key: '[' | ']') {
+    const command = frameCommand(keys, key, false)
+    if (!command || !this.controller.step) return
+    // Selecting a card in the editor doesn't authorize loading an external player.
+    const state = this.controller.state()
+    if (!state.unavailable && !state.requiresRemoteLoad) this.step(command.direction)
+  }
+
   private showBar = () => {
     if (this.bar) return this.bar.destroy()
     this.bar = precisionBar(this.dom, this.controller, this.openSpeeds, this.step, () => keys, () => { this.bar = undefined })

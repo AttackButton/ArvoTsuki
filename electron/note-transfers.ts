@@ -9,6 +9,13 @@ import { importNotebookName } from './import-metadata'
 import { planNoteImport } from './note-import'
 import { planNoteExport } from './note-export'
 import type { Library } from './storage'
+import { findNativeLibrary } from './backup-restore'
+
+export class NativeLibrarySource extends Error {
+  constructor(readonly root: string) {
+    super(t('Escolha uma pasta de backup completa do {app}.'))
+  }
+}
 
 function inside(root: string, file: string) {
   const diff = relative(root, file)
@@ -64,6 +71,17 @@ export class NoteTransfers {
         if ((folder ? !stat.isDirectory() : !stat.isFile()) || inside(profile, path) || inside(path, profile))
           throw Error(t('Escolha uma origem fora da biblioteca em uso, sem atalhos simbólicos.'))
         sources.push(path)
+      }
+      const nativeRoots = new Set<string>()
+      let ordinary = false
+      for (const path of sources) {
+        const native = await findNativeLibrary(path)
+        if (native) nativeRoots.add(native)
+        else ordinary = true
+      }
+      if (nativeRoots.size) {
+        if (nativeRoots.size > 1 || ordinary) throw Error(t('Escolha um único backup, separado das outras notas.'))
+        throw new NativeLibrarySource([...nativeRoots][0])
       }
       const plan = await planNoteImport(sources, folder && request.includeSubfolders, path => !inside(profile, path))
       const { summary } = plan

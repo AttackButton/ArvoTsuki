@@ -118,6 +118,7 @@ it.each(['mp4', 'mp3'])('pausa e retoma o %s sem substituir o player ou tirar o 
     keepVideoPlaying = false
     refreshMediaFileViews(editor.view)
     expect(list()[0].pausedAt).toBe(700)
+    expect(list()[0].resumeInNote).toBe(true)
   }
   expect(list()[0]?.resume).toBeUndefined()
   resume()
@@ -243,6 +244,42 @@ it('permite fechar um YouTube pausado em outra aba sem recarregar o iframe', asy
   expect(list()).toEqual([])
   playback.setActive(true)
   expect(document.querySelector('iframe')).toBeNull()
+})
+
+it('retoma só o cartão suspenso escolhido e respeita uma pausa antes de o SDK ficar pronto', async () => {
+  const videoId = 'dQw4w9WgXcQ'
+  playback = new YoutubePlayback({
+    position: () => 20, savePosition() {}, resumeOnReturn: () => true,
+    expandedCard: () => videoId + ':1', openVideo() {}, showPage() {},
+  })
+  editor = new Editor({ element: host(), extensions: editorExtensions(undefined, playback),
+    content: { type: 'doc', content: ['Primeiro', 'Segundo'].map(title => ({ type: 'youtubeCard', attrs: { videoId, title } })) } })
+  await Promise.resolve()
+  const [row] = list()
+  expect(row).toMatchObject({ title: 'Segundo', resumeInNote: true })
+  expect(row.resume).toBeUndefined()
+  playback.resumeInNote(row.element)
+  expect(document.querySelector('iframe')).toBeNull()
+
+  playback.setActive(true)
+  const frame = row.element.querySelector('iframe')!
+  const source = frame.contentWindow!
+  const post = vi.spyOn(source, 'postMessage')
+  const origin = 'folio-player://youtube'
+  const ready = () => window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-ready' } }))
+  playback.resumeInNote(editor.view.dom.querySelector<HTMLElement>('.youtube-card')!)
+  expect(list()[0]).toMatchObject({ playing: false, resumeInNote: false })
+  playback.resumeInNote(row.element)
+  expect(list()[0].playing).toBe(true)
+  expect(row.element.querySelector('iframe')).toBe(frame)
+  expect(post).not.toHaveBeenCalled()
+  list()[0].pause!()
+  ready()
+  expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-pause' }, origin)
+  expect(post).not.toHaveBeenCalledWith({ type: 'folio-youtube-resume' }, origin)
+  expect(list()[0].playing).toBe(false)
+  playback.resumeInNote(row.element)
+  expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-resume' }, origin)
 })
 
 it('o site mantém o alias e indica somente o domínio atual sem mostrar parâmetros de navegação', () => {

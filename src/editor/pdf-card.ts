@@ -2,8 +2,16 @@ import type { EditorView } from '@tiptap/pm/view'
 import { t } from '../i18n'
 import type { AttachmentReference } from '../shared/attachment-state'
 import { cardFullscreen, rememberCardPosition, type PreviewAction } from './card-fullscreen'
+import { clearNoteSelection } from './line-selection'
 import { navigateMenu, setupMediaPopover } from './object-size-menu'
+import { pdfSelection } from './pdf-annotations'
 import { pdfButton, pdfIcon } from './pdf-icon'
+import type { PdfPoint } from './pdf-point'
+import { runClipboardCopy } from './write-editor-clipboard'
+
+export function pdfSelectionAt(target: EventTarget | null) {
+  if (target instanceof Element) return pdfSelection(target.closest('.pdf-card .pdf-pages'))
+}
 
 export function exportCopy(card: HTMLElement, ref: AttachmentReference) {
   const title = t('Exportar cópia anotada')
@@ -47,7 +55,7 @@ export function exportCopy(card: HTMLElement, ref: AttachmentReference) {
   dialog.showModal()
 }
 
-type OpenPreview = (usePreference?: boolean) => Promise<void> | undefined
+type OpenPreview = (usePreference?: boolean, point?: PdfPoint) => Promise<void> | undefined
 
 export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLElement, preview: HTMLElement,
   action: HTMLButtonElement, original: HTMLButtonElement, ref: AttachmentReference | undefined,
@@ -66,9 +74,37 @@ export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLEl
   }
   const expand = controls.appendChild(pdfButton('Maximize2', t('Ocupar toda a nota'), toggleFill))
   const fullscreen = cardFullscreen(card, controls, status, view, getPos, commands)
+  // The pages handle annotation hits first. Capture the native text before
+  // focusing the popover, independently of ProseMirror's selection in the note.
+  preview.addEventListener('contextmenu', event => {
+    const text = pdfSelectionAt(event.target)?.toString()
+    if (!text || event.defaultPrevented) return
+    event.preventDefault()
+    event.stopPropagation()
+    fullscreen.contextMenu(event.clientX, event.clientY, commands(), [t('Copiar'), () => {
+      if (runClipboardCopy(card.ownerDocument, e => e.clipboardData!.setData('text/plain', text))) return
+      status.hidden = false
+      status.textContent = t('Não foi possível copiar para a área de transferência.')
+    }])
+  })
   const more = pdfButton('Ellipsis', t('Opções do PDF'))
   controls.append(more)
   action.classList.add('pdf-toggle-preview')
+  // The reader owns its pointer events. Only a gesture starting here should
+  // release the note's selection, never a drag arriving from the editor.
+  function enterReader(event: MouseEvent) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    const pos = getPos()
+    if (pos !== undefined && view.state.selection.ranges.some(({ $from, $to }) => $from.pos <= pos && pos < $to.pos))
+      clearNoteSelection(view, false)
+  }
+  // Collapse the native range before a button takes focus. Its click also
+  // covers keyboard activation, which has no pointerdown.
+  preview.addEventListener('pointerdown', enterReader, true)
+  for (const button of [action, expand, fullscreen.button]) {
+    button.addEventListener('pointerdown', enterReader, true)
+    button.addEventListener('click', enterReader, true)
+  }
   fullscreen.button.addEventListener('click', () => openPreview(false), true)
   card.addEventListener('fullscreenchange', refresh)
   const expanded = () => card.hasAttribute('data-pdf-expanded')
@@ -127,6 +163,10 @@ export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLEl
     if (!ref || action.hidden) return
     if (!expanded()) card.closest('.paper-scroll')?.querySelector('[data-pdf-expanded]')?.dispatchEvent(new Event('pdf-restore'))
     const current = ++visit
+    if (type === 'pdf-open-point') {
+      void openPreview(true, detail as PdfPoint)
+      return
+    }
     await openPreview()
     if (current !== visit || !card.isConnected || preview.hidden) return
     preview.querySelector('.document-pdf-nav')?.dispatchEvent(new CustomEvent(type, { detail }))

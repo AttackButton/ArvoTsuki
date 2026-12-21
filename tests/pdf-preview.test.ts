@@ -4,6 +4,7 @@ import type { Reading } from '../src/editor/attachment-reading'
 
 const marks = vi.hoisted(() => ({
   load: vi.fn(async () => 6), page: vi.fn(), paint: vi.fn(), destroy: vi.fn(),
+  find: vi.fn((id: string) => id === 'gone' ? undefined : { id, page: Number(id), boxes: [[.1, .45, .4, .1]] }), pulse: vi.fn(),
 }))
 vi.mock('../src/editor/pdf-marks', () => ({ pdfMarks: () => marks }))
 vi.mock('pdfjs-dist', () => ({
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   host = document.body.appendChild(document.createElement('section'))
   Object.defineProperties(host, { clientWidth: { value: 400 }, clientHeight: { value: 440 } })
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function(this: HTMLElement) {
     return this.classList.contains('document-pdf-nav') ? 40 : 600
   })
@@ -67,16 +69,18 @@ it('monta só as páginas próximas, retoma e preserva o ponto durante a troca d
 
 it('aceita o destino explícito antes e depois da abertura, sem gravá-lo como progresso', async () => {
   pdf = openPDF(host, new Uint8Array(), reading(), { pinned: 3, onPage() {} })
-  const jump = (page: number) => host.querySelector('.pdf-pages')!.dispatchEvent(new CustomEvent('pdf-goto', {
-    detail: { page, y: .5 },
-  }))
+  const jump = (page: number) => pdf.showPoint({ id: String(page), page })
   jump(52)
   await pdf.ready
+  await new Promise(resolve => requestAnimationFrame(resolve))
   expect(marks.page).toHaveBeenCalledWith(52, false)
-  expect(host.scrollTop).toBe(51 * 608 + 200)
-  jump(13)
+  expect(host.scrollTop).toBe(51 * 608 + 100)
+  expect(marks.pulse).toHaveBeenCalledWith('52')
+  await jump(13)
+  await new Promise(resolve => requestAnimationFrame(resolve))
   expect(marks.page).toHaveBeenLastCalledWith(13, false)
-  expect(host.scrollTop).toBe(12 * 608 + 200)
+  expect(host.scrollTop).toBe(12 * 608 + 100)
+  expect(marks.pulse).toHaveBeenLastCalledWith('13')
 })
 
 it('respeita a preferência de iniciar na primeira página', async () => {
@@ -84,6 +88,21 @@ it('respeita a preferência de iniciar na primeira página', async () => {
   await pdf.ready
   expect(marks.page).toHaveBeenCalledWith(1, false)
   expect(host.querySelector('input')?.value).toBe('1')
+})
+
+it('apenas o último salto realça a marcação, usando a página atual em vez da página gravada no link', async () => {
+  pdf = openPDF(host, new Uint8Array(), reading())
+  await pdf.ready
+  pdf.showPoint({ id: '22', page: 22 })
+  await pdf.showPoint({ id: '54', page: 12 })
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  expect(marks.page).toHaveBeenLastCalledWith(54, false)
+  expect(marks.pulse.mock.calls).toEqual([['54']])
+  await pdf.showPoint({ id: 'gone', page: 2 })
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  expect(marks.page).toHaveBeenLastCalledWith(2, false)
+  expect(host.scrollTop).toBe(608)
+  expect(marks.pulse).toHaveBeenCalledTimes(1)
 })
 
 it('renderiza somente a página pedida pela miniatura, sem barra nem texto', async () => {

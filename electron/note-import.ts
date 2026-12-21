@@ -16,6 +16,7 @@ import { checkHeader } from './document-file'
 import { readImageSource } from './image-import'
 import { htmlToMarkdown } from './import-html'
 import { convertMarkdown, readMarkdownMetadata } from './import-markdown'
+import { backupManifest } from './backup-copy'
 
 const noteFile = /\.(?:md|markdown|txt|html?)$/i
 const assetFile = /\.(?:png|jpe?g|gif|webp|svg|pdf|mp4|mkv|webm|mp3|m4a|aseprite|ase|ldtk)$/i
@@ -280,6 +281,12 @@ export async function planNoteImport(paths: string[], includeSubfolders: boolean
       if (!(await lstat(join(base, dir))).isDirectory()) throw Error(t('A pasta de origem mudou.'))
     } else if (!(await lstat(base)).isDirectory()) throw Error(t('Selecione uma pasta disponível.'))
     const children = await readdir(join(base, dir), { withFileTypes: true })
+    // A selected parent may contain several dated backups. Importing pages/
+    // or trash/ recursively would turn internal files into unrelated notes.
+    if (children.some(child => child.name === backupManifest || child.name === '.restoring.sqlite') ||
+        children.some(child => child.name === 'library.sqlite') &&
+        children.some(child => child.name === 'pages' || child.name === 'trash'))
+      throw Error(t('Esta pasta contém uma biblioteca. Escolha um único backup ou uma pasta de notas comuns.'))
     count += children.length
     if (count > limit.files) throw Error(t('A pasta tem mais de 100.000 itens. Importe em partes.'))
     // Preserve intentionally empty exported notebooks and links to them.

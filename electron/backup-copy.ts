@@ -4,11 +4,15 @@ import { constants, type BigIntStats } from 'node:fs'
 import { copyFile as cloneFile, type FileHandle, lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm, statfs } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import identity from '../config/identity.json' with { type: 'json' }
+import { executableName } from '../src/shared/branding'
 import { profileNames } from './profile'
-import { syncDirectory } from './recovery'
+import { syncDirectory, writeExclusive } from './recovery'
 
 const stats = (path: string) => lstat(path, { bigint: true })
 const margin = 64n * 1024n * 1024n
+export const backupFormat = executableName + '-backup'
+export const backupManifest = backupFormat + '.json'
+export const desktopMetadata = (name: string) => /^(?:desktop\.ini|thumbs\.db|\.ds_store)$/i.test(name)
 
 async function freeSpace(folder: string) {
   try {
@@ -27,6 +31,7 @@ function checkSpace(available: bigint, required: bigint) {
 
 type Transfer = { folder: string; buffer: Buffer; signal: AbortSignal; remaining: bigint; nextCheck: bigint; clonable: bigint }
 type Entry = { path: string; entry: BigIntStats; candidate?: string }
+type Include = (path: string, entry: BigIntStats) => boolean
 
 async function previousAssets(folder: string, previous?: string | null) {
   if (!previous || dirname(previous) !== folder) return
@@ -41,9 +46,9 @@ async function previousAssets(folder: string, previous?: string | null) {
 
 // Build the manifest before creating any partial files. Parents precede
 // children so directories can be created in order and synced in reverse.
-async function plan(source: string, root: BigIntStats, folder: string, signal: AbortSignal, previous?: string | null) {
-  const space = await freeSpace(folder)
-  const assets = await previousAssets(folder, previous)
+async function plan(source: string, root: BigIntStats, folder: string | undefined, signal: AbortSignal, previous?: string | null, include?: Include) {
+  const space = folder && await freeSpace(folder)
+  const assets = folder && await previousAssets(folder, previous)
   const entries: Entry[] = [{ path: '', entry: root }]
   let size = 0n
   let clonable = 0n
@@ -56,7 +61,8 @@ async function plan(source: string, root: BigIntStats, folder: string, signal: A
       if (relative(directory, await realpath(directory))) throw Error(t('Pasta inválida ou link simbólico no backup.'))
       for (const name of await readdir(directory)) {
         signal.throwIfAborted()
-        entries.push({ path: join(path, name), entry: await stats(join(directory, name)) })
+        const child = { path: join(path, name), entry: await stats(join(directory, name)) }
+        if (!include || include(child.path, child.entry)) entries.push(child)
       }
       if (space) required += space.block
     } else {
@@ -93,8 +99,9 @@ async function sameFolder(path: string, before: BigIntStats) {
   return after?.isDirectory() && before.dev === after.dev && before.ino === after.ino && before.birthtimeNs === after.birthtimeNs
 }
 
-async function checkDestination(path: string, expected: BigIntStats) {
-  if (!await sameFolder(path, expected)) throw Error(t('A pasta de destino mudou. Verifique a unidade ou escolha a pasta novamente.'))
+export async function checkDestination(path: string, expected: BigIntStats) {
+  if (!await sameFolder(path, expected) || relative(path, await realpath(path)))
+    throw Error(t('A pasta de destino mudou. Verifique a unidade ou escolha a pasta novamente.'))
 }
 
 // Bound memory and cancellation latency even for large videos. Read back the
@@ -151,15 +158,17 @@ async function copyFile(source: string, target: string, { entry, candidate }: En
     const cloned = candidate && transfer.clonable > 0n && await tryClone(candidate, target, transfer)
     const output = await open(target, cloned ? constants.O_RDWR | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0) : 'wx+', 0o600)
     try {
+      let written: BigIntStats | undefined
       const verified = async (expected: string) => {
         // Recovery copies use their modification time to calculate expiration.
         await output.utimes(entry.atime, entry.mtime)
         await output.sync()
-        const written = await output.stat({ bigint: true })
+        written = await output.stat({ bigint: true })
         if (written.size !== entry.size || await digest(output, size, transfer) !== expected) return false
         unchanged(written, await stats(target))
         return true
       }
+      let digestHex = ''
       let reused = false
       if (cloned) {
         const info = await output.stat({ bigint: true })
@@ -167,7 +176,8 @@ async function copyFile(source: string, target: string, { entry, candidate }: En
         if (process.platform !== 'win32') await output.chmod(0o600)
         // Even when the name and size match, the previous backup may have
         // been edited. Compare against the live snapshot before reusing it.
-        reused = await verified(await digest(input, size, transfer))
+        digestHex = await digest(input, size, transfer)
+        reused = await verified(digestHex)
         if (!reused) await output.truncate(0)
       }
       if (candidate && transfer.clonable > 0n) {
@@ -178,13 +188,73 @@ async function copyFile(source: string, target: string, { entry, candidate }: En
         }
       }
       if (!reused) {
-        if (!await verified(await digest(input, size, transfer, output)))
+        digestHex = await digest(input, size, transfer, output)
+        if (!await verified(digestHex))
           throw Error(t('O conteúdo gravado no backup não confere com o original.'))
       }
       unchanged(entry, await input.stat({ bigint: true }))
+      unchanged(entry, await stats(source))
+      return { digest: digestHex, written: written! }
     } finally { await output.close() }
   } finally { await input.close() }
-  unchanged(entry, await stats(source))
+}
+
+export async function planRestore(source: string, signal: AbortSignal, include: Include, destination?: string) {
+  return plan(source, await stats(source), destination, signal, null, include)
+}
+
+// Use the hashes already calculated while verifying the copy. A sorted list
+// of portable paths keeps the checksum independent of directory order and OS.
+export async function copySnapshot(from: string, folder: string, created: BigIntStats, signal: AbortSignal,
+  { entries, size, clonable }: Awaited<ReturnType<typeof plan>>, stagedDatabase?: string) {
+  const transfer = { folder, buffer: Buffer.allocUnsafe(512 * 1024), signal, remaining: size, nextCheck: size - margin, clonable }
+  const hashes: string[] = []
+  const restored = new Map<string, BigIntStats>()
+  const parents = new Map<string, BigIntStats>([[folder, created]])
+  for (const item of entries) {
+    const { path, entry } = item
+    signal.throwIfAborted()
+    const target = join(folder, path === 'library.sqlite' && stagedDatabase ? stagedDatabase : path)
+    if (!path) continue
+    const parent = dirname(target)
+    await checkDestination(parent, parents.get(parent)!)
+    if (entry.isDirectory()) {
+      await mkdir(target, { mode: 0o700 })
+      parents.set(target, await stats(target))
+    } else {
+      const { digest, written } = await copyFile(join(from, path), target, item, transfer)
+      if (stagedDatabase) restored.set(target, written)
+      // File managers may add or remove these while transferring between OSes.
+      if (!desktopMetadata(basename(path))) hashes.push(JSON.stringify([path.split(sep).join('/').normalize(), digest]))
+    }
+  }
+  const hash = createHash('sha256')
+  for (const line of hashes.sort()) hash.update(line)
+  // Commit child directories before their parents.
+  for (const { path, entry } of entries.toReversed()) {
+    if (!entry.isDirectory()) continue
+    signal.throwIfAborted()
+    unchanged(entry, await stats(join(from, path)))
+    const target = join(folder, path)
+    await checkDestination(target, parents.get(target)!)
+    if (stagedDatabase) {
+      // A new library is visible in the filesystem throughout a long copy.
+      // Reject extra files and changes before publishing its catalog.
+      for (const name of await readdir(target)) {
+        signal.throwIfAborted()
+        const child = join(target, name)
+        if (parents.has(child)) continue
+        const initial = restored.get(child)
+        const current = await stats(child)
+        if (!initial || current.nlink !== 1n) throw Error(t('A pasta de destino mudou. Verifique a unidade ou escolha a pasta novamente.'))
+        unchanged(initial, current)
+        restored.delete(child)
+      }
+    }
+    await syncDirectory(target)
+  }
+  if (restored.size) throw Error(t('A pasta de destino mudou. Verifique a unidade ou escolha a pasta novamente.'))
+  return hash.digest('hex')
 }
 
 export async function copyBackup(source: string, destination: string, signal: AbortSignal, previous?: string | null): Promise<string> {
@@ -197,8 +267,7 @@ export async function copyBackup(source: string, destination: string, signal: Ab
   const path = relative(from, folder)
   if (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep))
     throw Error(t('Escolha um destino fora da pasta de origem do backup.'))
-  const { entries, size, clonable } = await plan(from, root, folder, signal, previous)
-  const transfer = { folder, buffer: Buffer.allocUnsafe(512 * 1024), signal, remaining: size, nextCheck: size - margin, clonable }
+  const snapshot = await plan(from, root, folder, signal, previous)
   const now = new Date()
   const stamp = [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]
     .map(n => String(n).padStart(2, '0')).join('-')
@@ -211,20 +280,12 @@ export async function copyBackup(source: string, destination: string, signal: Ab
   if (!created.isDirectory()) throw Error(t('A pasta temporária do backup mudou.'))
   try {
     await checkDestination(folder, targetRoot)
-    for (const item of entries) {
-      const { path, entry } = item
-      signal.throwIfAborted()
-      const target = join(partial, path)
-      if (entry.isDirectory()) {
-        if (path) await mkdir(target, { mode: 0o700 })
-      } else await copyFile(join(from, path), target, item, transfer)
-    }
-    // Commit child directories before their parents.
-    for (const { path, entry } of entries.reverse()) {
-      if (!entry.isDirectory()) continue
-      signal.throwIfAborted()
-      unchanged(entry, await stats(join(from, path)))
-      await syncDirectory(join(partial, path))
+    const sha256 = await copySnapshot(from, partial, created, signal, snapshot)
+    if (snapshot.entries.some(item => item.path === 'library.sqlite')) {
+      const manifest = { format: backupFormat, version: 1, createdAt: now.toISOString(), sha256 }
+      await checkDestination(partial, created)
+      await writeExclusive(join(partial, backupManifest), JSON.stringify(manifest) + '\n')
+      await syncDirectory(partial)
     }
     await checkDestination(folder, targetRoot)
     if (!await sameFolder(partial, created)) throw Error(t('A pasta temporária do backup mudou.'))

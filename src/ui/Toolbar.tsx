@@ -64,6 +64,10 @@ import { allObjectKinds, type MediaKind } from '../editor/page-media-sizes'
 const descendantsHint =
   t('Inclui os subitens ao mudar o recuo da linha do cursor ou dos marcadores selecionados. Ao selecionar uma faixa de texto, o recuo se aplica às linhas da faixa.')
 
+const styleAction = (n: BlockLevel) => n ? `heading${n}` as const : 'paragraph' as const
+const styleName = (n: BlockLevel) => formatLabels[styleAction(n)]
+const styleLabels = [t('Estilo'), t('Misto'), ...blockLevels.map(styleName)].join('\n')
+
 const panelLabels: Record<string, string> = {
   task: t('Opções da caixa de tarefa'),
   color: t('Cor do texto'),
@@ -188,8 +192,7 @@ export function Toolbar({
   const style = editor?.getAttributes('textStyle') || {}
   const currentLevel = editor ? selectedBlockLevel(editor.state) : null
   const repeatLevel = chosenLevel ?? (typeof currentLevel === 'number' && currentLevel > 0 ? currentLevel : 1)
-  const styleAction = (n: BlockLevel) => n ? `heading${n}` as const : 'paragraph' as const
-  const styleName = (n: BlockLevel) => formatLabels[styleAction(n)]
+  const currentStyle = currentLevel === 'mixed' ? t('Misto') : typeof currentLevel === 'number' ? styleName(currentLevel) : t('Estilo')
   const applyStyle = (n: BlockLevel) => {
     close()
     if (editor) {
@@ -290,14 +293,15 @@ export function Toolbar({
           <button
             type="button"
             className="tool choose-heading"
-            title={t('Estilo do parágrafo. Use Ctrl+clique no texto para escolher linhas separadas.')}
+            title={currentStyle + ' · ' + t('Estilo do parágrafo. Use Ctrl+clique no texto para escolher linhas separadas.')}
             aria-label={t('Estilo do parágrafo')}
+            aria-description={currentStyle}
             aria-expanded={menu?.kind === 'heading'}
             disabled={!editor || currentLevel === null}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => open('heading', e)}
           >
-            {currentLevel === 'mixed' ? t('Misto') : typeof currentLevel === 'number' ? styleName(currentLevel) : t('Estilo')}
+            <span className="stable-tool-label" data-labels={styleLabels}>{currentStyle}</span>
             <ChevronDown />
           </button>
         </div>,
@@ -422,7 +426,7 @@ export function Toolbar({
       {group(t('Exibição da nota'),
         <Tool label={t('Zoom da nota ({0}%)', zoom)} className="page-zoom" disabled={!editor}
           expanded={menu?.kind === 'pageZoom'} onClick={(e) => open('pageZoom', e)}>
-          <ZoomIn aria-hidden="true" />{zoom}%
+          <ZoomIn aria-hidden="true" /><span className="stable-tool-label" data-labels="100%">{zoom}%</span>
         </Tool>,
         <Tool label={t('Largura do texto')} disabled={!editor} expanded={menu?.kind === 'pageWidth'}
           onClick={(e) => open('pageWidth', e)}><MoveHorizontal /></Tool>,

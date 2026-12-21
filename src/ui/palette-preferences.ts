@@ -100,6 +100,7 @@ export const preferenceFields = {
   previewPdf: setting(t('Permitir abrir PDF dentro da nota'), t('prévia documentos')),
   pdfColors: setting(t('Cores do marca-texto de PDF')),
   pdfConfirmDelete: setting(t('Confirmar exclusão de marcações no PDF')),
+  pdfSelectionLinks: setting(t('Permitir criar links ao selecionar texto'), 'PDF'),
   pdfResume: setting(t('Retomar PDF na última página lida')),
   pdfExpand: setting(t('Abrir PDFs ocupando toda a nota')),
   previewMarkdown: setting(t('Permitir abrir Markdown dentro da nota'), t('prévia documentos')),

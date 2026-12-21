@@ -28,7 +28,7 @@ export const settingsGroups = {
   media: [
     'enableConversationImport', 'includeImageSourceLink', 'showSelectedImageInfo', 'localAnimationMode',
     'localMediaMode', 'rememberMediaSpeed', 'mediaFrameKeys', 'mediaFrameWheel', 'showLocalVideoThumbnails',
-    'showOpenMediaInDefaultApp', 'previewPdf', 'pdfColors', 'pdfResume', 'pdfExpand', 'previewMarkdown',
+    'showOpenMediaInDefaultApp', 'previewPdf', 'pdfColors', 'pdfResume', 'pdfExpand', 'pdfSelectionLinks', 'previewMarkdown',
     'previewText', 'previewAseprite', 'projectImport', 'fileAssociations', 'storageIndicators', 'pastePdfCards',
     'includeYoutubeSourceLink', 'keepPdfOpen', 'keepVideoPlaying', 'keepAnimationPlaying',
   ],

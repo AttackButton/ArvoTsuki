@@ -14,10 +14,11 @@ import type { TextLink } from '../shared/web-links'
 export function noteLinkFromTarget(target: EventTarget | null): string | null {
   if (!(target instanceof Element) || target.closest('.youtube-card, button')) return null
   const widget = target.closest('[contenteditable="false"]:not(.ProseMirror)')
-  // ProseMirror marks the image itself non-editable while its link remains
-  // part of the paragraph. Other widgets manage their own input. The editor
+  // Images and inline formulas are non-editable, but their links are part
+  // of the paragraph. Other widgets manage their own input. The editor
   // root can also be non-editable, without changing how note links work.
-  if (widget && !(target.matches('img[data-page-image]') && (target === widget || widget.matches('.animation-card')))) return null
+  if (widget && !widget.matches('.note-math.math-inline') &&
+      !(target.matches('img[data-page-image]') && (target === widget || widget.matches('.animation-card')))) return null
   return target.closest('a[href]')?.getAttribute('href') || null
 }
 

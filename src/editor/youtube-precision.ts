@@ -24,7 +24,7 @@ export class YoutubePrecision implements PrecisionController {
   }
 
   state() {
-    return { rate: this.rate, rates: this.rates, paused: this.paused, approximate: true,
+    return { rate: this.rate, rates: this.rates, paused: this.paused, approximate: true, requiresRemoteLoad: !this.frame,
       seconds: this.frame ? this.seconds : this.options.position() }
   }
 

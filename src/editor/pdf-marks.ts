@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import type { AttachmentState, HighlightBox, ReadingMark } from '../shared/attachment-state'
 import type { LibraryOccurrence } from '../shared/link-occurrences'
 import { pdfDestination } from '../shared/pdf-link'
+import type { PdfPoint } from './pdf-point'
 import { defaultPdfColors } from '../shared/pdf-preferences'
 import { pdfWorkspace, type PdfEdit } from './pdf-workspace'
 import type { Reading } from './attachment-reading'
@@ -12,7 +13,6 @@ import {
   drawAnnotations,
   markBoxes,
   markKind,
-  markY,
   newMark,
   orderMarks,
   pagePoint,
@@ -24,12 +24,13 @@ import { PdfPanel, type PanelState, type PdfTargets } from './pdf-mark-panel'
 import './pdf-marks.css'
 
 type Tool = 'arrow' | 'objects' | 'hand' | 'point' | 'comment' | 'crop' | number
+type LinkOptions = { enabled: boolean; config?: PdfTargets }
 
 export function pdfMarks(
   nav: HTMLElement,
   pages: HTMLElement,
   reading: Reading,
-  showPage: (page: number, y?: number) => void
+  showPoint: (point: PdfPoint, remember: boolean) => void
 ) {
   const preview = nav.closest<HTMLElement>('.document-preview')!
   const controller = new AbortController()
@@ -61,9 +62,15 @@ export function pdfMarks(
   let confirm: boolean | undefined, panel: PanelState | undefined, lastList: PanelState | undefined
   let pending = false,
     saving = false,
-    configured = false,
     unavailable = false
-  let config: PdfTargets = { targets: [], copy: false, format: 'panel', color: 'mark' }
+  const defaults: PdfTargets = { targets: [], copy: false, format: 'panel', color: 'mark' }
+  const selectionLinks: LinkOptions = { enabled: false }
+  const markLinks: LinkOptions = { enabled: true }
+  function linkOptions() {
+    if (tool === 'arrow') return reading.preferences()?.pdfSelectionLinks ? selectionLinks : undefined
+    if (tool !== 'hand' && tool !== 'objects') return markLinks
+  }
+  const configuring = () => panel?.type === 'target' && !panel.send && !panel.move
   let lastSelection: ReadingMark | undefined
   const colors = () => reading.preferences()?.pdfColors ?? defaultPdfColors
   const auto = document.createElement('input')
@@ -135,18 +142,14 @@ export function pdfMarks(
   )
   for (const b of [...palette, highlightButton, send]) b.onmousedown = (e) => e.preventDefault()
   auto.onchange = () => {
-    if (auto.checked && (!configured || (!config.copy && !config.targets.length))) {
-      auto.checked = false
-      targetMenu(true)
-    }
+    const options = linkOptions()
+    if (!options) return
+    if (auto.checked && !options.config) return targetMenu(true)
+    options.enabled = auto.checked
+    controls()
   }
   function targetMenu(enable = false) {
-    if (!configured && !config.targets.length) {
-      const pageId = pdfWorkspace()?.current()
-      if (pageId && !pdfWorkspace()?.preferences()?.readOnlyPageIds.includes(pageId))
-        config = { ...config, targets: [{ pageId, at: 'end' }] }
-    }
-    open({ type: 'target', enable })
+    open(configuring() ? lastList : { type: 'target', enable })
   }
   function controls() {
     const saved = marks.some((m) => m.page === current && markKind(m) === 'bookmark' && !m.point)
@@ -157,15 +160,22 @@ export function pdfMarks(
     const count = marks.filter((m) => markKind(m) !== 'quote').length
     list.replaceChildren(pdfIcon('List'), count ? String(count) : '')
     list.setAttribute('aria-expanded', String(panel?.type === 'marks'))
-    const names = pdfWorkspace()?.pages()
-    const destination =
-      config.targets.length === 1
-        ? names?.find((p) => p.id === config.targets[0].pageId)?.name
-        : config.targets.length
-          ? t('{0} notas', config.targets.length)
-          : t('Copiar link')
+    const options = linkOptions()
+    const config = options?.config
+    const enabled = options?.enabled && (!!config || typeof tool === 'number')
+    toggle.hidden = destinations.hidden = !options
+    auto.checked = !!enabled || (panel?.type === 'target' && !!panel.enable)
+    auto.disabled = configuring() || saving
+    destinations.disabled = saving
+    destinations.setAttribute('aria-expanded', String(configuring()))
     const caption = document.createElement('span')
-    if (auto.checked && destination) caption.textContent = destination
+    if (enabled) {
+      if (!config) caption.textContent = t('Escolher destino…')
+      else if (config.targets.length === 1)
+        caption.textContent = pdfWorkspace()?.pages().find((p) => p.id === config.targets[0].pageId)?.name ??
+          t('Nota de destino indisponível.')
+      else caption.textContent = config.targets.length ? t('{0} notas', config.targets.length) : t('Copiar link')
+    }
     destinations.replaceChildren(caption, pdfIcon('ChevronDown'))
     for (const [i, b] of palette.entries()) {
       const color = colors()[i]
@@ -182,6 +192,7 @@ export function pdfMarks(
     pages.dataset.pdfTool = String(tool)
   }
   function setTool(next: Tool) {
+    if (next !== tool && configuring()) open(lastList)
     tool = next
     if (next !== 'hand') nav.dispatchEvent(new Event('pdf-select-tool'))
     if (next !== 'objects') select([])
@@ -208,16 +219,15 @@ export function pdfMarks(
     flashTimer = window.setTimeout(() => {
       flash = undefined
       paint()
-    }, 1700)
+    }, 2000)
   }
   function jump(mark: ReadingMark) {
-    if (preview.clientWidth < 665) open()
-    showPage(mark.page, markY(mark))
-    pulse(mark.id)
-    preview.focus({ preventScroll: true })
+    showPoint({ page: mark.page, id: mark.id }, true)
   }
   function open(next?: PanelState) {
     if (next) nav.dispatchEvent(new Event('pdf-close-outline'))
+    // Dismissing the first prompt keeps the highlight and stops further prompts.
+    if (panel?.type === 'target' && panel.firstHighlight && !markLinks.config) markLinks.enabled = false
     if (next?.type === 'marks' || next?.type === 'links') lastList = next
     if (!next) lastList = undefined
     panel = next
@@ -256,6 +266,8 @@ export function pdfMarks(
     if (signal.aborted) return
     if (!panel) return react.render(null)
     const view = panel
+    const options = linkOptions()
+    const config = options?.config ?? defaults
     react.render(
       createElement(PdfPanel, {
         panel,
@@ -289,9 +301,12 @@ export function pdfMarks(
             const fresh = view.send.filter((item) => !marks.some((m) => m.id === item.id))
             return void commit({ before: [], after: fresh, send: { ...settings, marks: view.send } }, lastList)
           }
-          config = settings
-          configured = true
-          if (view.enable) auto.checked = true
+          if (!options || options !== linkOptions()) return
+          const first = view.firstHighlight && marks.find((mark) => mark.id === view.firstHighlight)
+          options.config = settings
+          if (view.enable) options.enabled = true
+          if (first)
+            return void commit({ before: [], after: [], send: { ...settings, marks: [first] } }, lastList)
           open()
         },
       })
@@ -321,6 +336,7 @@ export function pdfMarks(
       else if (edit.before.length && !edit.after.length) status(t('Removido. Ctrl+Z para desfazer.'))
       selected.clear()
       if (edit.after[0]?.kind !== 'quote') pages.ownerDocument.getSelection()?.removeAllRanges()
+      if (next?.type === 'target' && next.firstHighlight && typeof tool !== 'number') next = undefined
       open(next)
       preview.focus({ preventScroll: true })
       paint()
@@ -346,7 +362,14 @@ export function pdfMarks(
   }
   function create(mark: ReadingMark) {
     lastSelection = mark
-    void commit({ before: [], after: [mark], ...(auto.checked && { send: { ...config, marks: [mark] } }) }, lastList)
+    const options = mark.kind === 'quote' ? selectionLinks : markLinks
+    const edit: PdfEdit = { before: [], after: [mark] }
+    if (options === linkOptions() && options.enabled && options.config)
+      edit.send = { ...options.config, marks: [mark] }
+    if (mark.kind === 'highlight' && typeof tool === 'number' && options.enabled && !options.config) {
+      // Save the highlight first so dismissing the destination picker cannot lose it.
+      void commit(edit, { type: 'target', firstHighlight: mark.id })
+    } else void commit(edit, lastList)
   }
   function known(mark: ReadingMark) {
     return lastSelection &&
@@ -414,6 +437,7 @@ export function pdfMarks(
       if (e.button !== 0 || !e.isPrimary || pages.hasAttribute('data-hand')) return
       const page = (e.target as Element).closest<HTMLElement>('.document-pdf-page')
       if (!page) return
+      if (configuring()) open(lastList)
       lastSelection = undefined
       if (tool === 'comment' || tool === 'point') {
         e.preventDefault()
@@ -513,7 +537,7 @@ export function pdfMarks(
       const mark = selectionMark(pages)
       if (!mark) return
       if (typeof tool === 'number') highlight(mark, tool)
-      else if (auto.checked) create(mark)
+      else if (linkOptions() === selectionLinks && selectionLinks.enabled && selectionLinks.config) create(mark)
     },
     { signal }
   )
@@ -594,24 +618,19 @@ export function pdfMarks(
     },
     { signal }
   )
-  nav.addEventListener(
-    'pdf-open-point',
-    (e) => {
-      const detail = (e as CustomEvent).detail
-      nav.closest('figure')?.scrollIntoView({ block: 'nearest' })
-      pages.dispatchEvent(new CustomEvent('pdf-goto', { detail }))
-      pulse(detail.id)
-      preview.focus({ preventScroll: true })
-    },
-    { signal }
-  )
   const measure = new ResizeObserver(() => {
     const room = Math.max(90, preview.clientHeight - nav.offsetHeight - 10)
     host.style.setProperty('--panel-height', room + 'px')
   })
   measure.observe(preview)
   measure.observe(nav)
-  nav.closest('figure')?.addEventListener('document-preferences', controls, { signal })
+  nav.closest('figure')?.addEventListener('document-preferences', () => {
+    if (!reading.preferences()?.pdfSelectionLinks) {
+      selectionLinks.enabled = false
+      if (tool === 'arrow' && configuring()) open(lastList)
+    }
+    controls()
+  }, { signal })
   const stop = reading.listen(refresh)
   controls()
   return {
@@ -635,6 +654,8 @@ export function pdfMarks(
       if (remember && !unavailable) void reading.change({ type: 'position', position: number }).catch(error)
     },
     paint,
+    find: (id: string) => marks.find(mark => mark.id === id),
+    pulse,
     destroy() {
       epoch++
       controller.abort()

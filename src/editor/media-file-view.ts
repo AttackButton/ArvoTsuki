@@ -18,6 +18,7 @@ export interface MediaPlaybackOptions extends CopyControls {
   notify?: (error: unknown) => void
   preferences(): Partial<Pick<Preferences, 'localMediaMode' | 'webMediaMode' | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'keepVideoPlaying'>>
   isActive(): boolean
+  isTabOpen?(): boolean
   openLink(url: string): void
   saveFile(src: string, name: string): void
   prepareCompatibleVideo?: DesktopAPI['prepareCompatibleVideo']
@@ -41,6 +42,7 @@ export function mediaCardTime(dom: HTMLElement): number {
 
 type Checkpoint = (force?: boolean) => Promise<void> | undefined
 const checkpoints = new WeakMap<HTMLMediaElement, Checkpoint>()
+const waitingToPlay = new WeakSet<HTMLMediaElement>()
 export async function savePlaybackPositions(view: EditorView) {
   const players = view.dom.querySelectorAll<HTMLMediaElement>('.media-file video, .media-file audio')
   await Promise.all([...players].map(player => checkpoints.get(player)?.(true)))
@@ -97,6 +99,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
   controls.append(mediaBookmarksButton(dom))
 
   let player: HTMLMediaElement | undefined
+  let positionReady = false
   let lastTime = 0
   let pendingSeek: number | undefined
   let explicitSeek = false
@@ -110,7 +113,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
   let playbackMessage = ''
   let checkpoint: Checkpoint | undefined
   const fallback = avFormat(src) === 'mkv' ? 'folio-asset://video-thumbnail/frame?' + new URLSearchParams({ src }) : undefined
-  const thumbnail = kind === 'video' ? videoThumbnail(dom, sourceURL, fallback, name, start) : undefined
+  const thumbnail = kind === 'video' ? videoThumbnail(dom, sourceURL, fallback, name, playFromCard) : undefined
   const precision = new NativePrecision(kind, src, {
     videoFrameTimes: playback.precisionApi?.videoFrameTimes, time,
     open: paused => start(undefined, paused), changed: () => precisionChanged(dom),
@@ -135,20 +138,25 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     thumbnail?.setVisible(!!mode && mode !== 'file' && !player && show)
   }
 
+  function canPlay() {
+    return playback.isActive() ||
+      (kind === 'video' && playback.isTabOpen?.() !== false && playback.preferences().keepVideoPlaying !== false)
+  }
+
   function canResume(current: HTMLMediaElement) {
-    return current.paused && !current.ended && !preparing &&
-      (playback.isActive() || (kind === 'video' && playback.preferences().keepVideoPlaying !== false))
+    return current.paused && !current.ended && !preparing && !waitingToPlay.has(current) && canPlay()
   }
 
   function report() {
     const current = player
     if (!current) return
-    const playing = !current.paused && !current.ended && !preparing
-    const paused = current.paused && !current.ended && !preparing
+    const loading = preparing || waitingToPlay.has(current)
+    const playing = !current.paused && !current.ended && !loading
+    const paused = current.paused && !current.ended && !loading
     reportLiveMedia(dom, {
       kind: current instanceof HTMLVideoElement ? 'video' : 'audio', title: name, playing, position: getPos,
       paused, pausedAt: paused ? pausedAt : undefined,
-      status: preparing ? t('Carregando…') : current.ended ? t('Encerrado') : playing ? t('Em reprodução') : t('Pausado'),
+      status: loading ? t('Carregando…') : current.ended ? t('Encerrado') : playing ? t('Em reprodução') : t('Pausado'),
       pause: playing ? () => {
         if (player !== current || current.paused) return
         current.pause()
@@ -157,6 +165,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
       resume: canResume(current) ? () => {
         if (player === current && canResume(current) && !document.hidden) start()
       } : undefined,
+      resumeInNote: paused && kind === 'video' && !canPlay() && playback.isTabOpen?.() !== false,
       close() {
         if (player !== current) return
         release()
@@ -192,6 +201,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     precision.detach()
     precisionChanged(dom)
     checkpoints.delete(previous)
+    waitingToPlay.delete(previous)
     previous.onloadedmetadata = null
     reportLiveMedia(dom)
     previous.onpause = previous.onended = previous.onplay = previous.onplaying = null
@@ -213,6 +223,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     const position = pendingSeek ?? current.currentTime
     let replaced = false
     preparing = true
+    if (!precision.stepping && canPlay()) waitingToPlay.add(current)
     precision.changingSource()
     current.pause()
     playbackMessage = t('Preparando imagem e som do MKV…')
@@ -239,7 +250,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     // A new bookmark may have been selected during the conversion.
     if (pendingSeek !== undefined) seekTo(current, pendingSeek)
     if (!replaced) precision.loaded()
-    if (precision.stepping) { current.preload = 'auto'; render(); return }
+    if (!waitingToPlay.delete(current) || precision.stepping) { current.preload = 'auto'; render(); return }
     // A different card may have started while this conversion was pending.
     const peers = dom.closest('.ProseMirror')?.querySelectorAll<HTMLMediaElement>('.media-file audio, .media-file video')
     if ([...(peers ?? [])].some(other => other !== current && !other.paused)) { blocked = true; render(); return }
@@ -261,7 +272,9 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
   function pauseOtherFiles(current: HTMLMediaElement) {
     const peers = dom.closest('.ProseMirror')?.querySelectorAll<HTMLMediaElement>('.media-file audio, .media-file video')
     for (const other of peers ?? []) {
-      if (other !== current && !other.paused) other.pause()
+      if (other === current) continue
+      waitingToPlay.delete(other)
+      if (!other.paused) other.pause()
     }
   }
 
@@ -269,7 +282,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     if (!alive || !dom.isConnected || (mode === 'file' && !player && seconds === undefined && paused === undefined)) return false
     // An MKV already started by the user may finish preparing after switching
     // notes. A hidden editor must never initiate playback on its own.
-    if (!playback.isActive() && (seconds !== undefined || !player || playback.preferences().keepVideoPlaying === false)) return false
+    if (!playback.isActive() && (seconds !== undefined || !player || !canPlay())) return false
     if (!paused) precision.cancelSteps()
     if (seconds !== undefined) explicitSeek = true
     if (!player) {
@@ -277,7 +290,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
       player = current
       current.controls = true
       current.loop = currentNode.attrs.loop !== false
-      current.preload = paused ? 'auto' : 'none'
+      current.preload = paused ? 'auto' : reading ? 'metadata' : 'none'
       current.setAttribute('aria-label', name)
       current.setAttribute('controlslist', 'nodownload')
       if (current instanceof HTMLVideoElement) {
@@ -287,7 +300,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
         }
       }
       current.onerror = () => failed(current)
-      let ready = false
+      positionReady = !reading
       let last = 0
       const loading = reading?.read().catch(error => { playback.notify?.(error) })
       current.onloadedmetadata = () => {
@@ -296,31 +309,38 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
           if (current.currentTime !== pendingSeek) current.currentTime = pendingSeek
           pendingSeek = undefined
         }
-        if (!loading || ready) { precision.loaded(); return }
+        if (!loading || positionReady) { precision.loaded(); return }
         void loading.then(state => {
-          if (current !== player || preparing || ready) return
-          ready = true
+          if (current !== player || positionReady) return
+          positionReady = true
           // A bookmark, including zero, takes priority over delayed resume data.
           if (explicitSeek) {
             last = state ? state.position : 0
             void checkpoint?.(true)
           } else if (state && current.currentTime < 1 && state.position > 0 && state.position < current.duration) {
             last = state.position
-            current.currentTime = last
+            if (preparing) pendingSeek = last
+            else current.currentTime = last
           }
+          if (preparing) return
+          const play = waitingToPlay.delete(current) && !precision.stepping && current.paused && canPlay()
           precision.loaded()
+          if (play) start()
+          else report()
         })
       }
       if (reading) {
+        let saving: Promise<void> | undefined
         checkpoint = force => {
-          if (!ready || current !== player || preparing || current.error || current.seeking) return
+          if (!positionReady || current !== player || preparing || current.error || current.seeking && !force) return saving
           const seconds = current.ended ? 0 : current.currentTime
-          if (seconds === last || !force && Math.abs(seconds - last) < 10) return
+          if (seconds === last || !force && Math.abs(seconds - last) < 10) return saving
           last = seconds
-          return reading.change({ type: 'position', position: seconds }).then(() => {}, error => {
+          saving = reading.change({ type: 'position', position: seconds }).then(() => {}, error => {
             if (last === seconds) last = -1
             playback.notify?.(error)
           })
+          return saving
         }
         checkpoints.set(current, checkpoint)
         current.ontimeupdate = () => checkpoint?.()
@@ -339,6 +359,8 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
       }
       current.onplay = () => {
         if (!current.paused) {
+          waitingToPlay.delete(current)
+          if (!canPlay()) { current.pause(); report(); return }
           pausedAt = undefined
           pauseOtherFiles(current)
         }
@@ -359,10 +381,19 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     if (paused) { render(); return true }
     pauseOtherFiles(current)
     if (preparing) {
+      waitingToPlay.add(current)
       if (seconds !== undefined) pendingSeek = seconds
       return true
     }
     if (seconds !== undefined) seekTo(current, seconds)
+    // Load metadata and the saved position in parallel. Starting the decoder
+    // first can play the beginning of a local clip before jumping to the mark.
+    if (!positionReady && !explicitSeek) {
+      waitingToPlay.add(current)
+      render()
+      return true
+    }
+    waitingToPlay.delete(current)
     render()
     void current.play().catch((error: unknown) => {
       if (current !== player) return
@@ -379,7 +410,10 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
   function refresh() {
     const prefs = playback.preferences()
     if (!playback.isActive() && player && kind === 'video') {
-      if (prefs.keepVideoPlaying === false) player.pause()
+      if (!canPlay()) {
+        waitingToPlay.delete(player)
+        player.pause()
+      }
       report()
       return
     }
@@ -403,10 +437,14 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     })
   }
 
+  function playFromCard() {
+    if (start() && player instanceof HTMLVideoElement) player.focus({ preventScroll: true })
+  }
+
   action.onclick = event => {
     event.preventDefault()
     if (player && !blocked) { release(); render() }
-    else start()
+    else playFromCard()
   }
   original.onclick = event => {
     event.preventDefault()

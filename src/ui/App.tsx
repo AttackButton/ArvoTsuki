@@ -1,8 +1,9 @@
 import { displayName } from '../shared/branding'
 import { t } from '../i18n'
 import { useEffectEvent } from 'react'
-import { pdfDestination, type PdfFormat } from '../shared/pdf-link'
+import { pdfDestination, type PdfDestination, type PdfFormat } from '../shared/pdf-link'
 import { changeCitationFormat, exportCitationPdf } from '../editor/pdf-citation-edit'
+import { pdfSelectionAt } from '../editor/pdf-card'
 import { attachmentId } from '../shared/attachment-identity'
 import { installPdfWorkspace, pdfWorkspace } from '../editor/pdf-workspace'
 import { createPdfWorkspace } from './pdf-citations'
@@ -29,7 +30,8 @@ import { templateContent } from '../editor/template-content'
 import { NightGlyph, NightMode } from './NightMode'
 import { nightScopeLabels } from './palette-preferences'
 import { flushSync } from 'react-dom'
-import { OpenMediaCommand, OpenMediaDialog } from './OpenMedia'
+import { OpenMediaCommand, OpenMediaDialog, type OpenMediaTarget } from './OpenMedia'
+import { liveMedia } from '../editor/live-media'
 import { ObjectSizeDialog } from './ObjectSizeDialog'
 import { MediaBookmarksDialog } from './MediaBookmarksDialog'
 import { configurePrecision, precisionAt } from '../editor/precision'
@@ -148,6 +150,7 @@ import {
   Table2,
   Trash2,
   FileClock,
+  ArchiveRestore,
   Type,
   Undo2,
   Redo2,
@@ -310,7 +313,14 @@ type AppForm = Form | LinkForm | { type: 'linkRecovery'; request: RecoveryReques
   { type: 'previewLink'; pageId: string; card: MediaOccurrence; visitedUrl?: string } |
   { type: 'sort'; target: SiblingSortTarget } | { type: 'iconColor'; targets: TreeItem[] } | TagForm
 type SearchRequest = { scope: 'page' | 'library'; serial: number; folderId: string | null; tagId?: string; header?: HeaderSearch }
-type LinkVisit = { source: string; destination: string; pos: number; revision: string | null; reading: ReadingPosition }
+type LinkVisit = {
+  source: string
+  sourcePane?: number
+  destination: string
+  pos: number
+  revision: string | null
+  reading: ReadingPosition
+}
 type TabBatchOptions = { preferredPageId?: string | null; recordVisit?: boolean; background?: boolean }
 
 function returnToLinkPosition(tab: PageSession, visit: LinkVisit) {
@@ -360,7 +370,7 @@ function copyTargetAt(view: EditorView, target: EventTarget) {
   return media.getBookmark()
 }
 
-function selectOpenMedia(tab: PageSession, element: HTMLElement, area: HTMLElement | null) {
+function selectOpenMedia(tab: PageSession, { element, resume }: OpenMediaTarget, area: HTMLElement | null) {
   const { view } = tab.editor
   // Resolve the actual occurrence after opening the tab. Another attachment
   // with the same file name or URL may sit next to the requested one.
@@ -370,6 +380,12 @@ function selectOpenMedia(tab: PageSession, element: HTMLElement, area: HTMLEleme
   revealHeadingPosition(view, media.from)
   focusSelection(view)
   tab.editor.chain().setNodeSelection(media.from).scrollIntoView().run()
+  if (resume && !document.hidden) {
+    // Activation refreshes the available controls and can recreate the YouTube iframe.
+    const item = liveMedia(view, tab.playback).find(row => row.element === element)
+    if (item?.kind === 'youtube') tab.playback.resumeInNote(element)
+    else item?.resume?.()
+  }
   if (area) return positionLinkOccurrence(area, view)
 }
 function selectLinkOccurrence(tab: PageSession, occurrence: LibraryOccurrence, area: HTMLElement | null) {
@@ -523,7 +539,6 @@ export function App({ api }: { api: DesktopAPI }) {
   const pendingReveal = useRef<{ id: string; target: 'tree' | 'tab'; focusRow?: boolean; group?: ReadonlySet<string> } | null>(null)
   const focusAfterRemoval = useRef(false)
   const scrollAfterStep = useRef<string | undefined>(undefined)
-  const revealAnimations = useRef<Animation[]>([])
   const queuedActions = useRef<Array<() => Promise<void>>>([])
   const latestTree = useRef<TreeItem[]>([])
   function replaceTree(tree: TreeItem[]) {
@@ -562,7 +577,9 @@ export function App({ api }: { api: DesktopAPI }) {
   const [formatProgress, setFormatProgress] = useState('')
   const [formatResult, setFormatResult] = useState<(FormatResult & { undone?: boolean }) | null>(null)
   const [linkLookup, setLinkLookup] = useState<LinkLookup | null>(null)
-  const mediaOnMount = useRef<HTMLElement | undefined>(undefined)
+  const mediaOnMount = useRef<OpenMediaTarget | undefined>(undefined)
+  const pdfOnMount = useRef<PdfDestination | undefined>(undefined)
+  const pdfVisit = useRef<AbortController | undefined>(undefined)
   const occurrenceOnMount = useRef<LibraryOccurrence | undefined>(undefined)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [favoriteLocation, setFavoriteLocation] = useState<{ entryId?: string; serial: number } | null>(null)
@@ -679,9 +696,6 @@ export function App({ api }: { api: DesktopAPI }) {
         setMenu({ name: 'Movimentação do bloco', moveTarget, at }))
   }, [editor, readOnly, includeListDescendants, prefs?.showMoveHandles])
   useLayoutEffect(() => {
-    if (editor && prefs?.playAnimationsOnOpen) refreshAnimationViews(editor.view, true)
-  }, [editor, prefs?.playAnimationsOnOpen])
-  useLayoutEffect(() => {
     if (prefs) configurePrecision(prefs)
   }, [prefs?.mediaFrameKeys, prefs?.mediaFrameWheel])
   useLayoutEffect(() => {
@@ -691,7 +705,7 @@ export function App({ api }: { api: DesktopAPI }) {
     if (primary) refreshDocumentViews(primary.editor.view)
     for (const pane of panels) refreshDocumentViews(pane.tab.editor.view)
   }, [primary, panels, prefs?.previewPdf, prefs?.previewMarkdown, prefs?.previewText, prefs?.previewAseprite,
-    prefs?.enablePdfOCR, prefs?.ocrLanguages])
+    prefs?.keepPdfOpen, prefs?.pdfResume, prefs?.pdfSelectionLinks, prefs?.pdfColors, prefs?.enablePdfOCR, prefs?.ocrLanguages])
   useLayoutEffect(() => {
     for (const tab of sessions.current.values()) {
       if (tab !== active.current && tab.keepMounted) tab.setPlaybackActive(false, true)
@@ -734,7 +748,7 @@ export function App({ api }: { api: DesktopAPI }) {
   const creationPath = useMemo(() => trail(items, creationParent), [items, creationParent])
   const canAddNotebook = creationPath.length < MAX_NOTEBOOK_DEPTH
   const notify = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), [])
-  const libraries = useLibrarySwitcher(api, notify)
+  const libraries = useLibrarySwitcher(api, notify, backupSettings => showForm({ type: 'preferences', backupSettings }))
   const tagLibrary = useLibraryTags(api, notify, locked)
   const { tags } = tagLibrary.state
   const headerPlugin = plugins.find(plugin => plugin.config.enabled && plugin.bundled?.header)
@@ -1494,6 +1508,10 @@ export function App({ api }: { api: DesktopAPI }) {
   function hasPanel(pageId: string) {
     return currentWorkspace.current.panels.some(pane => pane.pageId === pageId)
   }
+  function visiblePanel(pageId: string, paneId?: number) {
+    return currentWorkspace.current.panels.find(p => p.pageId === pageId && (paneId === undefined || p.id === paneId) &&
+      !p.tab.editor.isDestroyed && p.tab.editor.view.dom.closest('.paper-scroll'))
+  }
   function focusPane(tab: PageSession | null) {
     if (tab === active.current || tab?.editor.isDestroyed) return
     const previous = active.current
@@ -1665,7 +1683,8 @@ export function App({ api }: { api: DesktopAPI }) {
       resumeEditingFrom?: Element | null
       search?: SearchTarget
       occurrence?: LibraryOccurrence
-      mediaTarget?: HTMLElement
+      mediaTarget?: OpenMediaTarget
+      pdf?: PdfDestination
       anchor?: LibraryAnchor
       fromLinkAt?: number
       returnTo?: LinkVisit
@@ -1709,27 +1728,19 @@ export function App({ api }: { api: DesktopAPI }) {
     if (id && id === active.current?.id) {
       await rememberPage(tree, id, pagePrefs)
       commitVisit()
-      if (options.anchor) {
-        const pos = anchorPosition(active.current, options.anchor)
-        if (options.fromLinkAt !== undefined) rememberLinkVisit(origin ?? active.current, id, options.fromLinkAt)
-        jumpToAnchor(active.current, options.anchor, pos)
-      }
-      if (options.returnTo && paperScroll.current) {
-        const visit = options.returnTo
-        returnToLinkPosition(active.current, visit)
-        paperScroll.current.scrollTop = visit.reading.top
-        active.current.editor.view.dom.scrollLeft = visit.reading.left
-      }
+      const pos = options.anchor && anchorPosition(active.current, options.anchor)
+      if (options.fromLinkAt !== undefined && (options.anchor || options.pdf))
+        rememberLinkVisit(origin ?? active.current, id, options.fromLinkAt)
+      if (options.anchor) jumpToAnchor(active.current, options.anchor, pos)
+      if (options.returnTo) restoreLinkVisit(active.current, options.returnTo)
       if (shouldFocusEditor(active.current)) focusSelection(active.current.editor.view)
+      if (options.pdf) showPdfTarget(active.current, options.pdf)
       if (options.mediaTarget) {
         stopReadingAlignment.current?.()
         stopReadingAlignment.current = selectOpenMedia(active.current, options.mediaTarget, paperScroll.current)
       }
       if (options.occurrence) {
-        if (active.current.writer.savedRevision && (await api.readPage(id)).revision !== active.current.writer.savedRevision)
-          throw Error(t('Esta nota também mudou no disco. Reabra a nota para consultar a ocorrência atual.'))
-        stopReadingAlignment.current?.()
-        stopReadingAlignment.current = selectLinkOccurrence(active.current, options.occurrence, paperScroll.current)
+        await showLinkOccurrence(active.current, options.occurrence)
       }
       if (options.search) {
         stopReadingAlignment.current?.()
@@ -1764,8 +1775,9 @@ export function App({ api }: { api: DesktopAPI }) {
       await rememberPage(tree, id, pagePrefs)
       if (id && origin && options.fromLinkAt !== undefined) rememberLinkVisit(origin, id, options.fromLinkAt)
       rememberView(old)
-      old?.setPlaybackActive(false, ids.includes(old.id))
-      void old?.flushVideoPositions().catch(notify)
+      const keepTab = !!old && ids.includes(old.id)
+      old?.setPlaybackActive(false, keepTab)
+      const savingPlayback = old?.flushVideoPositions().catch(notify)
       navigationTab.current = next
       active.current = next
       if (old && hasPanel(old.id)) old.editor.setEditable(!old.readOnly, false)
@@ -1773,6 +1785,7 @@ export function App({ api }: { api: DesktopAPI }) {
       focusEditorOnMount.current = !!next && shouldFocusEditor(next)
       searchOnMount.current = options.search
       mediaOnMount.current = options.mediaTarget
+      pdfOnMount.current = options.pdf
       occurrenceOnMount.current = options.occurrence
       anchorOnMount.current = options.anchor
       returnOnMount.current = options.returnTo
@@ -1782,6 +1795,9 @@ export function App({ api }: { api: DesktopAPI }) {
       if (!options.search && !findBar.current?.collapsed) setFind(null)
       setError('')
       commitVisit()
+      // Show the new note immediately, but finish saving before a queued
+      // Back command can recreate the discarded players from disk.
+      if (!keepTab) await savingPlayback
     } catch (e) {
       discardClosedSessions(prefRef.current?.openPageIds ?? [])
       old?.editor.setEditable(!old.readOnly, false)
@@ -1809,39 +1825,56 @@ export function App({ api }: { api: DesktopAPI }) {
     if (locked.current) queuedActions.current.push(task)
     else void exclusive(task)
   }
-  const visitPdf = useEffectEvent((href: string) => {
+  // EditorContent recreates the card's node view on mount. An event sent to
+  // the detached editor just after setSession would miss its reader entirely.
+  function showPdfTarget(tab: PageSession, dest: PdfDestination) {
+    if (tab.editor.isDestroyed) return
+    stopReadingAlignment.current?.()
+    pdfVisit.current?.abort()
+    pdfVisit.current = new AbortController()
+    const { signal } = pdfVisit.current
+    const src = '../assets/' + dest.file + '.pdf'
+    const detail = { id: dest.mark, page: dest.page, signal }
+    const view = tab.editor.view
+    let found: number | undefined
+    view.state.doc.descendants((node, pos) => {
+      if (found !== undefined) return false
+      if (node.type.name === 'documentFile' && node.attrs.src === src &&
+          attachmentId(src, node.attrs.documentId) === dest.reading) found = pos
+    })
+    if (found !== undefined) {
+      revealHeadingPosition(view, found)
+      const card = view.nodeDOM(found)
+      if (card instanceof HTMLElement && card.classList.contains('pdf-card')) {
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        card.dispatchEvent(new CustomEvent('pdf-open-point', { detail }))
+        return
+      }
+    }
+    // A reference may come from a property, or outlive the source card.
+    const ref = { src, name: 'PDF', documentId: dest.reading }
+    void Promise.all([import('./pdf-reference'), api.attachmentDocument(ref)])
+      .then(([{ openPdfReference }, state]) => {
+        if (!signal.aborted && active.current === tab) return openPdfReference(api, { ...ref, name: state.name }, detail)
+      }).catch(notify)
+  }
+  const visitPdf = useEffectEvent((href: string, pos?: number) => {
     const dest = pdfDestination(href)
     if (!dest) return
-    const readingId = dest.reading
     enqueueAction(async () => {
-      const src = '../assets/' + dest.file + '.pdf'
-      const state = await api.attachmentDocument({ src, documentId: dest.reading, name: 'PDF' })
-      const mark = state.marks.find(m => m.id === dest.mark)
-      const detail = { id: dest.mark, page: mark?.page ?? dest.page, y: mark?.point?.[1] ?? mark?.boxes[0]?.[1] }
-      function showIn(tab: PageSession | null) {
-        if (!tab || tab.editor.isDestroyed) return false
-        const view = tab.editor.view
-        let found: number | undefined
-        view.state.doc.descendants((node,pos) => {
-          if (found === undefined && node.type.name === 'documentFile' && node.attrs.src === src &&
-              attachmentId(src, node.attrs.documentId) === readingId) found = pos
-        })
-        if (found === undefined) return false
-        revealHeadingPosition(view, found)
-        const card = view.nodeDOM(found)
-        if (!(card instanceof HTMLElement)) return false
-        card.scrollIntoView({ block: 'nearest' })
-        card.dispatchEvent(new CustomEvent('pdf-open-point', { detail }))
-        return true
+      if (prefRef.current?.previewPdf === false) throw Error(t('A leitura deste formato na nota está desativada nas preferências.'))
+      const current = active.current
+      if (!current) return
+      if (dest.origin === current.id || !latestTree.current.some(i => i.kind === 'page' && i.id === dest.origin))
+        return showPdfTarget(current, dest)
+      const fromLinkAt = pos ?? current.editor.state.selection.from
+      const pane = visiblePanel(dest.origin)
+      if (pane && navigationTab.current?.id !== dest.origin) {
+        rememberLinkVisit(current, dest.origin, fromLinkAt)
+        flushSync(() => focusPane(pane.tab))
+        return showPdfTarget(pane.tab, dest)
       }
-      if (showIn(active.current)) return
-      if (latestTree.current.some(i => i.id === dest.origin) && dest.origin !== active.current?.id) {
-        await openPage(dest.origin, latestTree.current, { newTab: true, fromLinkAt: active.current?.editor.state.selection.from })
-        if (showIn(active.current)) return
-      }
-      // A reference may come from a property, or outlive the source card.
-      const { openPdfReference } = await import('./pdf-reference')
-      await openPdfReference(api, { src, name: state.name, documentId: dest.reading }, detail)
+      await openPage(dest.origin, latestTree.current, { newTab: true, fromLinkAt, pdf: dest })
     })
   })
   async function leavePdfReader() {
@@ -1849,9 +1882,19 @@ export function App({ api }: { api: DesktopAPI }) {
     document.querySelector<HTMLDialogElement>('dialog.pdf-reference[open]')?.close()
     active.current?.editor.view.dom.querySelector('[data-pdf-expanded]')?.dispatchEvent(new Event('pdf-restore'))
   }
+  async function showLinkOccurrence(tab: PageSession, row: LibraryOccurrence) {
+    if (tab.writer.savedRevision && (await api.readPage(tab.id)).revision !== tab.writer.savedRevision)
+      throw Error(t('Esta nota também mudou no disco. Reabra a nota para consultar a ocorrência atual.'))
+    if (active.current !== tab) flushSync(() => focusPane(tab))
+    stopReadingAlignment.current?.()
+    stopReadingAlignment.current = selectLinkOccurrence(tab, row, paperScroll.current)
+  }
   const followPdfCitation = useEffectEvent((row: LibraryOccurrence) => enqueueAction(async () => {
+    pdfVisit.current?.abort()
     await leavePdfReader()
-    await openPage(row.pageId, latestTree.current, { newTab: true, focusEditor: true, occurrence: row })
+    const pane = visiblePanel(row.pageId)
+    if (pane && navigationTab.current?.id !== row.pageId) await showLinkOccurrence(pane.tab, row)
+    else await openPage(row.pageId, latestTree.current, { newTab: true, focusEditor: true, occurrence: row })
     followPage(row.pageId)
   }))
   function createExtractedNote(blocks: PMNode[], pdfPage?: string) {
@@ -2207,20 +2250,25 @@ export function App({ api }: { api: DesktopAPI }) {
     if (!item) return
     if (reveal.focusRow) item.focus({ preventScroll: true })
     item.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    for (const animation of revealAnimations.current) animation.cancel()
-    revealAnimations.current = []
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const rows = reveal.group && reveal.group.size > 1
-        ? [...document.querySelectorAll<HTMLElement>('.library [role="treeitem"]')].filter(row => reveal.group!.has(row.dataset.id!))
-        : [item]
-      const animations = rows.map(row => row.animate([
-        { backgroundColor: 'color-mix(in srgb, var(--accent) 30%, var(--side))', offset: 0.32 },
-      ], { id: reveal.target + '-reveal', duration: 950, easing: 'ease-in-out' }))
-      revealAnimations.current = animations
-      animations.at(-1)?.addEventListener('finish', () => {
-        if (revealAnimations.current === animations) revealAnimations.current = []
-      })
+    const rows = reveal.group && reveal.group.size > 1
+      ? [...document.querySelectorAll<HTMLElement>('.library [role="treeitem"]')].filter(row => reveal.group!.has(row.dataset.id!))
+      : [item]
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Forced colors can flatten the entire background pulse to the same color.
+    if (reveal.target === 'tree' && (reduced || matchMedia('(forced-colors: active)').matches)) {
+      for (const row of rows) row.dataset.revealed = ''
+      const clear = () => { for (const row of rows) delete row.dataset.revealed }
+      const timer = window.setTimeout(clear, 1400)
+      return () => {
+        window.clearTimeout(timer)
+        clear()
+      }
     }
+    if (reduced) return
+    const animations = rows.map(row => row.animate([
+      { backgroundColor: 'color-mix(in srgb, var(--accent) 30%, var(--side))', offset: 0.32 },
+    ], { id: reveal.target + '-reveal', duration: 950, easing: 'ease-in-out' }))
+    return () => { for (const animation of animations) animation.cancel() }
   }, [selected])
   useLayoutEffect(() => {
     const id = scrollAfterStep.current
@@ -2275,10 +2323,13 @@ export function App({ api }: { api: DesktopAPI }) {
     }
   }
   function rememberLinkVisit(origin: PageSession, destination: string, pos: number) {
-    if (!paperScroll.current) return
+    // openPage may already have moved focus (and paperScroll) to the main tab.
+    const area = origin.editor.view.dom.closest<HTMLElement>('.paper-scroll')
+    if (!area) return
+    const sourcePane = currentWorkspace.current.panels.find(pane => pane.tab === origin)?.id
     const revision = origin.writer.savedRevision
-    const visit = { source: origin.id, destination, pos, revision,
-      reading: captureReadingPosition(paperScroll.current, origin.editor.view, revision) }
+    const visit = { source: origin.id, sourcePane, destination, pos, revision,
+      reading: captureReadingPosition(area, origin.editor.view, revision) }
     setLinkVisits(history => [...history.slice(-49), visit])
   }
   function anchorPosition(tab: PageSession, anchor: LibraryAnchor) {
@@ -2431,9 +2482,21 @@ export function App({ api }: { api: DesktopAPI }) {
       notifyLibraryAction({ tone: 'link', message: t('Link do título copiado.') })
     })
   }
+  function restoreLinkVisit(tab: PageSession, visit: LinkVisit) {
+    if (!paperScroll.current) return
+    returnToLinkPosition(tab, visit)
+    paperScroll.current.scrollTop = visit.reading.top
+    tab.editor.view.dom.scrollLeft = visit.reading.left
+  }
   function returnFromLink(visit: LinkVisit) {
     void exclusive(async () => {
-      await openPage(visit.source, latestTree.current, { newTab: true, focusEditor: true, returnTo: visit })
+      pdfVisit.current?.abort()
+      const pane = visit.sourcePane !== undefined && visiblePanel(visit.source, visit.sourcePane)
+      if (pane) {
+        flushSync(() => focusPane(pane.tab))
+        restoreLinkVisit(pane.tab, visit)
+        focusSelection(pane.tab.editor.view)
+      } else await openPage(visit.source, latestTree.current, { newTab: true, focusEditor: true, returnTo: visit })
       setLinkVisits(history => history.filter(entry => entry !== visit))
       followPage(visit.source)
     })
@@ -2543,7 +2606,13 @@ export function App({ api }: { api: DesktopAPI }) {
         }).catch(() => {})
       }
     }
-    void exclusive(boot)
+    // Post after the first frame with the note, empty library or recovery
+    // message. Chromium may throttle a second frame while the window is hidden.
+    void exclusive(boot).then(() => {
+      if (!disposed) requestAnimationFrame(() => setTimeout(() => {
+        if (!disposed) api?.libraryReady?.()
+      }, 0))
+    })
     // Start the Markdown writes before playback, network transfers or window
     // state can delay them. The queue reports errors and retains dirty edits.
     const flushNotes = () => Promise.all([...sessions.current.values()].map(tab => tab.writer.flush()))
@@ -2641,6 +2710,8 @@ export function App({ api }: { api: DesktopAPI }) {
       const view = session.editor.view
       const mediaTarget = mediaOnMount.current
       mediaOnMount.current = undefined
+      const pdfTarget = pdfOnMount.current
+      pdfOnMount.current = undefined
       const occurrence = occurrenceOnMount.current
       occurrenceOnMount.current = undefined
       const anchor = anchorOnMount.current
@@ -2649,7 +2720,8 @@ export function App({ api }: { api: DesktopAPI }) {
       returnOnMount.current = undefined
       if (returning) returnToLinkPosition(session, returning)
       stopReadingAlignment.current = restoreReadingPosition(area, view, session.writer.savedRevision,
-        returning?.reading ?? (saved && !anchor && !occurrence && !mediaTarget && searchOnMount.current === undefined ? saved : undefined))
+        returning?.reading ?? (saved && !anchor && !occurrence && !mediaTarget && !pdfTarget && searchOnMount.current === undefined ? saved : undefined))
+      if (pdfTarget) showPdfTarget(session, pdfTarget)
       if (mediaTarget) {
         try { stopReadingAlignment.current = selectOpenMedia(session, mediaTarget, area) } catch (e) { notify(e) }
       }
@@ -2686,6 +2758,12 @@ export function App({ api }: { api: DesktopAPI }) {
       }
     }
   }, [primary])
+
+  // The returning editor must already be active. Its background policy
+  // would otherwise stop the animations requested on entry.
+  useLayoutEffect(() => {
+    if (editor && prefs?.playAnimationsOnOpen) refreshAnimationViews(editor.view, true)
+  }, [editor, prefs?.playAnimationsOnOpen])
 
   usePageZoomInput(paperScroll, page && page.id + ':' + (panels.find(pane => pane.tab === session)?.id ?? 0), currentPageZoom, changePageZoom, prefs?.shortcuts)
   const zoom = pageZoomFor(prefs, page?.id)
@@ -3277,6 +3355,7 @@ export function App({ api }: { api: DesktopAPI }) {
     add(<FolderOpen />, t('Abrir biblioteca'), t('Arquivo'), libraries.open)
     add(<Settings2 />, t('Gerenciar bibliotecas'), t('Arquivo'), libraries.manage)
     add(<HardDrive />, t('Backup da biblioteca'), t('Arquivo'), openBackups, undefined, t('cópia segurança restaurar'))
+    add(<ArchiveRestore />, t('Restaurar backup'), t('Arquivo'), libraries.restore)
     add(<FileClock />, t('Recuperar notas'), t('Arquivo'), () => void exclusive(async () => setRecoveries(await api.listRecoveries())))
     add(<FileInput />, t('Importar notas'), t('Arquivo'), () => transferNotes('import'), undefined, 'markdown md pasta obsidian joplin evernote onenote html txt')
     add(<FileOutput />, t('Exportar notas'), t('Arquivo'), () => transferNotes('export'), undefined, t('markdown md pasta caderno biblioteca anexos'))
@@ -3698,8 +3777,8 @@ export function App({ api }: { api: DesktopAPI }) {
               </Tool>
             )}
             <NavigationControls items={items} {...navigation} navigate={navigate} shortcuts={prefs.shortcuts} />
-            {lastVisit && <Tool label={t('Voltar à nota de origem')} disabled={busy}
-              onClick={() => returnFromLink(lastVisit)}><CornerUpLeft /></Tool>}
+            <Tool label={t('Voltar à nota de origem')} disabled={busy || !lastVisit}
+              onClick={() => { if (lastVisit) returnFromLink(lastVisit) }}><CornerUpLeft /></Tool>
             <TabStrip ids={prefs.openPageIds ?? []} items={items} activeId={primary?.id} onCopyLink={copyNoteLink}
               split={{ panels, limit: splitLimit, open: splitPage, closeNote: closeNotePanels, closeAll: () => closePanels(),
                 isolatedPageId: isolation?.pageId, isolate: isolatePanels,
@@ -3875,6 +3954,7 @@ export function App({ api }: { api: DesktopAPI }) {
                         return
                       }
                       if (event.target instanceof Element && event.target.closest('.website-nav, .inline-tag')) return
+                      if (pdfSelectionAt(event.target)) return
                       if (readOnly) {
                         if (event.target instanceof Element &&
                             event.target.closest('input, textarea, select, video, audio, .document-file:fullscreen, .website-card[data-fullscreen]')) return
@@ -4349,11 +4429,13 @@ export function App({ api }: { api: DesktopAPI }) {
                 <LibraryBig aria-hidden="true" />{t('Bibliotecas')}<ChevronRight aria-hidden="true" className="favorite-menu-arrow" />
               </button>
               {choice(t('Backup da biblioteca…'), openBackups, <HardDrive />)}
+              {choice(t('Restaurar backup…'), libraries.restore, <ArchiveRestore />)}
               <hr />
               {choice(t('Importar notas…'), () => transferNotes('import'), <FileInput />)}
               {choice(t('Exportar notas…'), () => transferNotes('export'), <FileOutput />)}
               {prefs.enableConversationImport && choice(t('Inserir conversa de arquivo HTML…'), () => void exclusive(insertConversation), <FileInput />, undefined, !editor?.isEditable)}
-              {choice(t('Importar estrutura…'), () => void exclusive(importTreeFile), <FileInput />)}
+              {choice(t('Importar estrutura…'), () => void exclusive(importTreeFile), <FileInput />, undefined, false,
+                t('Cria cadernos e notas a partir de um arquivo JSON.'))}
               {choice(t('Lixeira'), () => setTrashOpen(true), <Trash2 />)}
             </>
           )}
@@ -4610,6 +4692,7 @@ export function App({ api }: { api: DesktopAPI }) {
         }}
         visit={visitOccurrence} />}
       {(backupOpen || backupNotice === 'intro') && <BackupDialog api={api} intro={backupNotice === 'intro'}
+        restore={form ? undefined : libraries.restore}
         close={() => { setBackupOpen(false); setBackupNotice(null); dismissBackupWarning() }} />}
       {draft && <EmergencyCopy draft={draft} copy={api.copyDraft} close={() => setDraft(null)} />}
       {recoveries && <RecoveryDialog entries={recoveries} read={id => api.readRecovery(id)}
@@ -4708,11 +4791,11 @@ export function App({ api }: { api: DesktopAPI }) {
         <InsertTableDialog editor={editor} close={closeEditorForm} />
       ) : form?.type === 'openMedia' ? (
         <OpenMediaDialog sessions={sessions.current} ids={prefs.openPageIds ?? []} activeId={session?.id} items={items} pageId={form.pageId}
-          close={() => setForm(null)} go={(id, element) => {
+          close={() => setForm(null)} go={(id, mediaTarget) => {
             setForm(null)
             enqueueAction(async () => {
               if (!prefRef.current?.openPageIds?.includes(id)) throw Error(t('A aba desta mídia já foi fechada.'))
-              await openPage(id, latestTree.current, { mediaTarget: element, focusEditor: true })
+              await openPage(id, latestTree.current, { mediaTarget, focusEditor: true })
               followPage(id)
             })
           }} />
@@ -4791,6 +4874,7 @@ export function App({ api }: { api: DesktopAPI }) {
           open={item => { setForm(null); openRecentItem(item, true) }} />
       ) : form?.type === 'noteTransfer' ? (
         <NoteTransfer api={api} direction={form.direction} items={items}
+          restore={preview => { setForm(null); libraries.preview(preview) }}
           page={form.target?.kind === 'notebook' ? undefined : form.target ?? page}
           notebook={form.target?.kind === 'notebook' ? form.target :
             items.find(i => i.id === (form.target?.parentId ?? page?.parentId ?? creationParent))}
