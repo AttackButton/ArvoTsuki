@@ -180,7 +180,8 @@ test('Copiar marcadores separados cola somente as linhas escolhidas, consecutiva
   await expect(third.locator('..')).toHaveAttribute('data-list-marker', '▪')
   const firstX = (await textPoint(first, 0)).x - 1
   const thirdX = (await textPoint(third, 0)).x - 1
-  expect(Math.abs(firstX - sourceX)).toBeLessThan(1)
+  const step = await editor.evaluate(root => parseFloat(getComputedStyle(root).getPropertyValue('--folio-line-step')))
+  expect(Math.abs(firstX - sourceX - 4 * step)).toBeLessThan(1)
   expect(Math.abs(thirdX - firstX - original)).toBeLessThan(1)
 })
 
@@ -203,7 +204,7 @@ test('Copiar pelo cartão de PDF e Colar conservam o anexo como documento da not
   await expect(cards.getByRole('button', { name: /Abrir PDF na nota/ })).toHaveCount(2)
 })
 
-for (const method of ['Ctrl+V', 'menu', 'adaptar']) test('Colar via ' + method + ' respeita a escolha de recuo logo após Enter', async ({ page, app }) => {
+for (const method of ['Ctrl+V', 'menu', 'adaptar', 'original']) test('Colar via ' + method + ' respeita a escolha de recuo logo após Enter', async ({ page, app }) => {
   const { editor, paste } = await openNote(page,
     '6. Origem\n7. Seguinte\n\nSeparador\n\n1. Pai\n   - Destino\n\nFim')
   await editor.getByText('Origem', { exact: true }).click()
@@ -220,10 +221,10 @@ for (const method of ['Ctrl+V', 'menu', 'adaptar']) test('Colar via ' + method +
   const preview = editor.locator('[data-pending-marker]')
   await expect(preview).toBeVisible()
   const previewX = await preview.evaluate(p => p.getBoundingClientRect().left + parseFloat(getComputedStyle(p).paddingInlineStart))
-  if (method === 'adaptar') {
+  if (method === 'adaptar' || method === 'original') {
     await preview.click({ button: 'right' })
     await page.getByRole('button', { name: 'Opções de colagem' }).click()
-    await page.getByRole('button', { name: 'Adaptar ao recuo do cursor' }).click()
+    await page.getByRole('button', { name: method === 'original' ? 'Colar como copiado' : 'Adaptar ao recuo do cursor' }).click()
   } else if (method === 'menu') {
     await preview.click({ button: 'right' })
     await paste.click()
@@ -231,11 +232,12 @@ for (const method of ['Ctrl+V', 'menu', 'adaptar']) test('Colar via ' + method +
     await page.keyboard.press('Control+v')
   }
   await expect(editor.locator('p')).toHaveText(['Origem', 'Seguinte', 'Separador', 'Pai', 'Destino', 'Origem', 'Seguinte', 'Fim'])
-  for (const [label, marker] of [['Origem', '6.'], ['Seguinte', '7.']]) {
+  const automatic = method === 'Ctrl+V' || method === 'menu'
+  for (const [label, marker] of [['Origem', automatic ? 'f.' : '6.'], ['Seguinte', automatic ? 'g.' : '7.']]) {
     const line = editor.getByText(label, { exact: true }).last()
     await expect(line.locator('..')).toHaveAttribute('data-list-marker', marker)
     const sourceX = (await textPoint(editor.getByText(label, { exact: true }).first(), 0)).x - 1
-    const expectedX = method === 'adaptar' ? previewX : sourceX
+    const expectedX = method === 'original' ? sourceX : previewX
     expect(Math.abs((await textPoint(line, 0)).x - 1 - expectedX)).toBeLessThan(1)
   }
 })

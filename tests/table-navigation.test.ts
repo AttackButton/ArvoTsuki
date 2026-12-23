@@ -472,6 +472,20 @@ it('Ctrl+Home e Ctrl+End vão à extremidade da tabela e só outro toque alcanç
   expect(editor.can().undo()).toBe(false)
 })
 
+it('Ctrl+End de fora da tabela final chega à mesma célula mesclada que o atalho interno', () => {
+  open('<p>Antes</p><table><tr><td>A</td><td rowspan="2">Fim</td></tr><tr><td>B</td></tr></table>')
+  document.body.append(editor.view.dom)
+  editor.view.focus()
+  caret('Antes', 0)
+  const doc = editor.state.doc
+  for (let i = 0; i < 2; i++) {
+    expect(press('End', { ctrlKey: true })).toBe(true)
+    expect(location()).toEqual([0, 1, 3])
+  }
+  expect(editor.state.doc).toBe(doc)
+  expect(editor.can().undo()).toBe(false)
+})
+
 it('Alt+Home e Alt+End percorrem a linha, inclusive quando as bordas estão mescladas', () => {
   open('<table><tr><td rowspan="2">A</td><td>B</td><td>C</td><td rowspan="2"><p>D</p><p>Fim</p></td></tr>' +
     '<tr><td colspan="2">E</td></tr></table>')

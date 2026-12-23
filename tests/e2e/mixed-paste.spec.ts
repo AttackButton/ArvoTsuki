@@ -54,6 +54,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://i.ytimg.com/**', route => route.abort())
   await page.evaluate(async () => {
     const api = window.desktop
+    await api.setPreferences({ fetchYoutubeTitleOnInsert: false })
     const id = (await api.preferences()).lastPageId!
     await api.savePage(id, 'Nota de destino.', (await api.readPage(id)).revision)
   })

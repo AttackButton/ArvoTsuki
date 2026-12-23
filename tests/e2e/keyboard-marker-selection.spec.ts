@@ -245,6 +245,14 @@ test('Home e Shift+Home em uma linha quebrada pela largura não alcançam o iní
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Home')
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorOffset)).toBe(text.length - selected.length)
+  await page.keyboard.press('Control+Shift+Home')
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe(text.slice(0, -selected.length))
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.type('X')
+  await expect(line).toHaveText('X' + text)
+  await page.keyboard.press('Control+z')
+  await expect(line).toHaveText(text)
 })
 
 test('Shift+Home e Shift+End não copiam a coluna herdada na continuação após Shift+Enter', async ({ page, app }) => {

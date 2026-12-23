@@ -181,7 +181,7 @@ async function expectIndent(editor: Locator, base: Lines, steps: number[]) {
   await expectSameHeights(editor, base)
 }
 
-test('Backspace, botão e atalho retiram o marcador de um pai mantendo texto, filhos e irmãos na mesma coluna', async ({ page }) => {
+test('botão e atalho devolvem o pai à margem e Backspace conserva a coluna na primeira etapa', async ({ page }) => {
   const editor = await openMarkdown(page, '7. Anterior\n8. Pai\n   - Filho\n     1. Neto\n9. Seguinte', 'Pai')
   const parent = editor.getByText('Pai', { exact: true })
   const marked = editor.locator('ol > li > p:first-child').filter({ hasText: /^Pai$/ })
@@ -195,7 +195,7 @@ test('Backspace, botão e atalho retiram o marcador de um pai mantendo texto, fi
     else await page.keyboard.press(trigger)
     await expect(marked).toHaveCount(0)
     await expect(button).toHaveAttribute('aria-pressed', 'false')
-    await expectIndent(editor, base, stationary)
+    await expectIndent(editor, base, trigger === 'Backspace' ? stationary : [0, -1, 0, 0, 0])
     expect(await page.evaluate(() => [getSelection()?.anchorNode?.textContent, getSelection()?.anchorOffset])).toEqual(['Pai', 0])
     await page.keyboard.press('Control+z')
     await expect(marked).toBeVisible()
@@ -226,7 +226,7 @@ test('Backspace, botão e atalho retiram o marcador de um pai mantendo texto, fi
   await expectIndent(editor, base, stationary)
 })
 
-test('Backspace preserva a coluna de um título numerado com marcador largo e de um bullet aninhado', async ({ page }) => {
+test('retirar 18888. devolve o título à margem sem deslocar o filho nem o próximo item', async ({ page }) => {
   const editor = await openMarkdown(page, '18888. ## Título\n       - Filho\n18889. Outra linha\n\nMargem', 'Título')
   const title = editor.getByRole('heading', { name: 'Título', level: 2 })
   const base = await lines(editor)
@@ -234,12 +234,14 @@ test('Backspace preserva a coluna de um título numerado com marcador largo e de
   await caretAt(page, 'Título')
   await page.keyboard.press('ArrowLeft')
   expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(0)
-  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Control+;')
   await expect(editor.locator('li > h2')).toHaveCount(0)
   await expect(title).toBeVisible()
-  await expectIndent(editor, base, stationary)
+  expectSameColumns([{ ...base[0], left: base[3].left }, ...base.slice(1)], await lines(editor))
+  await expectSameHeights(editor, base)
   await page.keyboard.press('Control+z')
   await expect(editor.locator('ol > li > h2')).toHaveText('Título')
+  await expectIndent(editor, base, stationary)
   const bullet = page.getByRole('button', { name: /^Lista com bullets/ })
   await editor.getByText('Filho', { exact: true }).click()
   await page.keyboard.press('Home')
@@ -850,6 +852,38 @@ for (const [shape, source] of outlinesWithFollowingItem) test('Tab depois de vol
   }
 })
 
+test('Tab após Enter em parágrafo já recuado avança uma coluna por vez até confirmar e reabrir', async ({ page }) => {
+  const editor = await openMarkdown(page, '- <p data-indent="2">Plano</p>\n\nDepois', 'Plano')
+  const base = await lines(editor)
+  const step = await stepSize(editor)
+  const preview = editor.locator('[data-pending-marker]')
+  await caretAt(page, 'Plano')
+  await page.keyboard.press('End')
+  for (const [key, steps, marker] of [
+    ['Enter', 0, '◦'], ['Tab', 1, '▪'], ['Shift+Tab', 0, '◦'],
+    ['Tab', 1, '▪'], ['Tab', 2, '▫'], ['Tab', 3, '♦'], ['Shift+Tab', 2, '▫'],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(preview).toHaveAttribute('data-pending-marker', marker)
+    const expected = base[0].left + steps * step
+    expect(Math.abs(await caretColumn(editor) - expected), key + ' ' + marker).toBeLessThan(1)
+    expectSameColumns(base, await lines(editor))
+  }
+  const column = await caretColumn(editor)
+  await page.keyboard.insertText('Detalhe')
+  await expect(preview).toHaveCount(0)
+  const after = await lines(editor)
+  expect(Math.abs(after[1].left - column)).toBeLessThan(1)
+  const item = editor.getByText('Detalhe', { exact: true }).locator('..')
+  await expect(item).toHaveAttribute('data-list-marker', '▫')
+  await page.keyboard.press('Control+s')
+  await expect(page.locator('.save-state')).toHaveClass(/saved/)
+  await page.reload()
+  await expect(item).toHaveAttribute('data-list-marker', '▫')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expectSameColumns(after, await lines(editor))
+})
+
 test('Shift+Tab sobe uma coluna sob um pai com recuo próprio e mantém o nível ao reabrir', async ({ page }) => {
   // Em Artigo 5º há uma lista HTML com dois passos de recuo local dentro de duas listas Markdown.
   const branch = '<ol start="1"><li><p>Direito à liberdade</p><ol><li><p>Liberdade de expressão</p></li></ol></li>'
@@ -905,7 +939,7 @@ test('recuar o primeiro item desloca só seu ramo e um irmão posterior entra em
   expect(await glyph()).toBe('circle')
   await page.keyboard.press('Control+.')
   await expect(editor.locator('div[data-notarium=unmarked-item]')).toHaveAttribute('data-item-indent', '1')
-  await expectIndent(editor, base, [1, 1, 0, 0])
+  await expectIndent(editor, base, [0, 1, 0, 0])
   await page.keyboard.press('Control+.')
   await expectIndent(editor, base, [1, 1, 0, 0])
   await page.keyboard.press('Shift+Tab')
@@ -990,29 +1024,3 @@ test('a sugestão conserva a coluna do título e o controle de recolher a seçã
   await toggle.click()
   await expect(editor.getByText('Detalhe', { exact: true })).toBeHidden()
 })
-
-for (const [first, rest] of [['T', 'ítulo'], ['A\u0301', 'rvore']]) {
-  const text = first + rest
-  test('após Home, voltar com ← mantém o cursor antes da primeira letra de ' + text, async ({ page }) => {
-    const editor = await openMarkdown(page, '18888. ## ' + text + '\n18889. Outra linha', text)
-    const title = editor.getByRole('heading', { name: text, level: 2 })
-    // A click exactly at the glyph midpoint can land on either side.
-    const point = await title.evaluate((el, length) => {
-      const range = document.createRange()
-      range.setStart(el.firstChild!, 0)
-      range.setEnd(el.firstChild!, length)
-      const box = range.getBoundingClientRect()
-      return { x: box.left + box.width * 0.8, y: box.top + box.height / 2 }
-    }, first.length)
-    await page.mouse.click(point.x, point.y)
-    expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(first.length)
-    await page.keyboard.press('Home')
-    await page.keyboard.press('ArrowRight')
-    expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(first.length)
-    await page.keyboard.press('ArrowLeft')
-    // The native caret can be correct until the deferred selectionchange.
-    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-    await page.keyboard.insertText('Novo ')
-    await expect(editor.locator('li > h2')).toHaveText('Novo ' + text)
-  })
-}

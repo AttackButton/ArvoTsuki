@@ -172,7 +172,7 @@ it('mostra uma única ocorrência do YouTube flutuante e não a reabre ao retorn
   playback.setActive(false, true)
   expect(list()).toHaveLength(1)
   const [row] = list()
-  expect(row).toMatchObject({ kind: 'youtube', title: 'Apresentação', playing: true, status: 'Em reprodução · flutuante' })
+  expect(row).toMatchObject({ kind: 'youtube', title: 'Apresentação', playing: false, status: 'Carregando… · flutuante' })
   const source = document.querySelector('iframe')!.contentWindow!
   const post = vi.spyOn(source, 'postMessage')
   const origin = 'folio-player://youtube'
@@ -184,6 +184,10 @@ it('mostra uma única ocorrência do YouTube flutuante e não a reabre ao retorn
   expect(list()[0].pausedAt).toBeUndefined()
   list()[0].resume!()
   expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-resume' }, origin)
+  expect(list()[0].status).toBe('Carregando… · flutuante')
+  window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-progress', state: 1, seconds: 49 } }))
+  expect(list()[0].status).toBe('Em reprodução · flutuante')
+  window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-progress', state: 2, seconds: 49 } }))
   playback.setActive(true)
   const button = document.body.appendChild(document.createElement('button'))
   button.focus()
@@ -218,6 +222,9 @@ it('permite fechar um YouTube pausado em outra aba sem recarregar o iframe', asy
     source, origin: 'folio-player://youtube', data: { type: 'folio-youtube-progress', state, seconds: 20 },
   }))
   const clock = vi.spyOn(performance, 'now').mockReturnValue(80)
+  window.dispatchEvent(new MessageEvent('message', {
+    source, origin: 'folio-player://youtube', data: { type: 'folio-youtube-ready' },
+  }))
   progress(2)
   expect(list()[0].pausedAt).toBeUndefined()
   progress(1)
@@ -270,7 +277,7 @@ it('retoma só o cartão suspenso escolhido e respeita uma pausa antes de o SDK 
   playback.resumeInNote(editor.view.dom.querySelector<HTMLElement>('.youtube-card')!)
   expect(list()[0]).toMatchObject({ playing: false, resumeInNote: false })
   playback.resumeInNote(row.element)
-  expect(list()[0].playing).toBe(true)
+  expect(list()[0]).toMatchObject({ playing: false, status: 'Carregando…', pause: expect.any(Function) })
   expect(row.element.querySelector('iframe')).toBe(frame)
   expect(post).not.toHaveBeenCalled()
   list()[0].pause!()

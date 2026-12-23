@@ -143,6 +143,133 @@ it('ao sair durante um salto, o flush espera a gravação já iniciada sem dupli
   expect(flushed).toHaveBeenCalledOnce()
 })
 
+async function switchCards(independent = false) {
+  let finish!: () => void, fail!: (error: Error) => void
+  const writing = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject })
+  let position = 12
+  const notify = vi.fn()
+  const attachmentDocument = vi.fn<NonNullable<MediaPlaybackOptions['attachmentDocument']>>(async (ref, action) => {
+    if (action?.type === 'position') {
+      await writing
+      position = action.position
+    }
+    return { ...saved, position: ref.documentId ? 3 : position }
+  })
+  mount([local, local], 'click', false, { attachmentDocument, notify })
+  if (independent) {
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(1, 'documentId', '22222222-2222-2222-2222-222222222222'))
+  }
+  const [a, b] = host.querySelectorAll<HTMLElement>('figure.media-file')
+  const toggle = (card: HTMLElement) => card.querySelector<HTMLButtonElement>('.media-file-actions button')!.click()
+  const open = (card: HTMLElement) => {
+    toggle(card)
+    const video = card.querySelector('video')!
+    Object.defineProperty(video, 'duration', { value: 60 })
+    Object.defineProperty(video, 'readyState', { value: video.HAVE_METADATA })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    return video
+  }
+  const first = open(a)
+  await vi.waitFor(() => expect(first.currentTime).toBe(12))
+  first.currentTime = 15.75
+  // Native pause changes paused synchronously but queues the pause event.
+  let paused = false
+  Object.defineProperty(first, 'paused', { get: () => paused })
+  vi.spyOn(first, 'pause').mockImplementation(() => { paused = true })
+  return { first, b, open: () => open(b), close: () => toggle(b), attachmentDocument, notify, finish, fail }
+}
+
+it('a coleta para o backup informa a falha de gravação e tenta novamente sem pausar', async () => {
+  const { first, attachmentDocument, fail, notify } = await switchCards()
+  const saving = savePlaybackPositions(editor.view, 'backup')
+  fail(Error('Falha ao gravar'))
+  expect(await saving).toBe(false)
+  expect(notify).not.toHaveBeenCalled()
+  expect(first.paused).toBe(false)
+  first.currentTime = 17.125
+  attachmentDocument.mockResolvedValueOnce({ ...saved, position: 17.125 })
+  expect(await savePlaybackPositions(editor.view, 'backup')).toBe(true)
+  expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 17.125 })
+  expect(first.paused).toBe(false)
+})
+
+it.each(['automática', 'manual'])('aguarda a gravação da pausa %s antes de ler o ponto do cartão vinculado', async method => {
+  const { first, open, attachmentDocument, finish } = await switchCards()
+  if (method === 'manual') first.pause()
+  const next = open()
+  expect(first.paused).toBe(true)
+  first.dispatchEvent(new Event('pause'))
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 15.75 })
+  expect(next.currentTime).toBe(0)
+  finish()
+  await vi.waitFor(() => expect(next.currentTime).toBe(15.75))
+  expect(attachmentDocument).toHaveBeenCalledTimes(3)
+})
+
+it('o marcador zero escolhido durante a troca prevalece sobre a posição do cartão anterior', async () => {
+  const { b, open, attachmentDocument, finish } = await switchCards()
+  const next = open()
+  expect(seekMediaCard(b, 0)).toBe(true)
+  finish()
+  await vi.waitFor(() => expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 0 }))
+  expect(next.currentTime).toBe(0)
+})
+
+it('a cópia independente abre com seu próprio tempo mesmo durante a gravação do original', async () => {
+  const { first, open, finish } = await switchCards(true)
+  const next = open()
+  first.dispatchEvent(new Event('pause'))
+  await vi.waitFor(() => expect(next.currentTime).toBe(3))
+  finish()
+  await savePlaybackPositions(editor.view)
+  expect(first.currentTime).toBe(15.75)
+  expect(next.currentTime).toBe(3)
+})
+
+it('recolher o cartão de destino durante a gravação cancela a retomada', async () => {
+  const { open, close, finish, attachmentDocument } = await switchCards()
+  const next = open()
+  const play = vi.spyOn(next, 'play')
+  play.mockClear()
+  close()
+  finish()
+  await savePlaybackPositions(editor.view)
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  expect(next.isConnected).toBe(false)
+  expect(play).not.toHaveBeenCalled()
+})
+
+it('uma falha de gravação interrompe a troca e permite repetir sem reproduzir o instante antigo', async () => {
+  const { b, first, open, fail, attachmentDocument, notify } = await switchCards()
+  const next = open()
+  const error = Error('Falha ao gravar')
+  fail(error)
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(error))
+  expect(next.isConnected).toBe(false)
+  expect(b.textContent).toContain('Tentar novamente')
+  expect(first.currentTime).toBe(15.75)
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  attachmentDocument.mockImplementation(async () => ({ ...saved, position: 15.75 }))
+  const retry = open()
+  await vi.waitFor(() => expect(retry.currentTime).toBe(15.75))
+  expect(attachmentDocument.mock.calls[2][1]).toEqual({ type: 'position', position: 15.75 })
+})
+
+it('se a leitura falhar depois da pausa, a troca não recomeça do zero nem apaga o ponto salvo', async () => {
+  const { first, open, finish, attachmentDocument, notify } = await switchCards()
+  const next = open()
+  const error = Error('Falha ao consultar a posição')
+  attachmentDocument.mockRejectedValueOnce(error)
+  finish()
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(error))
+  expect(next.isConnected).toBe(false)
+  expect(first.currentTime).toBe(15.75)
+  expect(attachmentDocument).toHaveBeenCalledTimes(3)
+  const retry = open()
+  await vi.waitFor(() => expect(retry.currentTime).toBe(15.75))
+})
+
 it('a conversão MKV respeita a pausa solicitada ao trocar de aba, mesmo se o usuário já voltou', async () => {
   let finish!: (url: string) => void
   const conversion = new Promise<string>(resolve => { finish = resolve })

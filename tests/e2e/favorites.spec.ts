@@ -149,3 +149,34 @@ test('mover pastas conserva os atalhos, a busca revela a hierarquia e os menus l
     await star(page).click()
   }
 })
+
+test('soltar uma nota sobre a barra dos Favoritos não cria um atalho', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({
+    favorites: Array.from({ length: 30 }, (_, i) => ({
+      id: crypto.randomUUID(), parentId: null, kind: 'folder' as const, name: 'Pasta ' + i,
+    })),
+    autoHideLibraryScrollbars: true,
+  }))
+  await page.reload()
+  await star(page).click()
+  const favorites = page.getByRole('tree', { name: 'Árvore de favoritos' })
+  const rail = await favorites.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    return { x: box.left + el.clientWidth + 1, y: box.top + box.height / 2, width: box.width - el.clientWidth }
+  })
+  expect(rail.width).toBeGreaterThan(0)
+  const source = treeRow(page, 'Artigo 5º')
+  await source.scrollIntoViewIfNeeded()
+  const start = (await source.boundingBox())!
+  await page.mouse.move(start.x + 90, start.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(rail.x - 50, rail.y, { steps: 6 })
+  await expect(favorites.locator('.drop-inside, .drop-before, .drop-after')).toHaveCount(1)
+  await page.mouse.move(rail.x, rail.y)
+  await expect(favorites).not.toHaveClass(/drop-root/)
+  await expect(favorites.locator('.drop-inside, .drop-before, .drop-after')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator('.tree-drag-preview')).toHaveCount(0)
+  await page.reload()
+  expect((await page.evaluate(() => window.desktop.preferences())).favorites).toHaveLength(30)
+})

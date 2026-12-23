@@ -231,6 +231,7 @@ test('uma imagem web pode ser guardada como cópia local, com legenda de origem 
 })
 
 test('colar o endereço do YouTube cria cartão com título clicável e endereço opcional, inclusive ao reabrir offline', async ({ page, app }) => {
+  await app.evaluate(() => { globalThis.fetch = async () => { throw Error('offline') } })
   const url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
   await page.route('https://i.ytimg.com/**', route => route.abort('internetdisconnected'))
   const opened = await app.evaluateHandle(({ shell }) => {

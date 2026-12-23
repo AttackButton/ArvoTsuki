@@ -2,7 +2,8 @@ import { mediaPath } from '../synthetic/paths'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
-import { expect, test } from './studyFixture'
+import { closeTestApp } from './electronFixture'
+import { expect, launch, test } from './studyFixture'
 import { currentPdfPage } from './pdf'
 import { openTreeNoteInNewTab } from './tree'
 
@@ -191,6 +192,58 @@ test('a posição do áudio pertence ao documento mesmo com vários cartões', a
   })
   await play(1)
   await expect.poll(async () => Number(await cards.last().getAttribute('data-resumed-at'))).toBeGreaterThanOrEqual(1)
+})
+
+test('trocar de cartão do mesmo vídeo sem pausar retoma no instante da troca', async ({ page, app, dataDir }) => {
+  const ref = await page.evaluate(async file => {
+    const api = window.desktop
+    const attachment = await api.importMedia(file)
+    const id = (await api.preferences()).lastPageId!
+    const card = '<figure data-notarium="media"><a href="' + attachment.src + '">Aula.mp4</a></figure>'
+    await api.savePage(id, card + '\n\n' + card, (await api.readPage(id)).revision)
+    await api.setPreferences({ localMediaMode: 'click', showLocalVideoThumbnails: false })
+    return attachment
+  }, mediaPath('playback/video.mp4'))
+  await page.reload()
+  const cards = (win: Page) => editor(win).locator('figure.media-file')
+  const play = (card: Locator) => card.getByRole('button', { name: /^Reproduzir vídeo/ }).click()
+  const firstPlaying = async (card: Locator) => {
+    await expect(card.locator('video')).toHaveCount(0)
+    await card.evaluate(el => {
+      el.addEventListener('playing', event => {
+        const video = event.target as HTMLVideoElement
+        el.setAttribute('data-resumed-at', String(video.currentTime))
+        video.pause()
+      }, { capture: true, once: true })
+    })
+    await play(card)
+    await expect(card).toHaveAttribute('data-resumed-at', /.+/)
+    return Number(await card.getAttribute('data-resumed-at'))
+  }
+  await expect(cards(page)).toHaveCount(2)
+  await play(cards(page).first())
+  const first = cards(page).first().locator('video')
+  const time = () => first.evaluate((video: HTMLVideoElement) => video.currentTime)
+  await expect.poll(time).toBeGreaterThan(.35)
+  await expect(first).toHaveJSProperty('paused', false)
+  // Only the automatic pause will save these first seconds of playback.
+  expect(await page.evaluate(async ref => (await window.desktop.attachmentDocument(ref)).position, ref)).toBe(0)
+  const resumed = await firstPlaying(cards(page).last())
+  await expect(first).toHaveJSProperty('paused', true)
+  const stopped = await time()
+  expect(stopped).toBeGreaterThan(.35)
+  expect(stopped).toBeLessThan(10)
+  expect.soft(resumed).toBeCloseTo(stopped, 1)
+
+  await cards(page).last().locator('video').evaluate((video: HTMLVideoElement) => { video.currentTime = 1.75 })
+  await expect.poll(() => page.evaluate(async ref => (await window.desktop.attachmentDocument(ref)).position, ref)).toBe(1.75)
+  await closeTestApp(app)
+  const reopened = await launch(dataDir)
+  try {
+    expect(await firstPlaying(cards(await reopened.firstWindow()).first())).toBeCloseTo(1.75, 1)
+  } finally {
+    await closeTestApp(reopened)
+  }
 })
 
 test('é possível recuperar uma cópia após desfazer a inserção e reabrir a nota', async ({ page }) => {

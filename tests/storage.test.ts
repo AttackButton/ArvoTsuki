@@ -209,6 +209,29 @@ describe('biblioteca local', () => {
     expect(await readFile(path, 'utf8')).toBe(previous)
   })
 
+  it('mantém as três opções de espaços iniciais desligadas até a escolha em cada biblioteca', async () => {
+    const general = join(root, 'preferences.json')
+    const path = join(root, 'leading-spaces.json')
+    const disabled = {
+      preventHeadingLeadingSpaces: false, preventBulletLeadingSpaces: false, preventNumberLeadingSpaces: false,
+    }
+    await writeFile(general, '{"theme":"light"}')
+    await restart()
+    expect(await lib.preferences()).toMatchObject(disabled)
+    await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' })
+    await lib.setPreferences({ preventHeadingLeadingSpaces: true })
+    await lib.setPreferences({ preventNumberLeadingSpaces: true })
+    for (const key of Object.keys(disabled))
+      await expect(lib.setPreferences({ [key]: 1 as unknown as boolean })).rejects.toThrow(key)
+    const settings = { ...disabled, preventHeadingLeadingSpaces: true, preventNumberLeadingSpaces: true }
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(settings)
+    expect(await readFile(general, 'utf8')).toBe('{"theme":"light"}')
+    await restart(join(root, 'outra-biblioteca'))
+    expect(await lib.preferences()).toMatchObject(disabled)
+    await restart()
+    expect(await lib.preferences()).toMatchObject({ ...settings, theme: 'light' })
+  })
+
   it('lembra a opção do diálogo de marcador independentemente da renumeração automática', async () => {
     const numberingPath = join(root, 'list-numbering.json')
     await writeFile(numberingPath, JSON.stringify({ autoRenumberFollowing: false }))
@@ -305,11 +328,11 @@ describe('biblioteca local', () => {
     const notebook = await lib.create('notebook', null, 'Documentos')
     const page = await lib.create('page', notebook.id, 'Edital de 2026')
     const defaults = await lib.preferences()
-    expect(defaults).toMatchObject({ linkSuggestionsExplicit: true, linkSuggestionsProse: true, showLinkCounts: true, confirmExternalLinks: false })
+    expect(defaults).toMatchObject({ linkSuggestionsExplicit: true, linkSuggestionsProse: false, showLinkCounts: true, confirmExternalLinks: false })
     const linkTargetAliases = { [notebook.id]: ['Arquivo'], [page.id]: ['Edital', 'Concurso'] }
     const linkColors = { ...defaults.linkColors, dark: { internal: '#bbbb00', external: '#dd99dd' } }
     await lib.setPreferences({ openLinksOnClick: true, confirmExternalLinks: true })
-    await lib.setPreferences({ linkTargetAliases, linkColors, linkSuggestionsProse: false, showLinkCounts: false })
+    await lib.setPreferences({ linkTargetAliases, linkColors, linkSuggestionsProse: true, showLinkCounts: false })
     expect(JSON.parse(await readFile(join(root, 'links.json'), 'utf8'))).toEqual({ openLinksOnClick: true })
     await expect(lib.setPreferences({ confirmExternalLinks: 'true' as never })).rejects.toThrow('confirmExternalLinks')
     await expect(lib.setPreferences({ linkColors: { ...linkColors, dark: { ...linkColors.dark, internal: 'inherit' } } }))
@@ -318,7 +341,7 @@ describe('biblioteca local', () => {
     await lib.rename(page.id, 'Edital atualizado')
     await lib.remove(notebook.id)
     await restart()
-    expect(await lib.preferences()).toMatchObject({ linkColors, linkTargetAliases, linkSuggestionsProse: false, showLinkCounts: false, confirmExternalLinks: true })
+    expect(await lib.preferences()).toMatchObject({ linkColors, linkTargetAliases, linkSuggestionsProse: true, showLinkCounts: false, confirmExternalLinks: true })
     await lib.restore(notebook.id, null)
     expect((await lib.preferences()).linkTargetAliases).toEqual(linkTargetAliases)
     await lib.remove(notebook.id)
@@ -471,17 +494,60 @@ describe('biblioteca local', () => {
     expect((await lib.readPage(page.id)).headingFolds).toBeUndefined()
   })
 
-  it('mostra as setas dos títulos em perfis anteriores e lembra a escolha global ao reiniciar', async () => {
+  it('abre dobras antigas e preserva os limites novos só na revisão correspondente', async () => {
+    const markdown = '# Primeiro\n\n## Segundo\n\nCorpo\n\nFora\n'
+    const page = await lib.create('page', null, 'Seções', markdown)
+    const { revision } = await lib.readPage(page.id)
+    await lib.saveHeadingFolds(page.id, revision, [0, 10])
+    await lib.close()
+    const legacy = new DatabaseSync(join(root, 'library.sqlite'))
+    try { legacy.exec('ALTER TABLE heading_folds DROP COLUMN endPosition') }
+    finally { legacy.close() }
+    lib = await Library.open(root)
+    const previous = await lib.readPage(page.id)
+    expect(previous.headingFolds).toEqual([0, 10])
+    expect(previous.headingFoldEnds).toBeUndefined()
+
+    const boundaries = { 0: 26, 10: 26 }
+    await lib.saveHeadingFolds(page.id, revision, [10, 0], boundaries)
+    const invalidEnds: Record<number, number>[] = [{ 1: 26 }, { 10: 10 }, { 0: -1 }, { 10: 11.5 }]
+    for (const ends of invalidEnds)
+      await expect(lib.saveHeadingFolds(page.id, revision, [0, 10], ends)).rejects.toThrow()
+    await restart()
+    expect(await lib.readPage(page.id)).toMatchObject({
+      markdown, revision, headingFolds: [0, 10], headingFoldEnds: boundaries,
+    })
+    await lib.saveHeadingFolds(page.id, revision, [0])
+    expect((await lib.readPage(page.id)).headingFoldEnds).toBeUndefined()
+    await lib.saveHeadingFolds(page.id, revision, [0, 10], boundaries)
+    await writeFile(join(root, 'pages', page.id + '.md'), '# Novo\n\nOutro corpo\n')
+    const external = await lib.readPage(page.id)
+    expect(external.headingFolds).toBeUndefined()
+    expect(external.headingFoldEnds).toBeUndefined()
+  })
+
+  it('preserva a preferência antiga dos títulos e salva listas e exibição ao passar o mouse separadamente', async () => {
     const general = join(root, 'preferences.json')
     const previous = JSON.stringify({ theme: 'light' })
     await writeFile(general, previous)
     await restart()
-    expect((await lib.preferences()).showHeadingFoldControls).toBe(true)
+    expect(await lib.preferences()).toMatchObject({
+      showHeadingFoldControls: true, showListFoldControls: false, foldControlsOnHover: true,
+    })
     await lib.setPreferences({ showHeadingFoldControls: false })
-    await expect(lib.setPreferences({ showHeadingFoldControls: 1 as unknown as boolean })).rejects.toThrow('showHeadingFoldControls')
+    await restart()
+    expect(await lib.preferences()).toMatchObject({
+      showHeadingFoldControls: false, showListFoldControls: false, foldControlsOnHover: true,
+    })
+    const options = { showListFoldControls: true, foldControlsOnHover: false }
+    await lib.setPreferences(options)
+    for (const key of ['showHeadingFoldControls', 'showListFoldControls', 'foldControlsOnHover'])
+      await expect(lib.setPreferences({ [key]: 1 })).rejects.toThrow(key)
+    expect(JSON.parse(await readFile(join(root, 'heading-folds.json'), 'utf8'))).toEqual({ showHeadingFoldControls: false })
+    expect(JSON.parse(await readFile(join(root, 'fold-controls.json'), 'utf8'))).toEqual(options)
     expect(await readFile(general, 'utf8')).toBe(previous)
     await restart()
-    expect(await lib.preferences()).toMatchObject({ theme: 'light', showHeadingFoldControls: false })
+    expect(await lib.preferences()).toMatchObject({ theme: 'light', showHeadingFoldControls: false, ...options })
   })
 
   it('libera o antigo Ctrl+T do rodapé e mantém os atalhos personalizados ou removidos', async () => {
@@ -1029,6 +1095,21 @@ describe('biblioteca local', () => {
     expect(await readFile(general, 'utf8')).toBe(previous)
     await restart()
     expect(await lib.preferences()).toMatchObject({ theme: 'light', showOpenMediaInDefaultApp: false })
+  })
+
+  it('guarda a opção de buscar títulos em arquivo próprio sem mudar as preferências anteriores', async () => {
+    const general = join(root, 'preferences.json')
+    const paste = join(root, 'media-paste.json')
+    await writeFile(general, '{"theme":"light"}')
+    await writeFile(paste, '{"pasteYoutubeCards":false}')
+    await restart()
+    expect(await lib.preferences()).toMatchObject({ fetchYoutubeTitleOnInsert: true, pasteYoutubeCards: false })
+    await lib.setPreferences({ fetchYoutubeTitleOnInsert: false })
+    expect(await readFile(general, 'utf8')).toBe('{"theme":"light"}')
+    expect(await readFile(paste, 'utf8')).toBe('{"pasteYoutubeCards":false}')
+    expect(JSON.parse(await readFile(join(root, 'youtube-title-lookup.json'), 'utf8'))).toEqual({ fetchYoutubeTitleOnInsert: false })
+    await restart()
+    expect(await lib.preferences()).toMatchObject({ fetchYoutubeTitleOnInsert: false, pasteYoutubeCards: false })
   })
 
   it('mantém a miniatura de colagem independente do endereço do vídeo e compatível com versões anteriores', async () => {

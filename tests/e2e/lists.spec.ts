@@ -170,9 +170,11 @@ test('Alt e setas movem itens com suas sublistas e alteram recuo em um nível', 
   expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(1)
 })
 
-test('espaço inicial não afasta o texto do marcador, espaço interno continua editável', async ({
+test('com a proteção de bullets ativa, o espaço inicial é bloqueado e o interno continua editável', async ({
   page,
 }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ preventBulletLeadingSpaces: true }))
+  await page.reload()
   const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
   const bullet = editor.locator('li > p').filter({ hasText: /^Saúde$/ })
   await bullet.click()

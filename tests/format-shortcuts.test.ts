@@ -97,6 +97,44 @@ it('uma tecla transferida para Refazer não volta a aplicar negrito quando não 
   expect(editor.isActive('bold')).toBe(false)
 })
 
+it.each(['Home', 'End'])('Ctrl+%s respeita a composição, a seleção com Shift e a combinação reatribuída', key => {
+  const bindings: Bindings = { tableStart: '', tableEnd: '' }
+  open(bindings)
+  document.body.append(editor.view.dom)
+  editor.view.focus()
+  const { selection, doc } = editor.state
+  for (const extra of [{ shiftKey: true }, { altKey: true }, { isComposing: true }, { keyCode: 229 }]) {
+    expect(press(key, extra)).toBe(false)
+    expect(editor.state.selection.eq(selection)).toBe(true)
+  }
+  bindings.bold = 'Ctrl+' + key
+  expect(press(key)).toBe(true)
+  expect(editor.isActive('bold')).toBe(true)
+  expect(editor.state.selection.eq(selection)).toBe(true)
+  delete bindings.bold
+  expect(press(key)).toBe(true)
+  const pos = key === 'Home' ? 1 : doc.content.size - 1
+  expect(editor.state.selection).toMatchObject({ from: pos, to: pos })
+  expect(editor.commands.undo()).toBe(true)
+  expect(editor.state.doc.eq(doc)).toBe(true)
+  expect(editor.can().undo()).toBe(false)
+})
+
+it.each(['Home', 'End'])('Ctrl+%s mantém a formatação na extremidade e não seleciona um objeto', key => {
+  open()
+  document.body.append(editor.view.dom)
+  editor.view.focus()
+  editor.commands.setTextSelection(key === 'Home' ? 1 : editor.state.doc.content.size - 1)
+  editor.commands.toggleItalic()
+  expect(press(key)).toBe(true)
+  expect(editor.isActive('italic')).toBe(true)
+  editor.commands.setContent(key === 'Home' ? '<hr><p>Texto</p>' : '<p>Texto</p><hr>')
+  editor.commands.setTextSelection(4)
+  const { selection } = editor.state
+  expect(press(key)).toBe(false)
+  expect(editor.state.selection.eq(selection)).toBe(true)
+})
+
 it('permite definir atalhos para ações que começam sem tecla', () => {
   open({ clearFormatting: 'F6', horizontalRule: 'F7' })
   press('e')

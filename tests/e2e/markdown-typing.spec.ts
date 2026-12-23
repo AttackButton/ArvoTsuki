@@ -220,9 +220,11 @@ test('as conversões individuais mudam na página aberta e voltam na próxima se
   await page.keyboard.type('## Resumo')
   await expect(editor.locator('h2')).toHaveText('Resumo')
   await page.keyboard.press('Enter')
-  await page.keyboard.type('**forte** e ++simples++')
+  // End on plain text so Enter can't carry an active underline into the
+  // paragraph that checks whether Markdown conversion is disabled.
+  await page.keyboard.type('**forte** e ++simples++.')
   await expect(editor.locator('strong')).toHaveText('forte')
-  await expect(editor.locator('p')).toHaveText('forte e simples')
+  await expect(editor.locator('p')).toHaveText('forte e simples.')
   await expect(editor.locator('u')).toHaveText('simples')
 
   const dialog = await typingSettings(page)
@@ -232,6 +234,7 @@ test('as conversões individuais mudam na página aberta e voltam na próxima se
   await setting('Negrito').uncheck()
   await setting('Sublinhado').uncheck()
   await dialog.getByRole('button', { name: 'Salvar' }).click()
+  await expect(dialog).toBeHidden()
 
   await nextParagraph(page)
   await page.keyboard.type('**literal** e ++sublinhado++ e *italico*')

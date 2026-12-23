@@ -36,14 +36,14 @@ it('keeps the panel toggle separate from the link, citation count and note conte
 
 it('lazily looks up the compact citation on focus and dismisses the preview on blur', async () => {
   const editor = makeEditor(false)
-  const attachmentDocument = vi.fn().mockResolvedValue({name:'Fonte',marks:[{id,page:2,label:'Texto original'}]})
-  const clear = installPdfWorkspace({api:{attachmentDocument}} as unknown as PdfWorkspace)
+  const locate = vi.fn().mockResolvedValue({ref:{name:'Fonte'},mark:{id,page:2,label:'Texto original'}})
+  const clear = installPdfWorkspace({locate} as unknown as PdfWorkspace)
   vi.useFakeTimers()
   try {
     const anchor = editor.view.dom.querySelector('a')!
     vi.spyOn(anchor,'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList)
     anchor.dispatchEvent(new FocusEvent('focusin',{bubbles:true}))
-    expect(attachmentDocument).not.toHaveBeenCalled()
+    expect(locate).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(310)
     expect(document.body.querySelector('.pdf-citation-preview')?.textContent).toContain('Texto original')
     anchor.dispatchEvent(new FocusEvent('focusout',{bubbles:true}))
@@ -56,11 +56,11 @@ it('cancels a crop read when the pointer leaves and never stores a bitmap in the
   let resolve!: (file: {format: string}) => void
   const readDocument = vi.fn(() => new Promise<{format: string}>(done => { resolve = done }))
   const cancelDocumentRead = vi.fn().mockResolvedValue(undefined)
-  const attachmentDocument = vi.fn().mockResolvedValue({
-    name:'Fonte', marks:[{id, kind:'crop', boxes:[[0,0,.3,.2]], page:2, label:'Recorte'}],
+  const locate = vi.fn().mockResolvedValue({
+    ref:{name:'Fonte',src:'../assets/' + id + '.pdf'}, mark:{id, kind:'crop', boxes:[[0,0,.3,.2]], page:2, label:'Recorte'},
   })
   const clear = installPdfWorkspace({
-    api:{attachmentDocument, readDocument, cancelDocumentRead}, preferences: () => ({previewPdf:true}),
+    locate, api:{readDocument, cancelDocumentRead}, preferences: () => ({previewPdf:true}),
   } as unknown as PdfWorkspace)
   vi.useFakeTimers()
   try {

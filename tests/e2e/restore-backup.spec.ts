@@ -9,6 +9,8 @@ import { Library } from '../../electron/storage'
 import { noteLink } from '../../src/shared/note-link'
 import { closeTestApp, expect, launch, test as desktopTest } from './electronFixture'
 
+const trashCount = '5 grupos · 8 itens'
+
 async function snapshot(folder: string) {
   const library = await Library.open(join(folder, 'origem'), 'pt-BR')
   try {
@@ -19,6 +21,17 @@ async function snapshot(folder: string) {
     const note = await library.create('page', book.id, 'Lua', 'Fases da Lua')
     const deleted = await library.create('page', book.id, 'Rascunho', 'Trecho arquivado')
     await library.remove(deleted.id)
+    // Four separate notes and one notebook archived with its three notes.
+    const archived = await library.create('notebook', null, 'Arquivadas')
+    for (let i = 1; i <= 3; i++) {
+      const single = await library.create('page', book.id, 'Avulsa ' + i)
+      await library.remove(single.id)
+      await library.create('page', archived.id, 'Dentro do caderno ' + i)
+    }
+    await library.remove(archived.id)
+    const trash = await library.listTrash()
+    expect(trash).toHaveLength(5)
+    expect(trash.reduce((sum, entry) => sum + entry.notebookCount + entry.pageCount, 0)).toBe(8)
     const image = await library.importImage({ kind: 'bytes', name: 'Figura.png', bytes: await readFile('build/icon.png') })
     const markdown = '[Ver a Lua](' + noteLink(note.id) + ')\n\n![Figura](' + image.src + ')'
     await library.savePage(id, markdown, (await library.readPage(id)).revision)
@@ -29,8 +42,8 @@ async function snapshot(folder: string) {
       const path = await copyBackup(capture.directory, folder, signal)
       const tree = await library.list()
       const counts = [tree.filter(i => i.kind === 'notebook').length, tree.filter(i => i.kind === 'page').length,
-        (await library.listTrash()).length, (await readdir(join(path, 'assets'))).length]
-      return { path, id, book, note, deleted, markdown, counts }
+        trashCount, (await readdir(join(path, 'assets'))).length].map(String)
+      return { path, id, book, note, deleted, markdown, counts, trash }
     } finally { await capture.dispose() }
   } finally { await library.close() }
 }
@@ -55,6 +68,18 @@ async function fileMenu(page: Page, name: string) {
   await button(page, name).click()
 }
 
+async function checkRestoredTrash(page: Page, expected: Awaited<ReturnType<typeof snapshot>>['trash']) {
+  const entries = await page.evaluate(() => window.desktop.listTrash())
+  expect(entries).toHaveLength(expected.length)
+  expect(entries).toEqual(expect.arrayContaining(expected))
+  await button(page, 'Lixeira').click()
+  const dialog = page.getByRole('dialog', { name: 'Lixeira', exact: true })
+  await expect(dialog.locator('.trash-count')).toHaveText(trashCount)
+  await expect(dialog.locator('.trash-row')).toHaveCount(5)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+}
+
 test('restaura em outra biblioteca sem substituir a nota de mesmo UUID ou editar o backup', async ({ app, page, dataDir, backup }) => {
   const originalTree = await page.evaluate(() => window.desktop.list())
   expect(await page.evaluate(async () => (await window.desktop.preferences()).lastPageId)).toBe(backup.id)
@@ -66,6 +91,7 @@ test('restaura em outra biblioteca sem substituir a nota de mesmo UUID ou editar
   await choose(app, backup.path)
   await fileMenu(page, 'Restaurar backup…')
   const dialog = restore(page)
+  await expect(dialog.locator('.restore-counts dd')).toHaveText(backup.counts)
   await expect(dialog.getByRole('radio', { name: /Biblioteca completa/ })).toBeChecked()
   await dialog.getByRole('textbox', { name: 'Nome da biblioteca' }).fill('Recuperada')
   const confirm = dialog.getByRole('button', { name: 'Restaurar e abrir' })
@@ -79,7 +105,7 @@ test('restaura em outra biblioteca sem substituir a nota de mesmo UUID ou editar
     id: backup.id, name: 'Índice recuperado',
   })]))
   expect(tree.some(item => item.id === backup.deleted.id)).toBe(false)
-  expect(await other.evaluate(() => window.desktop.listTrash())).toMatchObject([{ id: backup.deleted.id }])
+  await checkRestoredTrash(other, backup.trash)
   expect(await other.evaluate(() => window.desktop.backupStatus())).toMatchObject({ folder: null, recentFolders: [] })
   expect(await other.evaluate(() => window.desktop.preferences())).toMatchObject({ theme: 'light' })
   const link = editor(other).getByRole('link', { name: 'Ver a Lua' })
@@ -92,6 +118,7 @@ test('restaura em outra biblioteca sem substituir a nota de mesmo UUID ou editar
   try {
     const current = await reopened.firstWindow()
     await expect(button(current, 'Alternar biblioteca · Recuperada')).toBeVisible()
+    await checkRestoredTrash(current, backup.trash)
     expect((await current.evaluate(id => window.desktop.readPage(id), backup.id)).markdown).toBe(backup.markdown)
     await button(current, 'Alternar biblioteca · Recuperada').click()
     const [first] = await Promise.all([reopened.waitForEvent('window'), button(current, 'Minha biblioteca').click()])
@@ -131,10 +158,10 @@ async function currentLibrary(page: Page, dataDir: string) {
 }
 
 for (const [action, folder, dismiss] of [
-  ['Importar notas…', 'pages', 'Cancelar'],
-  ['Importar notas…', 'raiz', 'Fechar'],
+  ['Importar notas…', 'raiz', 'Cancelar'],
+  ['Importar notas…', 'pages', 'Escape'],
+  ['Abrir biblioteca…', 'raiz', 'Fechar'],
   ['Abrir biblioteca…', 'pages', 'Cancelar'],
-  ['Abrir biblioteca…', 'raiz', 'Escape'],
 ] as const) {
   test(`${action} reconhece o backup em ${folder} e preserva a biblioteca após ${dismiss} e reinício`, async ({ app, page, dataDir, backup }) => {
     await page.evaluate(async ({ id, pdf }) => {
@@ -167,7 +194,7 @@ for (const [action, folder, dismiss] of [
     const dialog = restore(page)
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('.library-destination bdi').first()).toHaveText(await realpath(backup.path))
-    await expect(dialog.locator('.restore-counts dd')).toHaveText(backup.counts.map(String))
+    await expect(dialog.locator('.restore-counts dd')).toHaveText(backup.counts)
     await expect(dialog.getByRole('radio', { name: 'Biblioteca completa' })).toBeChecked()
     const confirm = dialog.getByRole('button', { name: 'Restaurar e abrir' })
     const trust = dialog.getByRole('checkbox', { name: /Confio na origem/ })

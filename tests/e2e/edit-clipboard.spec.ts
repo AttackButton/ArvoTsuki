@@ -72,7 +72,7 @@ test('Editar recorta só a seleção, desfaz o recorte e copia a nota inteira co
     .toEqual(['Quem planta colhe.', 'Fim da nota.'])
 })
 
-test('Editar preserva a coluna original da linha numerada após Enter em um subitem', async ({ page, app }) => {
+test('Editar soma o recuo e ajusta o número após Enter em um subitem', async ({ page, app }) => {
   const { editor, edit, action } = await openNote(page, '6. Origem\n\nSeparador\n\n1. Pai\n   - Destino\n\nFim')
   const source = editor.getByText('Origem', { exact: true })
   await source.click()
@@ -88,12 +88,13 @@ test('Editar preserva a coluna original da linha numerada após Enter em um subi
   await edit.click()
   await action('Colar').click()
   await expect(editor.locator('p')).toHaveText(['Origem', 'Separador', 'Pai', 'Destino', 'Origem', 'Fim'])
-  await expect(source.last().locator('..')).toHaveAttribute('data-list-marker', '6.')
+  await expect(source.first().locator('..')).toHaveAttribute('data-list-marker', '6.')
+  await expect(source.last().locator('..')).toHaveAttribute('data-list-marker', 'f.')
   const [originalX, pastedX] = await source.evaluateAll(lines => lines.map(p => {
     const range = document.createRange()
     range.selectNodeContents(p)
     return range.getBoundingClientRect().left
   }))
   expect(Math.abs(originalX - previewX)).toBeGreaterThan(1)
-  expect(Math.abs(pastedX - originalX)).toBeLessThan(1)
+  expect(Math.abs(pastedX - previewX)).toBeLessThan(1)
 })

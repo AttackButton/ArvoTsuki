@@ -139,6 +139,20 @@ test('o áudio mantém a posição anterior até a primeira navegação e salva 
   expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 105.7 })
 })
 
+test('o backup recebe a falha de uma propriedade e pode repetir a gravação no mesmo instante', async () => {
+  await open(asset + 'mp3')
+  const audio = host.querySelector('audio')!
+  Object.defineProperty(audio, 'duration', { value: 90 })
+  await act(() => { audio.dispatchEvent(new Event('loadedmetadata')) })
+  audio.currentTime = 6.875
+  attachmentDocument.mockRejectedValueOnce(Error('Falha ao gravar'))
+  await act(async () => { expect(await flushPropertyPlayback()).toBe(false) })
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('posição de reprodução')
+  await act(async () => { expect(await flushPropertyPlayback()).toBe(true) })
+  expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 6.875 })
+  expect(host.querySelector('[role=alert]')).toBeNull()
+})
+
 test('o marcador escolhido ao carregar o áudio prevalece sobre a abertura sem editar a marca da propriedade', async () => {
   const src = asset + 'mp3'
   mediaBookmarks.mockResolvedValueOnce([{ id: 'a', seconds: 63, title: 'Exemplo' }])

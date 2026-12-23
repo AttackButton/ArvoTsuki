@@ -20,6 +20,15 @@ it('cada preferência tem um grupo portátil ou fica explicitamente na bibliotec
   expect(Object.keys(JSON.parse(serializeSettings(defaults)).settings).sort()).toEqual(keys.sort())
 })
 
+it('exporta as três preferências de recolhimento e só importa as disponíveis no arquivo antigo', () => {
+  const folds = { showHeadingFoldControls: false, showListFoldControls: true, foldControlsOnHover: false }
+  const json = serializeSettings({ ...defaults, ...folds })
+  expect(parseSettings(json, ['por']).settings).toMatchObject(folds)
+  const previous = JSON.parse(json)
+  previous.settings = { showHeadingFoldControls: false }
+  expect(parseSettings(JSON.stringify(previous), ['por']).settings).toEqual(previous.settings)
+})
+
 it('preserva parâmetros de escrita, atalhos e plugins integrados sem copiar dados da sessão ou plugins externos', () => {
   const id = randomUUID()
   const builtin = { enabled: true, fingerprint: 'builtin', values: { speed: 245 } }
@@ -54,7 +63,7 @@ it('recusa formatos desconhecidos, valores inválidos e tentativas de importar d
     null, [], {}, defaults, { ...file, version: 2 }, { ...file, format: 'outro' }, { ...file, settings: {} },
     ...[
       { theme: 'red' }, { lastPageId: null }, { backupFolder: 'abc' }, { linkNoteFolder: randomUUID() },
-      { ocrLanguages: ['xyz'] }, { useTrash: 1 }, { shortcuts: { undo: 5 } },
+      { ocrLanguages: ['xyz'] }, { useTrash: 1 }, { fetchYoutubeTitleOnInsert: 'false' }, { shortcuts: { undo: 5 } },
       { plugins: { custom: { enabled: true, fingerprint: 'a'.repeat(64), values: {} } } },
     ].map(patch => ({ ...file, settings: { ...file.settings, ...patch } })),
   ]) expect(() => parseSettings(JSON.stringify(invalid), [])).toThrow(/inválido ou incompatível/)

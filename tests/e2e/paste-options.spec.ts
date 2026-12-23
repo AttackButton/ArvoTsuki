@@ -151,7 +151,7 @@ test('Somente texto descarta os objetos sem extrair o conteúdo das células ou 
   await expect(editor.locator('li, img, figure, table, mark, strong')).toHaveCount(0)
 })
 
-test('um bloco de texto comum com uma tabela mantém a margem de origem ao colar sobre o recuo do destino', async ({ page }) => {
+test('Ctrl+V soma o recuo ao texto de um bloco misto e preserva a tabela', async ({ page }) => {
   const editor = note(page)
   await page.evaluate(async () => {
     const api = window.desktop
@@ -170,6 +170,7 @@ test('um bloco de texto comum com uma tabela mantém a margem de origem ao colar
   await expect(editor.locator(':scope > p').last()).toHaveAttribute('data-indent', '2')
   await page.keyboard.press('Control+v')
   await expect(editor.locator('table')).toHaveCount(2)
-  await expect(editor.locator('table[data-table-indent], :scope > p[data-indent]')).toHaveCount(0)
+  await expect(editor.locator('table[data-table-indent]')).toHaveCount(0)
+  await expect(editor.locator(':scope > p[data-indent="2"]')).toHaveText(['Antes', 'Depois'])
   await expect(editor.locator(':scope > p')).toHaveText(['Antes', 'Depois', 'Antes', 'Depois'])
 })

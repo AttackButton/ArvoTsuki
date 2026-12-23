@@ -359,6 +359,19 @@ for (const kind of ['bullet', 'numeração'] as const) {
     })
     const marked = (name: string) => editor.locator('li[data-list-marker] > p:first-child')
       .filter({ hasText: new RegExp('^' + name + '$') })
+    const columns = () => editor.evaluate(async root => {
+      await document.fonts.ready
+      const margin = root.getBoundingClientRect().left
+      return Object.fromEntries([...root.querySelectorAll('p')].map(row => {
+        const range = document.createRange()
+        range.selectNodeContents(row)
+        return [row.textContent!, range.getBoundingClientRect().left - margin]
+      }))
+    })
+    await expect(marked('Filha')).toBeVisible()
+    const before = await columns()
+    expect(before.Filha).toBeGreaterThan(before.Alfa)
+    for (const name of targets) expect(before[name]).toBeGreaterThan(before.Intervalo)
     await clickMarker(page, item('Alfa'))
     await expect(editor.locator('.marker-line-picked')).toHaveText(['Alfa', 'Beta', 'Gama', 'Delta'])
 
@@ -367,9 +380,11 @@ for (const kind of ['bullet', 'numeração'] as const) {
     await expect(group).toHaveCount(0)
     await single.click()
     await expect(marked(outside)).toHaveCount(0)
+    expect((await columns())[outside]).toBeCloseTo(numeric ? before.Intervalo : before.Alfa, 0)
     for (const name of targets) await expect(marked(name)).toHaveCount(1)
     await editor.press('Control+z')
     await expect(item(outside)).toHaveAttribute('data-list-marker', numeric ? '9.' : '◦')
+    expect((await columns())[outside]).toBeCloseTo(before[outside], 0)
 
     await line('Intervalo').click()
     await clickMarker(page, item(others[0]))
@@ -378,6 +393,9 @@ for (const kind of ['bullet', 'numeração'] as const) {
     const assertGroupRemoved = async () => {
       for (const name of targets) await expect(marked(name)).toHaveCount(0)
       for (const name of [...others, 'Filha', 'Fora']) await expect(marked(name)).toHaveCount(1)
+      const after = await columns()
+      for (const name of targets) expect(after[name], name).toBeCloseTo(before.Intervalo, 0)
+      for (const name of [...others, 'Filha', 'Fora']) expect(after[name], name).toBeCloseTo(before[name], 0)
     }
     await assertGroupRemoved()
     await editor.press('Control+s')

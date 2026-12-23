@@ -262,12 +262,15 @@ test('Home e End com Alt percorrem a linha e com Ctrl alcançam a tabela e depoi
   await page.keyboard.type('!')
   await expect(editor(page).locator(':scope > p').last()).toHaveText('Depois!')
   await table.locator('td').last().click()
+  await editor(page).evaluate(el => { el.blur(); el.focus() })
   await page.keyboard.press('Control+Home')
   await expectCell(page, 0, 0, 0)
   await page.keyboard.press('Control+Home')
   await page.keyboard.type('!')
   await expect(editor(page).locator(':scope > p').first()).toHaveText('!Antes')
   await expect(table.locator('td')).toHaveText(['Ana', 'Azul', 'Rui', 'Verde'])
+  await page.keyboard.press('Control+z')
+  await expect(editor(page).locator(':scope > p')).toHaveText(['Antes', 'Depois!'])
 })
 
 test('Enter e Tab acrescentam linhas à grade e Alt+Enter cria um parágrafo fora dela', async ({ page }) => {

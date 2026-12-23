@@ -28,7 +28,7 @@ for (const kind of ['imagem', 'vídeo']) {
           await expect(node).toHaveClass(/ProseMirror-selectednode/)
         }
         const order = () => editor.evaluate(el => [...el.querySelectorAll(':scope > :not(.ProseMirror-widget)')].map(block =>
-          block.matches('figure') || block.querySelector('img,figure') ? 'mídia' : block.textContent))
+          block.matches('figure') || block.querySelector('img[data-page-image],figure') ? 'mídia' : block.textContent))
         const verify = async (expected: string[]) => {
           await expect.poll(order).toEqual(expected)
           await expect(node).toHaveCount(1)

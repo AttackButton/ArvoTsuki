@@ -58,7 +58,7 @@ it('distingue notas avulsas, uma biblioteca aberta e uma cópia datada ou renome
   expect(await isBackupFolder(renamed)).toBe(true)
   await unlink(join(renamed, settingsFileName))
   const old = await inspectBackup(renamed)
-  expect(old.settings).toBe(false)
+  expect(old).toMatchObject({ settings: false, trashGroups: 0, trash: 0 })
   await restoreBackup(renamed, target, old.fingerprint, signal)
   expect(await readFile(join(target, 'pages', id + '.md'))).toEqual(await readFile(join(renamed, 'pages', id + '.md')))
 })
@@ -85,7 +85,7 @@ it('recupera duas vezes títulos, UUIDs, links, histórico, Lixeira, configuraç
   const before = await readdir(source)
   const db = await readFile(join(source, 'library.sqlite'))
   const preview = await inspectBackup(source)
-  expect(preview).toMatchObject({ notes: 2, notebooks: 1, trash: 2, attachments: 1, settings: true })
+  expect(preview).toMatchObject({ notes: 2, notebooks: 1, trashGroups: 1, trash: 2, attachments: 1, settings: true })
   await lib.rename(id, 'Nova versão')
   for (const destination of [target, await mkdtemp(join(tmp, 'second-'))]) {
     await restoreBackup(source, destination, preview.fingerprint, signal)
@@ -109,6 +109,53 @@ it('recupera duas vezes títulos, UUIDs, links, histórico, Lixeira, configuraç
   expect(await readFile(join(source, 'library.sqlite'))).toEqual(db)
   expect(await readdir(source)).toEqual(before)
   expect(await lib.pageName(id)).toBe('Nova versão')
+})
+
+it('conta cada raiz da Lixeira uma vez, inclusive uma nota excluída antes de seu caderno', async () => {
+  const group = await lib.create('notebook', null, 'Projeto')
+  const sub = await lib.create('notebook', group.id, 'Fase 1')
+  const separate = await lib.create('page', sub.id, 'Avulsa')
+  await lib.create('page', sub.id, 'Ainda no caderno')
+  await lib.remove(separate.id)
+  await lib.remove(group.id)
+  const entries = await lib.listTrash()
+  const source = await backup()
+  const preview = await inspectBackup(source)
+  expect(preview).toMatchObject({ trashGroups: 2, trash: 4, notebooks: 1, notes: 1 })
+  await restoreBackup(source, target, preview.fingerprint, signal)
+  const restored = await Library.open(target)
+  try {
+    expect(await restored.listTrash()).toEqual(entries)
+    await restored.restore(group.id, null)
+    expect(await restored.listTrash()).toMatchObject([{ id: separate.id, notebookCount: 0, pageCount: 1 }])
+  } finally { await restored.close() }
+})
+
+it('uma cópia antiga sem entryId mostra uma linha por item, como a biblioteca restaurada', async () => {
+  const group = await lib.create('notebook', null, 'Arquivo')
+  await lib.create('page', group.id, 'Nota antiga')
+  await lib.remove(group.id)
+  const source = await backup()
+  await unlink(join(source, backupManifest))
+  const file = join(source, 'library.sqlite')
+  const db = new DatabaseSync(file)
+  try {
+    db.exec(`
+      DROP INDEX trash_groups;
+      ALTER TABLE trash_items DROP COLUMN entryId;
+      ALTER TABLE trash_items DROP COLUMN parentPath;
+      ALTER TABLE trash_items DROP COLUMN deletedAt;
+    `)
+  } finally { db.close() }
+  const original = await readFile(file)
+  const preview = await inspectBackup(source)
+  expect(preview).toMatchObject({ trashGroups: 2, trash: 2 })
+  await restoreBackup(source, target, preview.fingerprint, signal)
+  const restored = await Library.open(target)
+  try {
+    expect(await restored.listTrash()).toHaveLength(2)
+  } finally { await restored.close() }
+  expect(await readFile(file)).toEqual(original)
 })
 
 it('recusa arquivos perdidos e bytes alterados, mesmo com o mesmo tamanho', async () => {

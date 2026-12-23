@@ -84,23 +84,28 @@ for (const upward of [true, false]) {
       'Revisar o texto', 'Passo inteiro', 'Linha recuada', 'Final incompleto', 'Referência',
       'texto', 'Passo inteiro', 'Linha recuada', 'Final',
     ])
-    const verify = async () => {
+    const verify = async (marker: string) => {
       for (const [label, column] of [['texto', base], ['Passo inteiro', middle], ['Linha recuada', indented], ['Final', base]] as const) {
         const pasted = line(label).last()
         expect(Math.abs((await textPoint(pasted, 0)).x - column), 'coluna de ' + label).toBeLessThan(1)
         if (label === 'Passo inteiro') {
           const row = pasted.locator('xpath=ancestor::li[1]')
-          await expect(row).toHaveAttribute('data-list-marker', '8.')
+          await expect(row).toHaveAttribute('data-list-marker', marker)
           await expect(row.getByRole('checkbox')).toBeVisible()
           await expect(row.getByRole('checkbox')).not.toBeChecked()
         } else await expect(pasted.locator('xpath=ancestor::li')).toHaveCount(0)
       }
     }
-    await verify()
+    await verify('1.')
+    await page.keyboard.press('Control+z')
+    await editor.locator('p').last().click({ button: 'right' })
+    await page.getByRole('button', { name: 'Opções de colagem' }).click()
+    await page.getByRole('button', { name: 'Colar como copiado' }).click()
+    await verify('8.')
     await page.keyboard.press('Control+s')
     await expect(page.locator('.save-state')).toHaveClass(/saved/)
     await page.reload()
-    await verify()
+    await verify('8.')
   })
 }
 

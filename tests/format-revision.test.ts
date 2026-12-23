@@ -138,3 +138,20 @@ test('a limpeza e o desfazer preservam a seção recolhida de uma nota fechada',
   expect(context.disk.markdown).toBe(original)
   expect(saveHeadingFolds).toHaveBeenLastCalledWith(item.id, 'r2', [8])
 })
+
+test('a limpeza em lote remapeia o fim da dobra antes do texto externo e o desfazer restaura o limite', async () => {
+  const original = 'Topo\n\n<p></p>\n\n# Título\n\n<p></p>\n\nCorpo\n\nFora\n'
+  const context = await open(original)
+  context.sessions.clear()
+  const saveHeadingFolds = vi.fn<DesktopAPI['saveHeadingFolds']>()
+  context.api.readPage.mockResolvedValueOnce({ ...context.disk, headingFolds: [8], headingFoldEnds: { 8: 25 } })
+  const batch = { ...context, api: { ...context.api, saveHeadingFolds } }
+  const result = await formatPages(batch, cleanup, 'folder', [item])
+  expect(result.errors).toEqual([])
+  expect(result.removedLines).toBe(2)
+  expect(saveHeadingFolds).toHaveBeenCalledWith(item.id, 'r1', [6], { 6: 21 })
+  const undo = await undoPageFormatting(batch, result.undo)
+  expect(undo.errors).toEqual([])
+  expect(context.disk.markdown).toBe(original)
+  expect(saveHeadingFolds).toHaveBeenLastCalledWith(item.id, 'r2', [8], { 8: 25 })
+})

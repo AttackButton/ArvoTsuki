@@ -17,10 +17,11 @@ import { DisjointTextSelection } from '../src/editor/disjoint-text-selection'
 import { MarkerTextSelection } from '../src/editor/marker-text-selection'
 import { copySelectedImage } from '../src/editor/copy-image'
 import { createMediaTransfer } from '../src/editor/media-transfer'
+import { headingSectionEnd, readHeadingFolds, restoreHeadingFolds, setHeadingFolds } from '../src/editor/heading-fold'
 
 const editors: Editor[] = []
-function open(html: string, listMarkersByLevel?: () => boolean) {
-  const editor = new Editor({ extensions: [...editorExtensions(), ListEditing.configure({ listMarkersByLevel }), EditorShortcuts], content: html })
+function open(html: string, listMarkersByLevel?: () => boolean, autoRenumberFollowing?: () => boolean) {
+  const editor = new Editor({ extensions: [...editorExtensions(), ListEditing.configure({ listMarkersByLevel, autoRenumberFollowing }), EditorShortcuts], content: html })
   editors.push(editor)
   return editor
 }
@@ -256,7 +257,7 @@ describe('copiar pelo menu da nota', () => {
     expect(cells[1].textContent).toBe('Vizinha')
   })
 
-  it('compacta marcadores fora de ordem, preservando os ordinais, a hierarquia e os recuos', () => {
+  it('Colar como copiado compacta marcadores fora de ordem e preserva ordinais, hierarquia e recuos', () => {
     const source = open('<ol start="7"><li><p>Pai</p><ul><li data-item-indent="2"><p>Omitir</p>' +
       '<ol start="4"><li><p><strong>Neta</strong></p></li></ol></li></ul></li>' +
       '<li><p>Outra omitida</p></li><li><p>Final</p></li></ol>')
@@ -271,7 +272,7 @@ describe('copiar pelo menu da nota', () => {
     expect(data.get('text/plain')?.split('\n')).toEqual(expectedLabels.map((label, i) =>
       '  '.repeat(textLevel(source, names[i]) - 1) + label + ' ' + names[i]))
     const target = open('<p data-indent="2"></p>')
-    clipboard(target, 'paste', data)
+    pasteWith(target, data, {})
     expect([...target.view.dom.querySelectorAll('p')].map(p => p.textContent)).toEqual(names)
     expect(labels(target)).toEqual(expectedLabels)
     expect(target.view.dom.querySelector('li li strong')?.textContent).toBe('Neta')
@@ -445,7 +446,8 @@ describe('colagem em uma linha com sugestão', () => {
   it('colar apenas o marcador conserva o título de destino', () => {
     const target = open('<ol><li><p>Antes</p></li></ol><h3 data-indent="2">Título</h3>')
     target.commands.setTextSelection(position(target, 'Título'))
-    target.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }))
+    expect(runEditorAction(target, 'outdent')).toBe(true)
+    expect(target.view.dom.querySelector('h3[data-pending-marker]')).not.toBeNull()
     clipboard(target, 'paste', new Map([['text/plain', '• ']]))
     expect(target.view.dom.querySelector('[data-list-marker="•"] > h3')?.textContent).toBe('Título')
   })
@@ -647,14 +649,14 @@ describe('colagem de hierarquias', () => {
     expect(target.state.selection.head).toBe(position(target, 'Final') + 'Final'.length)
   })
 
-  it('cola todos os parágrafos selecionados com Ctrl+A no recuo original', () => {
+  it('soma o recuo da linha vazia a todos os parágrafos selecionados com Ctrl+A', () => {
     const source = open('<p>Primeira</p><p>Segunda</p>')
     source.view.dispatch(source.state.tr.setSelection(new AllSelection(source.state.doc)))
     const data = new Map<string, string>()
     clipboard(source, 'copy', data)
     const target = open('<p data-indent="3"></p>')
     clipboard(target, 'paste', data)
-    expect(['Primeira', 'Segunda'].map(text => textLevel(target, text))).toEqual([0, 0])
+    expect(['Primeira', 'Segunda'].map(text => textLevel(target, text))).toEqual([3, 3])
     expect(target.state.selection.head).toBe(position(target, 'Segunda') + 'Segunda'.length)
   })
 
@@ -708,15 +710,78 @@ describe('colagem de hierarquias', () => {
     expect(target.state.doc.textContent).toBe('RamoFilhoFolha')
   })
 
-  it.each([true, false])('copia os marcadores visíveis entre modos diferentes (por nível na origem: %s)', byLevel => {
+  it.each([true, false])('distingue os símbolos fixos dos automáticos entre modos diferentes (por nível na origem: %s)', byLevel => {
     const origin = open('<ol><li><p>Pai</p><ol start="7"><li><p>Ramo</p><ul>' +
       '<li><p>Filho</p></li><li data-marker-style="hollow-spade"><p>Folha</p></li></ul></li></ol></li></ol>',
       () => byLevel)
     const target = open('<p></p>', () => !byLevel)
     const visible = byLevel ? ['g.', '▪', '♤'] : ['7.', '•', '♤']
     expect(labels(origin).slice(1)).toEqual(visible)
-    clipboard(target, 'paste', copyLines(origin, 'Ramo', 'Folha'))
-    expect(labels(target)).toEqual(visible)
+    const data = copyLines(origin, 'Ramo', 'Folha')
+    // Native drag and templates consume the slice directly, before HTML paste.
+    const { slice } = origin.view.serializeForClipboard(origin.state.selection.content())
+    expect(slice.content.firstChild!.firstChild!.attrs.markerStyle).toBe(byLevel ? 'lower-alpha' : 'decimal')
+    clipboard(target, 'paste', data)
+    expect(labels(target)).toEqual(byLevel ? ['7.', '•', '♤'] : ['g.', '▪', '♤'])
+    const exact = open('<p></p>', () => !byLevel)
+    pasteWith(exact, data, {})
+    expect(labels(exact)).toEqual(visible)
+  })
+
+  it('distingue escolhas manuais idênticas ao padrão e conserva tarefas após reabrir', () => {
+    const source = open('<ul><li><p>Auto</p></li><li data-marker-style="disc"><p>Fixo</p></li></ul>' +
+      '<ol><li data-task-checked="true"><p>Feita</p></li><li data-marker-style="decimal"><p>Manual</p></li></ol>')
+    const target = open('<p data-indent="1"></p>')
+    expect(labels(source)).toEqual(['•', '•', '1.', '2.'])
+    clipboard(target, 'paste', copyLines(source, 'Auto', 'Manual'))
+    const pasted = target.state.doc
+    expect(labels(target)).toEqual(['◦', '•', 'a.', '2.'])
+    expect(target.state.doc.resolve(position(target, 'Feita')).node(-1).attrs.taskChecked).toBe(true)
+    const markdown = serializeMarkdown(pasted)
+    expect(markdown).not.toContain('data-outline-markers')
+    expect(target.schema.nodeFromJSON(parseMarkdown(markdown)).eq(pasted)).toBe(true)
+  })
+
+  it('continua a numeração no destino sem confundir o meio de uma lista com um reinício manual', () => {
+    const source = open('<ol start="8"><li><p>Omitido</p></li><li><p>Ramo</p><ol start="7"><li><p>Filho</p></li>' +
+      '<li><p>Irmão</p></li></ol></li><li><p>Final</p></li></ol>')
+    const data = copyLines(source, 'Ramo', 'Final')
+    const target = open('<ol start="3"><li data-item-indent="1"><p>Anterior</p></li></ol><p data-indent="1"></p>')
+    target.commands.setTextSelection(position(target, ''))
+    const before = target.state.doc
+    clipboard(target, 'paste', data)
+    expect(labels(target)).toEqual(['c.', 'd.', 'vii.', 'viii.', 'e.'])
+    expect(runEditorAction(target, 'undo')).toBe(true)
+    expect(target.state.doc.eq(before)).toBe(true)
+    pasteWith(target, data, {})
+    expect(labels(target)).toEqual(['c.', '9.', 'g.', 'h.', '10.'])
+  })
+
+  it('distingue uma continuação entre listas separadas de um reinício manual', () => {
+    const source = open('<ol><li><p>A</p></li></ol><p data-indent="2">Detalhe</p>' +
+      '<ol start="2"><li><p>B</p></li></ol><ol start="8"><li><p>Reinício</p></li></ol>')
+    const target = open('<ol start="5"><li><p>Antes</p></li></ol><p></p>')
+    target.commands.setTextSelection(position(target, ''))
+    clipboard(target, 'paste', copyLines(source, 'A', 'Reinício'))
+    expect(labels(target)).toEqual(['5.', '6.', '7.', '8.'])
+  })
+
+  it('limita a soma pelo descendente mais fundo sem comprimir o ramo', () => {
+    const source = open('<p data-indent="2">Raiz</p><p data-indent="14">Filho</p>')
+    const target = open('<p data-indent="4"></p>')
+    clipboard(target, 'paste', copyLines(source, 'Raiz', 'Filho'))
+    expect(['Raiz', 'Filho'].map(text => textLevel(target, text))).toEqual([4, 16])
+  })
+
+  it.each(['', 'mm', 'a.a'])('preserva marcadores de cópias antigas ou com indicação incompatível "%s"', flags => {
+    const source = open('<ul><li><p>Fonte</p></li></ul>')
+    const data = copyLines(source, 'Fonte', 'Fonte')
+    const html = data.get('text/html')!
+    data.set('text/html', html.replace('data-outline-markers="a"', flags ? 'data-outline-markers="' + flags + '"' : ''))
+    const target = open('<p data-indent="2"></p>')
+    clipboard(target, 'paste', data)
+    expect(textLevel(target, 'Fonte')).toBe(3)
+    expect(labels(target)).toEqual(['•'])
   })
 
   it('conserva todos os níveis de uma hierarquia copiada que já excede o teto', () => {
@@ -765,22 +830,156 @@ describe('colagem de hierarquias', () => {
     target.commands.setTextSelection(position(target, ''))
     const start = markerLevel(target.state.selection.$from)
     clipboard(target, 'paste', data)
-    expect(labels(target)).toEqual(['•', ...labels(origin).slice(2, 4), '•'])
+    expect(labels(target)).toEqual(['•', 'i.', '▫', '•'])
     expect(target.view.dom.querySelector('strong')?.textContent).toBe('Ramo')
-    for (const [text, level] of [['Ramo', start], ['Folha', start + 1]] as const) {
+    for (const [text, level] of [['Ramo', start + 1], ['Folha', start + 2]] as const) {
       expect(markerLevel(target.state.doc.resolve(position(target, text)))).toBe(level)
     }
     expect(target.state.doc.textContent).toBe('DestinoRamoFolhaFim')
   })
 
-  it('mantém o nível de parágrafos recuados e preserva o título', () => {
+  it('soma o recuo aos parágrafos e preserva o nível do título', () => {
     const origin = open('<h2 data-indent="3">Tema</h2><p data-indent="5">Detalhe</p>')
     const target = open('<p data-indent="1"></p>')
     clipboard(target, 'paste', copyLines(origin, 'Tema', 'Detalhe'))
     const first = target.state.doc.resolve(position(target, 'Tema')).parent
     const second = target.state.doc.resolve(position(target, 'Detalhe')).parent
     expect([first.type.name, first.attrs.level, first.attrs.indent, second.attrs.indent])
-      .toEqual(['heading', 2, 3, 5])
+      .toEqual(['heading', 2, 4, 6])
+  })
+
+  it.each([false, true])('cola o título fechado com seu marcador mesmo selecionando só o texto visível, inversa %s', reverse => {
+    const origin = open('<ol><li data-item-indent="1"><h1>Tema</h1></li></ol><p data-indent="3">Corpo</p>')
+    setHeadingFolds(origin.view, 'all', true)
+    const { doc, tr } = origin.state
+    const start = position(origin, 'Tema')
+    const a = doc.resolve(start), b = doc.resolve(start + 4)
+    const text = { marker: false, task: false, indent: false }
+    origin.view.dispatch(tr.setSelection(reverse
+      ? new MarkerTextSelection(b, a, undefined, text)
+      : new MarkerTextSelection(a, b, text)))
+    const data = new Map<string, string>()
+    clipboard(origin, 'copy', data)
+    const target = open('<p data-indent="4"></p>')
+    clipboard(target, 'paste', data)
+    expect(target.view.dom.querySelector('ol li h1')?.textContent).toBe('Tema')
+    expect(readHeadingFolds(target.state)).toEqual([position(target, 'Tema') - 1])
+    expect(textLevel(target, 'Tema')).toBe(6)
+    expect(textLevel(target, 'Corpo')).toBe(7)
+  })
+
+  it.each([false, true])('soma as mesmas colunas aos títulos com texto entre eles e linhas extras, inversa %s', reverse => {
+    const origin = open('<p>Antes</p><h1 data-indent="2">Tema</h1><p data-indent="2">Texto</p>' +
+      '<h2 data-indent="3">Parte</h2><p data-indent="4">Detalhe</p><p></p><p></p><h1>Fim</h1>')
+    setHeadingFolds(origin.view, 'all', true)
+    const { doc, tr } = origin.state
+    const from = position(origin, 'Antes'), to = position(origin, '') + 2
+    origin.view.dispatch(tr.setSelection(TextSelection.create(doc, reverse ? to : from, reverse ? from : to)))
+    const data = new Map<string, string>()
+    clipboard(origin, 'copy', data)
+    const target = open('<p data-indent="4"></p>')
+    clipboard(target, 'paste', data)
+    expect(target.state.doc.content.content.map(n => [n.type.name, n.attrs.indent, n.textContent])).toEqual([
+      ['paragraph', 4, 'Antes'], ['heading', 6, 'Tema'], ['paragraph', 6, 'Texto'],
+      ['heading', 7, 'Parte'], ['paragraph', 8, 'Detalhe'], ['paragraph', 4, ''],
+    ])
+    expect(readHeadingFolds(target.state)).toEqual([position(target, 'Tema') - 1, position(target, 'Parte') - 1])
+  })
+
+  it.each([
+    '<hr>',
+    '<blockquote><p>Trecho</p></blockquote>',
+    '<table><tr><td>Um</td><td>Dois</td></tr></table>',
+    '<ul><li><p>Folha</p></li></ul>',
+  ])('colar a seção terminada em %s mantém o parágrafo seguinte fora dela', tail => {
+    const origin = open('<h1>Plano</h1><p>Corpo</p>' + tail + '<h1>Fim</h1>')
+    setHeadingFolds(origin.view, 'all', true)
+    const data = copyLines(origin, 'Plano', 'Plano')
+    const target = open('<p data-indent="2"></p><p>Vizinho</p>')
+    clipboard(target, 'paste', data)
+    expect(target.state.doc.textContent).toBe(origin.state.doc.textContent.replace('Fim', 'Vizinho'))
+    expect(target.view.dom.querySelector(tail.slice(1, tail.indexOf('>')))).not.toBeNull()
+    expect(readHeadingFolds(target.state)).toEqual([0])
+    expect(headingSectionEnd(target.state, 0)).toBe(position(target, 'Vizinho') - 1)
+    expect(target.state.selection.head).toBe(position(target, 'Plano') + 5)
+    expect(serializeMarkdown(target.state.doc)).not.toContain('data-outline-folds')
+  })
+
+  it.each(['<hr>', '<h2></h2>', '<table><tr><td>A</td><td></td></tr></table>'])(
+    'recortar um título numerado até %s adapta o número e mantém o objeto na seção', tail => {
+      const source = open('<ol><li><h1>Plano</h1></li></ol><p>Texto</p>' + tail + '<h1>Final</h1>')
+      setHeadingFolds(source.view, 1, true)
+      source.commands.setTextSelection({ from: position(source, 'Plano'), to: position(source, 'Plano') + 5 })
+      const { data } = menuCut(source)
+      expect(source.state.doc.textContent).toBe('Final')
+      expect(data.get('text/plain')).toMatch(/^1\. Plano/)
+      const target = open('<p data-indent="1"></p><p>Vizinho</p>')
+      clipboard(target, 'paste', data)
+      expect(labels(target)).toEqual(['a.'])
+      expect(target.view.dom.querySelector(tail.slice(1, tail.indexOf('>')))).not.toBeNull()
+      const header = position(target, 'Plano') - 1
+      expect(readHeadingFolds(target.state)).toEqual([header])
+      expect(headingSectionEnd(target.state, header)).toBe(position(target, 'Vizinho') - 1)
+    })
+
+  it.each([
+    ['<blockquote>', '</blockquote>'],
+    ['<table><tr><td>', '</td></tr></table>'],
+    ['<ul><li>', '</li></ul>'],
+  ])('preserva os dois níveis ao copiar o título dentro de %s', (start, end) => {
+    const source = open(start + '<h2>Plano</h2><h3>Parte</h3><p>Texto</p>' + end)
+    setHeadingFolds(source.view, 'all', true)
+    const target = open('<p></p><p>Vizinho</p>')
+    clipboard(target, 'paste', copyLines(source, 'Plano', 'Plano'))
+    expect(readHeadingFolds(target.state)).toEqual([position(target, 'Plano') - 1, position(target, 'Parte') - 1])
+    expect(target.view.dom.querySelector('.heading-fold-hidden')?.textContent).toBe('Parte')
+    expect(target.view.dom.lastElementChild?.classList.contains('heading-fold-hidden')).toBe(false)
+  })
+
+  it('recortar a última seção deixa o cursor no título visível anterior e preserva os dois estados ao desfazer', () => {
+    const source = open('<h2>Antes</h2><p>Um</p><h2>Última</h2><p>Dois</p>')
+    setHeadingFolds(source.view, 'all', true)
+    const previous = readHeadingFolds(source.state)
+    source.commands.setTextSelection({ from: position(source, 'Última'), to: position(source, 'Última') + 6 })
+    const { data } = menuCut(source)
+    expect(source.state.doc.textContent).toBe('AntesUm')
+    expect(readHeadingFolds(source.state)).toEqual([0])
+    expect(source.state.selection.head).toBe(position(source, 'Antes') + 5)
+    expect(source.commands.undo()).toBe(true)
+    expect(readHeadingFolds(source.state)).toEqual(previous)
+    const target = open('<p data-indent="4"></p><p>Vizinho</p>')
+    pasteWith(target, data, {})
+    expect(readHeadingFolds(target.state)).toEqual([0])
+    expect(textLevel(target, 'Última')).toBe(0)
+    expect(headingSectionEnd(target.state, 0)).toBe(position(target, 'Vizinho') - 1)
+  })
+
+  it('cola trechos internos fechados de forma independente sem alterar o texto simples', () => {
+    const id = 'b9eae600-8fa9-4666-a3f1-ce878bb942fe'
+    const source = open('<h1>Plano</h1><p data-fold-group="' + id + '">Parte</p><p data-fold-group="' + id + '">Texto</p>')
+    restoreHeadingFolds(source.view, [0, position(source, 'Parte') - 1])
+    const data = copyLines(source, 'Plano', 'Plano')
+    expect(data.get('text/plain')!.split(/\n+/)).toEqual(['Plano', 'Parte', 'Texto'])
+    const target = open('<p></p><p>Vizinho</p>')
+    clipboard(target, 'paste', data)
+    expect(readHeadingFolds(target.state)).toEqual([0, position(target, 'Parte') - 1])
+    expect(target.state.doc.child(1).attrs.foldGroup).not.toBe(id)
+    restoreHeadingFolds(target.view, [position(target, 'Parte') - 1])
+    expect(target.view.dom.querySelector('.heading-fold-hidden')?.textContent).toBe('Texto')
+  })
+
+  it('ignora os limites de recolhimento incompatíveis com a seleção colada', () => {
+    const source = open('<h1>Plano</h1><p>Texto</p>')
+    setHeadingFolds(source.view, 'all', true)
+    const data = copyLines(source, 'Plano', 'Plano')
+    expect(data.get('text/html')).toContain('data-outline-folds')
+    for (const value of ['2.h0-4', '2.l0-2', '2.h0-1', '2.h0-2.xxx', '1.h0-2']) {
+      const target = open('<p></p><p>Vizinho</p>')
+      const html = data.get('text/html')!.replace(/data-outline-folds="[^"]+"/, 'data-outline-folds="' + value + '"')
+      clipboard(target, 'paste', new Map([...data, ['text/html', html]]))
+      expect(readHeadingFolds(target.state)).toEqual([])
+      expect(target.state.doc.textContent).toBe('PlanoTextoVizinho')
+    }
   })
 
   it('usa o nível indicado pelo marcador de continuação após Enter e Tab', () => {
@@ -808,6 +1007,29 @@ describe('colagem de hierarquias', () => {
     expect(target.view.dom.querySelector('[data-pending-marker]')?.getAttribute('data-pending-marker')).toBe('8.')
     clipboard(target, 'paste', copyLines(origin, 'Ramo', 'Filho'))
     expect(labels(target)).toEqual(['7.', '•', '◦', '8.'])
+  })
+
+  it.each([true, false])('continua a sequência de Enter com filhos e respeita renumeração posterior %s', following => {
+    const origin = open('<ol><li><p>Ramo</p><ol><li><p>Filho</p></li></ol></li><li><p>Fim</p></li></ol>')
+    const target = open('<ol start="7"><li><p>Antes</p></li><li><p>Depois</p></li></ol>' +
+      '<ol start="20"><li><p>Reinício</p></li></ol>', undefined, () => following)
+    target.commands.setTextSelection(position(target, 'Antes') + 'Antes'.length)
+    target.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    clipboard(target, 'paste', copyLines(origin, 'Ramo', 'Fim'))
+    expect(labels(target)).toEqual(['7.', '8.', 'a.', '9.', following ? '10.' : '8.', '20.'])
+  })
+
+  it.each([true, false])('desconta o número já ocupado pela linha vazia ao renumerar os irmãos %s', following => {
+    const source = open('<ol><li><p>X</p></li><li><p>Y</p></li></ol>')
+    const target = open('<ol><li><p>A</p></li><li><p></p></li><li><p>C</p></li><li><p>D</p></li></ol>' +
+      '<ol start="10"><li><p>Independente</p></li></ol>', undefined, () => following)
+    target.commands.setTextSelection(position(target, ''))
+    const before = target.state.doc
+    clipboard(target, 'paste', copyLines(source, 'X', 'Y'))
+    expect(labels(target)).toEqual(['1.', '2.', '3.', following ? '4.' : '3.', following ? '5.' : '4.', '10.'])
+    expect(target.state.selection.head).toBe(position(target, 'Y') + 1)
+    expect(runEditorAction(target, 'undo')).toBe(true)
+    expect(target.state.doc.eq(before)).toBe(true)
   })
 
   it('cola apenas os caracteres de uma seleção parcial de texto numerado', () => {
@@ -838,8 +1060,8 @@ describe('colagem de hierarquias', () => {
       .toEqual(['meço', 'Interna', 'Fin'])
     expect(target.view.dom.querySelector('strong')?.textContent).toBe('meço')
     expect(target.view.dom.querySelector('em')?.textContent).toBe('Fin')
-    expect(labels(target)).toEqual([labels(origin)[2]])
-    expect(['meço', 'Interna', 'Fin'].map(text => textLevel(target, text))).toEqual([0, 2, 0])
+    expect(labels(target)).toEqual(['♢'])
+    expect(['meço', 'Interna', 'Fin'].map(text => textLevel(target, text))).toEqual([4, 6, 4])
   })
 
   it('copia o recuo de uma linha inteira de prosa e exclui o recuo de um trecho dela', () => {
@@ -916,7 +1138,7 @@ describe('colagem de hierarquias', () => {
       for (const level of [0, 2]) {
         const target = open('<p data-indent="' + level + '"></p>')
         clipboard(target, 'paste', data)
-        expect(textLevel(target, 'Tarefa')).toBe(keep ? sourceLevel : 1)
+        expect(textLevel(target, 'Tarefa')).toBe(level + (keep ? sourceLevel : 1))
       }
     }
     // A hidden numeric marker does not need to be included to copy the indent.

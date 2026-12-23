@@ -34,7 +34,7 @@ function rows(editor: Locator, names: string[]) {
   }, names)
 }
 
-test('cola uma seleção hierárquica de outra página com seus recuos e marcadores de origem', async ({ page }) => {
+test('cola uma hierarquia de outra página somando três recuos e preservando marcadores manuais', async ({ page }) => {
   const destinationId = await page.evaluate(async source => {
     const api = window.desktop
     const current = (await api.preferences()).lastPageId!
@@ -85,7 +85,7 @@ test('cola uma seleção hierárquica de outra página com seus recuos e marcado
     await expect(editor.locator('p')).toHaveText(['Referência', 'Destino', ...names])
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     const pasted = await rows(editor, names)
-    expect(pasted.map(row => row.marker)).toEqual(original.map(row => row.marker))
+    expect(pasted.map(row => row.marker)).toEqual(['H.', '♢', '3.', 'I.'])
     expect(pasted.map(row => row.ancestors)).toEqual(original.map(row => row.ancestors))
     const styled = editor.locator('p').filter({ hasText: /^Filho$/ })
     for (const tag of ['strong', 'em', 's', 'u']) await expect(styled.locator(tag)).toHaveText('Filho')
@@ -94,8 +94,9 @@ test('cola uma seleção hierárquica de outra página com seus recuos e marcado
     await expect(span).toHaveCSS('font-family', 'Georgia')
     await expect(span).toHaveCSS('font-size', '24px')
     await expect(span).toHaveCSS('color', 'rgb(170, 51, 85)')
+    const step = await editor.evaluate(root => parseFloat(getComputedStyle(root).getPropertyValue('--folio-line-step')))
     for (const [i, row] of pasted.entries()) {
-      expect(Math.abs(row.left - original[i].left), row.text).toBeLessThan(1)
+      expect(Math.abs(row.left - original[i].left - 3 * step), row.text).toBeLessThan(1)
     }
   }
   await verify()

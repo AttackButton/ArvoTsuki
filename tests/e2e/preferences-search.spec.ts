@@ -46,12 +46,12 @@ test('links distinguem destinos nos dois temas e preservam o Markdown ao ajustar
   const count = dialog.getByLabel('Mostrar contagem de links')
   const web = dialog.getByRole('checkbox', { name: 'Converter endereços da web em links automaticamente' })
   await expect(explicit).toBeChecked()
-  await expect(prose).toBeChecked()
+  await expect(prose).not.toBeChecked()
   await expect(count).toBeChecked()
   await expect(web).toBeChecked()
   await expect(web).toHaveAccessibleDescription(/Ao digitar.*http:.*https:.*Ao colar texto.*www\..*Links já formatados/)
   await web.uncheck()
-  await prose.uncheck()
+  await prose.check()
   await count.uncheck()
   await dialog.getByLabel('Links internos', { exact: true }).evaluate(input => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -67,7 +67,7 @@ test('links distinguem destinos nos dois temas e preservam o Markdown ao ajustar
   await page.reload()
   await openPreferences(page)
   await expect(explicit).toBeChecked()
-  await expect(prose).not.toBeChecked()
+  await expect(prose).toBeChecked()
   await expect(count).not.toBeChecked()
   await expect(web).not.toBeChecked()
   expect(await page.evaluate(async id => (await window.desktop.readPage(id)).revision, initial.id)).toBe(initial.revision)
