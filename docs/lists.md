@@ -6,6 +6,36 @@ Press **Ctrl+.** to toggle a bullet or **Ctrl+;** to toggle numbering. To move t
 
 ArvoTsuki uses Tiptap’s `bulletList`, `orderedList` and `taskList` nodes. Each numbered list keeps its own `start` value. A nested list belongs to the item above it. The editor uses this tree, the starting value and each line’s indent to work out which marker to display.
 
+## Collapse a branch
+
+Enable **Tools → Preferences → Expand or collapse lists and passages**. This option is off by default. If the item is a heading, it follows **Expand or collapse headings**, which is on by default. Hover over a line to see the arrow for an open branch. The arrow stays visible when the branch is collapsed.
+
+Click **▾** to the left of a bullet or number to hide its descendants. Click **▸** to show them again. When the arrow has focus, **Enter** and **Space** also toggle the branch.
+
+For example, collapse **a. Steps** and then **9. Plan**. **10. Delivery** keeps its number. Reopen the note and expand **Plan**. Both **a. Steps** and **b. Deadline** reappear, with **Steps** still collapsed.
+
+- A branch includes continuation lines and deeper indents. A blank line or a marker at the same or a shallower indent ends it. Lists in quotes and table cells have separate boundaries.
+- If collapsing a branch would hide the caret, it moves to the end of the visible item. Press **Delete** there or **Backspace** at the start of the following line to reveal the contents before joining lines.
+- **Ctrl+T** selects the visible item. Press it again to include the whole branch. If the branch is collapsed, **Ctrl+C** includes its subitems as soon as you select the entire first line. **Shift+arrow keys** select across the branch without expanding it.
+- **Ctrl+X** cuts the whole branch without expanding it. Nested branches keep their folds when you paste in the same note or another one.
+- If you select the entire first line or include hidden lines, typing expands the branch and inserts text before the original. To delete or paste over it, check the selection after the branch opens and repeat the command. [Edit collapsed content](manual.md#edit-and-move-collapsed-content)
+- **Ctrl+F** expands the branches leading to the match. Heading level commands preserve the state of list items.
+- The library remembers collapsed branches for each note revision. Collapsing a branch preserves the Markdown, numbering and edit history.
+
+## Prevent leading spaces
+
+In **Tools → Preferences**, search for **Prevent leading spaces**. All three options are off by default. You can enable any combination.
+
+- **Headings** applies to levels 1 through 6 in the note body.
+- **Bulleted items** applies to the text after a bullet.
+- **Numbered items** includes numbers, letters and Roman numerals such as `1.`, `a.` and `IX.`.
+
+If a heading is also a list item, enabling either option is enough. For example, if you enable only **Numbered items**, the rule applies to the heading **1. Plan**. A heading without a marker still accepts leading spaces.
+
+With the option enabled, the editor ignores spaces typed at the start of the text. It also removes leading spaces when you paste, convert the line to a heading or list item, or edit its text, even at the end of the line. **Ctrl+Z** undoes the edit and restores the original spaces. Indentation, tabs, the configured gap after the marker and spaces between words stay intact.
+
+Enabling the option, opening a note or saving it leaves existing text intact. If you edit only the second item in an old list, the first and third items keep their leading spaces.
+
 ## Commands
 
 With the cursor on a line, a list command toggles the marker on that line. You can mark lines separately after a break inserted with **Shift+Enter**, pasted with text or read from Markdown, even inside a numbered item. A long line that wraps to fit the note keeps a single marker.
@@ -18,13 +48,21 @@ The toolbar and keyboard both call `runEditorAction` in `src/editor/shortcuts.ts
 
 Select several complete list lines and press **Ctrl+X** or choose **Edit → Cut** to copy the hierarchy and remove those lines and their selected markers. **Delete** and **Backspace** remove them without copying. Subitems and continuation lines outside the selection keep their indents. **Ctrl+Z** brings everything back in one step.
 
-At the start of a numbered or bulleted item, the first **Backspace** removes the marker. The text and subitems stay in their columns, even on an empty item. Turning off the marker with its button or shortcut does the same.
+At the start of a numbered or bulleted heading, the first **Backspace** removes the marker and keeps the heading style and text position. The second shows the `#` signs for the current level with no space before the text, as in `##Plan` for **Heading 2**. If the heading has no marker, the first press opens the preview.
+
+In the preview, type `#` to add a sign, up to six, or press **Backspace** to remove one. **Space** confirms the level. **Esc** or **Ctrl+Z** cancels the preview. Removing the last `#` immediately converts the heading to a paragraph. Only then do further presses of **Backspace** reduce the indent and, at the margin, join the text to the previous line.
+
+This sequence applies only to **Backspace**. Applying **Heading 1** or **Paragraph**, for example, keeps the number or bullet. Changing or removing the marker keeps the text style.
+
+When you remove a number or bullet with the list button, its shortcut or the marker’s context menu, the paragraph or heading returns to its original indent. A line that started at the margin returns there. Subitems, continuations and other items at the same level stay in their columns.
+
+At the start of a numbered or bulleted paragraph, the first **Backspace** removes the marker. The text and subitems stay in their columns, even on an empty item.
 
 With **Update numbering of subsequent items** enabled, removing a number or indenting the item lets the next sibling take its place. For example, start with `a.` through `h.` and press **Tab** on `f.`. If it becomes the first subitem of `e.`, its marker changes to `i.` in the default per-level style. The next two items become `f.` and `g.`. If you just remove the marker instead, the line loses its number and the next two items still become `f.` and `g.`.
 
 Renumbering affects siblings of the same format and level, including empty items. It skips over subitems and respects numbering restarts. **Shift+Tab** brings the item into the sequence at the destination level. With the setting off, other items keep their numbers.
 
-At the start of a line without a marker, each **Backspace** reduces the indent by one level. This works immediately after you remove a marker or when you return to the line after reopening the note. **Include subitems** controls whether children move too. **Shift+Tab** also reduces the indent on lines that still have markers.
+At the start of a paragraph without a marker, each **Backspace** reduces the indent by one level. This works immediately after you remove a marker or when you return to the line after reopening the note. **Include subitems** controls whether children move too. **Shift+Tab** also reduces the indent on lines that still have markers.
 
 At the left margin, the next **Backspace** removes one line break. The text joins the line directly above, leaving the cursor between the two parts. If the previous line is empty, the cursor goes to its start, keeping its indent.
 
@@ -32,7 +70,7 @@ At the left margin, the next **Backspace** removes one line break. The text join
 
 - At the end of a line, **Delete** removes the next blank line, including its spaces and indentation. Each press removes one blank line, keeps the cursor in place and dismisses the marker suggestion. This also works for blank lines created with **Shift+Enter**.
 - On an empty line just above a marked item, **Delete** brings the item up to the cursor’s indent. It keeps its bullet, task box or number format. If a matching number sequence runs right up to the destination at the same indent, the item continues it. For example, an `8.` brought up after `3.` becomes `4.`. The automatic numbering preference controls the remaining items.
-- At the end of a line containing text or spaces, **Delete** pulls up the next item’s text and removes its marker. The cursor stays at the join, after any spaces you typed. Following lines, including the subitems of the line that moved up, keep their indents. **Ctrl+Z** undoes the join in one step.
+- At the end of a line containing text or spaces, **Delete** pulls up the next item’s text and removes its marker. If the next line is a heading, its text takes on the style and marker of the line above. Words keep any bold or italic formatting applied to them. The cursor stays at the join, after any spaces you typed. Following lines, including the subitems of the line that moved up, keep their indents. **Ctrl+Z** undoes the join in one step.
 
 **Select separate lines and words**
 
@@ -103,7 +141,9 @@ When the parent has its own indent, **Shift+Tab** preserves the inherited margin
 
 Paragraphs and headings store indentation as a nonnegative integer. **Shift+Tab** subtracts one, down to zero. Each step is `4ch` in CSS, based on the width of the digit zero in the editor font. The Markdown codec stores it as `data-indent` in the block’s HTML. The cursor stays at the same character offset from the start of the paragraph.
 
-The editor lets you indent to level 16. A paragraph on the left margin is at level zero. Ordinary list text starts at level one. With **Include subitems** on, the deepest descendant sets the limit for the branch. If any line would reach level 17, the whole branch stays in place and a message at the bottom explains the limit. You can still edit older notes with deeper indents and bring them back with **Shift+Tab**.
+The editor lets you indent to level 16. A paragraph on the left margin is at level zero. Ordinary list text starts at level one. The limit applies to every line moving together, including hidden descendants. If any line would reach level 17, the whole branch stays in place and a message at the bottom explains the limit. You can still edit older notes with deeper indents and bring them back with **Shift+Tab**.
+
+In a collapsed section, list or passage, **Tab** and **Alt+→** also check the space available for the heading or first visible line. Hidden text can wrap onto several lines when you expand the content.
 
 Even in a narrow note, items keep enough space for about 24 characters. A horizontal scrollbar appears if an item needs more room and disappears once you reduce the indent or widen the note enough. Ordinary text still wraps, and you can scroll along long lines of code. Visual wrapping adds no line breaks to Markdown.
 
@@ -131,7 +171,7 @@ If you type or paste a recognized marker at the start of the text, the editor us
 - With a suggestion visible, **Enter** at the beginning, in the middle or on an empty line dismisses the marker and leaves the cursor in the same column. **Backspace** at the start does the same.
 - Each subsequent press of either key reduces the indent by one level. When you reach a level with a reference marker, a suggestion appears again. Accept it or press again to continue moving left. At the left margin, **Enter** resumes breaking the line and **Backspace** at the start resumes joining it to the previous line.
 
-On a line without a marker, **Backspace** at the start, **Tab** and **Shift+Tab** can also pick up a marker from an earlier line. When you return to the level of an item numbered `7.`, for instance, you may see `8.` even with subitems in between. If the reference is a parent, the first child starts with the style for that level, such as `a.` in the default style. A blank line or a less indented paragraph without a marker ends the search. Undoing or redoing the indent change restores the suggestion for the corresponding level.
+In a paragraph without a marker, **Backspace** at the start, **Tab** and **Shift+Tab** can also pick up a marker from an earlier line. When you return to the level of an item numbered `7.`, for instance, you may see `8.` even with subitems in between. If the reference is a parent, the first child starts with the style for that level, such as `a.` in the default style. A blank line or a less indented paragraph without a marker ends the search. Undoing or redoing the indent change restores the suggestion for the corresponding level.
 
 On an empty item with a marker already in place, **Enter** reduces local indentation, moves up one structural level or, at the outermost level, ends the list and leaves a plain paragraph. **Shift+Enter** inserts a `hardBreak` within the text. These operations use ProseMirror transactions and go into the editor’s undo history.
 
@@ -165,7 +205,11 @@ When you copy multiple ranges with **Ctrl+C** or the menu, they follow the order
 
 When pasting from other editors, ArvoTsuki recognizes Markdown tasks and HTML lists that identify checkboxes and their state, including inside tables. **Ctrl+Shift+V** keeps the clipboard text literal.
 
-Within one note or across notes, **Ctrl+V**, **Paste** at the top of the right-click menu and **Paste as copied** preserve the structure you copied in ArvoTsuki. The block keeps its original indents, even on an empty indented line. The lines retain the numbers, bullet symbols and task states included in the copy. Words keep highlighting, underlining, strikethrough, bold, italics, color, font family and size.
+After copying or cutting an outline in ArvoTsuki, place the cursor on an empty line in the same note or another one. **Ctrl+V** and **Paste** add that line's indent to each line of the outline. For example, pasting a parent at level 2 and its child at level 3 on a line with 4 indents moves them to levels 6 and 7. If a descendant would exceed level 16, the whole outline moves only as far as it fits. Tables keep their own indentation.
+
+Automatic markers follow the destination level and your marker preferences. Numbering continues a compatible sequence or starts at 1. Manual marker choices, explicit numbering restarts, task states and text formatting are preserved.
+
+To keep the original indentation and markers, right-click and choose **Paste options → Paste as copied**. In the example above, the parent and child stay at levels 2 and 3. **Match cursor indentation** places them at levels 4 and 5.
 
 Paste a hierarchy in the middle of a paragraph and it goes between the two parts of the text. At the end of a line with subitems, the block goes before them. The subitems keep their indents. The cursor ends up at the end of the pasted passage. You can still copy part of a word and paste it into a sentence.
 
@@ -187,11 +231,11 @@ Under **Customize…**, select what to keep. The preview represents objects with
 
 ## Include subitems
 
-The **Include subitems** checkbox beside the indent buttons starts checked. **Tab**, **Shift+Tab**, **Alt+→**, **Alt+←** and the indent buttons all use its current setting.
+The **Include subitems** checkbox beside the indent buttons starts checked. **Tab**, **Shift+Tab**, **Alt+→**, **Alt+←** and the indent buttons use its current setting for expanded branches. In a collapsed branch or passage, hidden lines always move with the first line.
 
 **With the box checked**, changing the indent of the first line moves its descendants up to the end of the branch or the first blank line. A series of more deeply indented paragraphs can belong to a branch even if Markdown stores them outside the list. The first line can have a number, bullet, text or media. To compare independent lines, the editor uses the marker column for list items and the text margin for paragraphs. The sequence ends when a line returns to the branch’s starting margin or farther left.
 
-**With the box unchecked** and the cursor on one line, changing the indent of an item with children or continuation lines moves just the first line and its marker. Children keep their positions, parents, order and task states. Numbering follows the visible indent according to the automatic renumbering preference.
+**With the box unchecked** and the cursor on an expanded item, changing the indent moves just the first line and its marker. Children keep their positions, parents, order and task states. Numbering follows the visible indent according to the automatic renumbering preference.
 
 ArvoTsuki stores this relative adjustment in the item’s `data-line-indent` HTML attribute. Positive values move the line to the right, negative values back toward the starting margin. The display respects that margin even if you later move the group.
 
@@ -243,9 +287,13 @@ With the cursor in the text, choosing a number sequence or symbol from the butto
 
 The default gap between a marker and its text is 0.20 cm. Numbers and bullets share the same gap and can align left or right within their column. Right alignment, the default, puts the punctuation near the start of the text. Very long numbers written out in words get their own line to leave room for writing.
 
-The editor intercepts a space typed at the start of an item’s first paragraph. Spaces within the text remain editable. When saving Markdown, ArvoTsuki calculates indentation from the tree.
+The editor ignores leading spaces only when the corresponding option is enabled under **Prevent leading spaces**. Spaces between words remain editable. When saving Markdown, ArvoTsuki calculates indentation from the tree.
 
 Toggling a marker keeps the same line spacing across paragraphs and list items. A heading can be the first block of an item and keeps its level and size. Changing the horizontal indent can shift the point where a long line wraps.
+
+The marker scales with the heading. Numbers align with the first line’s baseline and bullets sit at the vertical center of its capital letters. Switching back to **Paragraph** restores the usual marker size.
+
+When an item contains only an image, a video, audio or file card, or a formula, the marker sits halfway down the content. Tables, PDF panels and website panels keep their existing alignment.
 
 ## Tests
 
@@ -290,8 +338,10 @@ Hover briefly over an image, other media, a table, a document, a website or a co
 
 - Drag up or down past the neighboring line to move vertically. Each blank paragraph counts as a step, even with a tall table. Drag sideways to change the indent level or diagonally to move and indent together.
 - Resizing an object moves the handle with it. When you select multiple lines of text or media, the handle appears near the group’s top-right corner, taking each line’s indent into account. If space is tight on the right, the handle sits above the selection inside the note.
-- Dragging a media item by its handle moves just its line, even when it’s the first line of an item with several images. To move several media items together, click the first and **Shift+click** the last.
+- Dragging a media item by its handle moves just its line, even when it’s the first line of an item with several images. To move a whole range, click the first item and **Shift+click** the last. This includes any text and blank lines in between.
+- Use **Ctrl+click** to pick individual objects. If the selection covers consecutive whole lines, drag the group by the **Move selection** handle. If you skip a line, the handle is disabled. Press **Alt+↑** or **Alt+↓** to move just the selected lines.
 - An outline shows the size and indent of the object or media group. For a text selection, it covers the contents of all the lines that will move. The count tells you how many lines you’re dragging.
+- The handle reaches the free space down to the bottom margin of the note. If two blank lines follow your block and you move down three positions, the editor adds just one line when you drop it. Move back to either existing line before releasing or press **Esc** to avoid adding lines. On the keyboard, **Alt+↓** adds one line per step past the last line. **Alt+↑** stops at the top.
 - A horizontal guide appears above the outline as you move up or below it as you move down. Solid circles mark both ends. The guide spans the visible width of the note even for an indented object. Inside a cell it stays within the visible width of the cell. Return to the starting line and only the outline remains.
 
 **Scroll during a drag**
@@ -318,6 +368,8 @@ To hide the handles, clear **Show handles for moving blocks in the note** in **T
 
 ## Move blocks with the keyboard
 
+With the cursor on a collapsed heading, **Alt+↑** or **Alt+↓** moves the section one visible line at a time. Moving a collapsed H2 brings its H3 headings and their text along. You can stop between paragraphs and blank lines. When crossing a list, the editor keeps items with their children. In a collapsed list or passage, the shortcut moves the whole branch even when **Include subitems** is off.
+
 **Alt+↑** and **Alt+↓** let a line move past its own parent, another list, a paragraph or a heading while keeping its indent level. A single line moves past its neighbor. Two complete sibling branches at the same level can swap places as blocks. **Alt+↑** works regardless of the previous line’s indent.
 
 **What moves with the line?**
@@ -330,7 +382,7 @@ To move an exact range, select from its first line to its last. **Alt+↑** and 
 
 **Move several times in a row**
 
-Hold **Alt** to move the same block through several positions. If an unrelated line ends up directly below the block along the way, you can pass it with the next arrow press. Release **Alt** and press it again to start a new move with the descendants at the new position. You can alternate vertical and horizontal arrows while holding **Alt**. **Include subitems** controls whether children move with the horizontal arrows.
+Hold **Alt** to move the same block through several positions. If an unrelated line ends up directly below the block along the way, you can pass it with the next arrow press. Release **Alt** and press it again to start a new move with the descendants at the new position. You can alternate vertical and horizontal arrows while holding **Alt**. In expanded branches, **Include subitems** controls whether children move with the horizontal arrows.
 
 For example, take three lines with `abc` at level 1, `def` at level 3 and `ghi` at level 2. Press **Alt+↓** on `def` and `ghi` moves ahead of it. All three keep their levels. With an image selected, the same shortcut moves its whole line. You can move a video card that way too. A multiline selection keeps its direction and you can undo its move in one step.
 

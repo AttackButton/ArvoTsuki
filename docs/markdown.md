@@ -10,6 +10,8 @@ When you enable creation dates in Preferences, ArvoTsuki appends a line containi
 
 [Version history](manual.md#note-version-history) stores the Markdown body without the managed date line. Restoring a version uses the stored text directly, assigns a fresh UUID and applies the copy’s creation date according to current preferences. Previewing and comparing versions leave saved Markdown untouched.
 
+When you copy text from a paragraph or heading in the editor, its spaces are preserved. On paste, the [Prevent leading spaces](lists.md#prevent-leading-spaces) options can remove spaces at the start of the destination line. Indentation and spaces between words are preserved.
+
 ## Editable formats
 
 [Note width and position](manual.md#note-width-and-position) and line spacing are local reading preferences. New libraries start with a centered 700 px note and 1.60 line spacing. Resizing the note reflows text on screen. Saving preserves paragraph boundaries and explicit line breaks inserted with Shift+Enter.
@@ -53,9 +55,14 @@ Horizontal scrolling for deeply nested branches affects only the screen. It leav
 | Highlight color | `<mark style="background-color:#ffe082">text</mark>` |
 | Font, size and color | `<span style="font-family:Georgia;font-size:18pt;color:#664422">text</span>` |
 | Indentation and alignment | `<p data-indent="2" style="text-align:center">text</p>` and equivalent heading attributes. |
+| Collapsible passage | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Topic</p>` and the consecutive paragraphs with the same UUID, even without indentation. |
 | Indented list item without a preceding sibling | `<li data-item-indent="1"><p>Text</p></li>` inside a supported HTML list. |
 | Indenting only the first line of an item with descendants | `<li data-line-indent="1"><p>Topic</p><ul><li><p>Detail</p></li></ul></li>` inside a supported HTML list. |
 | Explicit empty paragraph | `<p></p>` |
+
+When you collapse a passage, its first paragraph stays visible. The file retains the text and formatting of every paragraph in the group. The library remembers which passages are closed. Other readers can display the full text even if they ignore `data-fold-group`.
+
+For headings, the library records each collapsed heading's position for that revision of the note and, when needed, the end of its hidden content. Text added between closed sections stays visible when you reopen the note. Markdown preserves explicit blank paragraphs and all text in reading order.
 
 Font names and sizes match the toolbar options. Text colors accept hexadecimal RGB. Highlights use the ten toolbar colors and seven soft OCR shades in the [allowed colors](../src/shared/highlights.ts). OCR uses the same `mark` element for paragraphs and cell text. **Remove highlight** keeps cell backgrounds and other formatting. Alignment can be `left`, `center`, `right` or `justify`. The `data-indent` attribute stores an integer number of visual steps. Other Markdown readers need explicit support to display this indentation.
 
@@ -92,6 +99,8 @@ When pasting HTML, column or cell widths and row heights can come from attribute
 The editor converts list markers into nested ProseMirror structures. Indentation in the file follows the parent marker’s width, including the change from 9 to 10. Each list owns its starting number. The reserved comment `<!-- notarium:list-boundary -->` separates adjacent independent lists where Markdown might merge them. Removing the marker from a multiblock item uses a restricted HTML wrapper, `<div data-notarium="unmarked-item">`, to keep the paragraph and descendants together until the next edit.
 
 When Backspace at the start of text removes a marker, the wrapper can retain the horizontal text position in `data-marker-gutter`, even for single-paragraph items. In `<div data-notarium="unmarked-item" data-marker-gutter="3.57 0.2"><p>Text</p></div>`, the marker column spans 3.57 em and the gap before the text is 0.2 cm. The attribute accepts widths from 0 to 9 em and gaps from 0 to 1 cm, with up to three decimal places and a decimal point. ArvoTsuki reapplies these values when reopening the note.
+
+When you remove a number or bullet with the button, menu or shortcut, the paragraph or heading returns to its own indent. A block that already had one level of indent keeps `data-indent="1"` even while the marker is visible. On the wrapper, `data-marker-gutter="children 3.57 0.2"` reserves the column only for subitems and continuations. The units and limits are the same as in the form without `children`.
 
 If the removed marker was the widest in the list, remaining segments may retain the minimum column width in `<ol data-marker-width="3.57">` or `<ul data-marker-width="3.57">`. This preserves the alignment of neighboring items. The same range of 0 to 9 em applies.
 
@@ -189,6 +198,10 @@ When pasting a Joplin note, ArvoTsuki looks up each image reference in the activ
 
 Markdown stores the title, thumbnail and video address as shown in the table above. A custom size applies to both the thumbnail and player and travels with a copied card. The player also works with older cards. Playback progress, expanded state and reading position stay in the local profile.
 
+**Edit title…** updates the thumbnail’s alternate text, including the `alt` attribute on HTML cards. **Get title from YouTube** uses the video ID, including for Shorts links, and fills in the field for review. Saving makes that card’s title searchable offline. Other cards for the same video keep their own titles.
+
+When you insert a link without a title, automatic lookup uses the same field. You can turn it off under **Images and videos**. Opening a note preserves the saved captions, including “YouTube video”. Use **Tools → Get YouTube titles…** to review updates to those captions. Long titles appear with an ellipsis on screen. The Markdown keeps the full name.
+
 When you paste or insert a link with `t=191`, `t=191s`, `t=3m11s`, `start=191` or `#t=191`, the card stores **3:11** in the destination address as `&t=191s`. The same rule applies to links inside resized cards, with `&amp;` in HTML. Copying the card preserves the original start time. Watching leaves the link unchanged. The profile tracks resume positions by note, video, start time and order among identical cards. Once playback ends, the next play uses the link’s start time again.
 
 **Edit start time…** changes the time in the card address. Zero removes the time parameter. **Resume where I left off** defaults to on, including in older notes. Turning it off saves `data-resume="false"` and always starts at the link time without reading or updating local progress. **Always from the beginning** sets the start time to zero and turns off resuming. Copying the card carries both choices. Copying just the link retains only the start time.
@@ -209,7 +222,9 @@ A citation from an attached PDF is a Markdown link. Even when the label shows ju
 
 The address follows the pattern `folio-local://pdf/<document>/<annotation>/<source-note>/<file>/<occurrence>/<page>/<format>/<color>`. The first five fields are UUIDs. The original document’s UUID matches that of the file in `assets/`. An independent copy has its own document UUID. Sending citations assigns an occurrence UUID to each new citation. Pasting the same link several times can repeat that ID.
 
-The reader looks for the card for that copy in the current note first, then in the source note. If necessary, it opens the attachment in a separate reader. The page number stored in the link starts at 1 and serves as a fallback if the reader cannot find the annotation.
+The source note is the first place the reader checks. The reader matches the file, its reading state and the annotation against cards and file properties in active notes. Moving a card preserves the citation address. If several notes still contain that copy and the source note no longer does, the reader asks which note to open. A file property without a matching card opens in a separate reader.
+
+The page number starts at 1 and records where the annotation was when you created the citation. If the reading or annotation disappears, the label and address stay in the Markdown. The link becomes unavailable even if the file remains in `assets/`.
 
 | Format | Generated label |
 | --- | --- |

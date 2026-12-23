@@ -39,7 +39,7 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `pages/.recovery/` | Pending writes and temporary copies made before cleanup or large edits. |
 | `assets/<uuid>.<ext>` | Attached images (PNG, JPEG, GIF, WebP, SVG), video (MP4, MKV, WebM), audio (MP3, M4A), documents (PDF, Markdown, TXT) and copies of other files, including ASE, ASEPRITE, LDTK, PSD and XLSX. |
 | `project_links` in `library.sqlite` | Maps each linked file’s UUID to the absolute path of the original. Backups include these records and copies in `assets/`. Back up external files and their dependencies separately. |
-| `library.sqlite` | Hierarchy, dates and item order, headers and templates, note tags, collapsed headings, documents and independent copies, PDF annotations, playback progress, time markers, per-item playback speeds and the last valid copy of each settings file. |
+| `library.sqlite` | Hierarchy, dates and item order, headers and templates, note tags, collapsed headings, list branches and passages, documents and independent copies, PDF annotations, playback progress, time markers, per-item playback speeds and the last valid copy of each settings file. |
 | `ocr_reviews` in `library.sqlite` | Up to five manually saved revisions per SHA-256 digest of an image. Each revision holds up to 4 MiB, including the source text, selected regions, recovered passages, edits for each reading order and edited cells. |
 | `ocr_dictionary` and `ocr_templates` in `library.sqlite` | Up to 500 text and correction pairs and 50 region templates per library. Each template holds up to 16 rectangles relative to the image dimensions. |
 | [Note templates](manual.md#note-templates) in `library.sqlite` | Markdown, an optional header and manually assigned tag IDs for each personal template. Library and notebook defaults use stable IDs. Four built-in templates ship with the app. Each new note gets a separate file in `pages/`. |
@@ -65,6 +65,7 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `text-colors.json` | Up to six distinct hex text colors, newest first. The toolbar and context menu share this history. The note’s Markdown stores the color of each text span. |
 | `task-appearance.json` | Checkbox position relative to the list marker. |
 | `task-shape.json` | Task checkbox shape across all notes. Square by default, with a circular option. |
+| `leading-spaces.json` | The options to [prevent leading spaces](lists.md#prevent-leading-spaces) in headings, bulleted items and numbered items apply per library. All three default to off when the file is absent. |
 | `task-markers.json` | Which list markers a task checkbox replaces. Defaults to bullets only. |
 | `links.json` | Whether a single click opens links in a note. |
 | `web-url-linking.json` | `autoLinkWebUrls` controls automatic web address recognition in the editor. On by default. |
@@ -72,7 +73,8 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `link-rename-review.json` | `reviewLinksOnRename` offers to review links after renaming a note. On by default, including in older profiles. |
 | `tag-preferences.json` | `showPageTags` shows tags in the [note header](page-date.md). `showTagCounts` displays the note count for each tag. Both default to on. For tags typed with `#`, `typedTags` defaults to `inline` (text and header). Choose `header` for the header alone or `off` to keep plain text. |
 | `tag-style.json` | `tagStyle` sets the tag button background in both themes. Options are neutral (`neutral`, default), colored (`colored`) and colored with an outline (`outlined`). |
-| `heading-folds.json` | Visibility of the arrows for collapsing and expanding sections across all notes. |
+| `heading-folds.json` | Folding for headings, including those with list markers. Preserves the previous setting. |
+| `fold-controls.json` | Folding for lists and passages (off by default) and showing arrows on hover (on by default). |
 | `recent-items.json` | Up to 30 visited note UUIDs, newest first, and the path display setting. When reading older history, ArvoTsuki keeps active notes in order and drops notebooks from the list. |
 | `search-preferences.json` | `searchScope` stores the last choice between the current note (`page`, default) and the entire library (`library`). Search terms and filters stay in memory. |
 | `image-ocr.json` | Whether to recognize text locally in image attachments in this library. Off by default. |
@@ -86,6 +88,7 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `media-controls.json` | Playback speed and frame stepping. Keyboard shortcuts are on by default. Mouse wheel stepping and remembering playback speeds are optional. |
 | `playback-continuity.json` | Five independent options to keep PDFs, sites, videos, YouTube and animations active across tab switches. All default to on. Playing all GIFs on entering a note defaults to off. |
 | `video-thumbnails.json` | Video thumbnails by source. Attached videos show a frame by default. Fetching thumbnails from links is optional. |
+| `youtube-title-lookup.json` | `fetchYoutubeTitleOnInsert` controls automatic title lookup for newly inserted YouTube cards without a title. It defaults to on. The note’s Markdown stores the titles. |
 | `document-previews.json` | In-note viewing of PDF, Markdown and TXT documents. All three formats are enabled by default. Click the card to open the document. |
 | `pdf-reader.json` | Four highlight colors in `pdfColors` (`#RRGGBB` values). By default, the reader resumes reading (`pdfResume` on), opens inside the card (`pdfExpand` off) and skips confirmation for deletion of a single unlinked annotation (`pdfConfirmDelete` off). |
 | `pdf-selection-links.json` | `pdfSelectionLinks` shows the option to create links with the text selection tool. It defaults to off. Destinations are local to the open reader. |
@@ -297,7 +300,9 @@ ArvoTsuki loads a tab’s content on activation and finishes saving the current 
 
 **Back** and **Forward** history lives in memory for the session. Each visit links the note UUID to its tab, even after reordering tabs. Moving or renaming a note updates its displayed path in history. Deleting a note removes its visits. Opening a background tab records a visit only when the tab becomes active.
 
-SQLite stores collapsed headings by note UUID and Markdown revision. This state follows renames, moves and restores from Trash. If another editor changes the file, the new revision opens with sections expanded.
+When you [make a passage collapsible](manual.md#make-a-passage-collapsible), the editor stores the same UUID in the `data-fold-group` attribute of each selected `<p>` in the note’s Markdown. Two or more consecutive paragraphs with that UUID form the passage. Removing the fold clears the attribute and preserves the text and formatting.
+
+Expanding or collapsing a passage leaves the Markdown unchanged. The `heading_folds` table in `library.sqlite` stores the positions of collapsed headings, list items and passages by note UUID and Markdown revision. This state follows renames, moves and restores from Trash. If another editor changes the file, the new revision opens with everything expanded.
 
 The preferences JSON also stores up to 20 recently closed tabs, newest first. The history follows notes by UUID across renames and notebook changes. When the library reopens, the menu shows the current path for each note. Reopened notes and notes moved to Trash leave the history. Older profiles start with this history empty.
 
@@ -344,6 +349,8 @@ For audio and video, the file picker and files pasted or dragged from disk prese
 For SVG, ArvoTsuki validates the XML document and retains the vector file. The note loads it as an isolated image with scripts and external references disabled. Authors can embed images and fonts as data within the SVG.
 
 The main process opens HTTP and HTTPS links in the default browser. A `mailto:` link with a valid recipient can open the email client with optional subject and body fields. YouTube cards load remote thumbnails and start the official player in an isolated frame on playback.
+
+With **Get the title from YouTube when inserting a video** enabled, ArvoTsuki looks up each distinct video without a title once per insertion, even when you paste several links. The main process builds a URL from the video ID alone and sends it to YouTube’s oEmbed service. Saved titles are searchable offline. Reopening a note does not trigger another title lookup.
 
 Website cards share an in-memory browsing session isolated from the library. The page has no access to the ArvoTsuki API. The app blocks new windows, downloads and site permission requests. If a site needs these features, use **Open in browser**. Card history and URLs typed in the navigation bar stay out of Markdown. To change the saved address, use **Edit original link…** in the card menu.
 

@@ -4,6 +4,36 @@
 
 O documento usa os nós `bulletList`, `orderedList` e `taskList` do Tiptap. Cada lista ordenada conserva o próprio atributo `start`. Sublistas ficam dentro do item ao qual pertencem. O editor calcula cada marcador a partir dessa árvore, do início da sequência e do recuo da linha.
 
+## Recolher um ramo
+
+Ative **Ferramentas → Preferências → Expandir ou recolher listas e trechos**. A opção começa desativada. Se o item for um título, ele segue **Expandir ou recolher títulos**, que começa ativada. Passe o ponteiro sobre a linha para ver a seta de um ramo aberto. A seta de um ramo fechado continua visível.
+
+Clique em **▾** à esquerda de um bullet ou número para manter o item visível e ocultar seus subitens. Clique em **▸** para mostrá-los. Com a seta em foco, **Enter** e **Espaço** também alternam o ramo.
+
+Por exemplo, recolha primeiro **a. Etapas** e depois **9. Plano**. O item **10. Entrega** continua visível com o mesmo número. Ao reabrir a nota e expandir **Plano**, os itens **a. Etapas** e **b. Prazo** voltam a aparecer. **Etapas** continua recolhido.
+
+- O ramo inclui as continuações e as linhas mais recuadas. Termina em uma linha vazia ou quando o marcador volta à mesma coluna ou a uma coluna anterior. Listas em citações e células têm seus próprios limites.
+- Se o cursor estiver em uma linha que vai desaparecer, ele volta ao fim do item visível. **Delete** nesse ponto ou **Backspace** no início da linha seguinte revela o conteúdo antes de permitir a junção.
+- **Ctrl+T** seleciona o item visível e um segundo toque inclui o ramo inteiro. Quando o ramo está fechado, **Ctrl+C** já inclui os subitens ao selecionar a primeira linha inteira. **Shift+setas** atravessa o ramo sem expandi-lo.
+- **Ctrl+X** recorta o ramo inteiro sem abri-lo. Ao colar na mesma nota ou em outra, os ramos internos conservam seus recolhimentos.
+- Se a seleção incluir a primeira linha inteira ou linhas ocultas, digitar abre o ramo e insere o texto antes do original. Para apagar ou colar por cima, confira a seleção após a abertura e repita o comando. [Editar conteúdo recolhido](manual.pt-BR.md#editar-e-mover-conteúdo-recolhido)
+- **Ctrl+F** expande os ramos que levam ao resultado. Os comandos de nível dos títulos deixam as escolhas das listas intactas.
+- A biblioteca guarda o estado por nota e revisão. Recolher um ramo preserva o Markdown, a numeração e o histórico de edição.
+
+## Impedir espaços no início do texto
+
+Em **Ferramentas → Preferências**, procure **Impedir espaços no início do texto**. As três opções vêm desativadas. Você pode marcar uma ou mais delas.
+
+- **Títulos** vale para os níveis 1 a 6 no corpo da nota.
+- **Itens com bullets** vale para o texto depois do bullet.
+- **Itens com numeração** inclui números, letras e algarismos romanos, como `1.`, `a.` e `IX.`.
+
+Se uma linha for título e item de lista, basta ativar uma das opções correspondentes. Por exemplo, se marcar apenas **Itens com numeração**, a regra se aplica ao título **1. Plano**. Um título sem marcador continua aceitando espaços iniciais.
+
+Com a opção ativa, o editor ignora espaços digitados no início do texto. Também remove os espaços iniciais ao colar, ao converter a linha em título ou item de lista e ao editar seu texto, mesmo no fim da linha. **Ctrl+Z** desfaz a edição e recupera os espaços anteriores. O recuo, as tabulações, a distância configurada entre marcador e texto e os espaços entre palavras são preservados.
+
+Ativar a opção, abrir a nota ou salvá-la mantém o texto existente. Se você editar apenas o segundo item de uma lista antiga, o primeiro e o terceiro conservam seus espaços iniciais.
+
 ## Comandos
 
 Barra e teclado chamam `runEditorAction` em `src/editor/shortcuts.ts`. O mapa padrão aceita Ctrl+. para bullets e Ctrl+; para numeração. A resolução usa o caractere informado pelo layout, incluindo a tecla de ponto e vírgula do ABNT2. A combinação AltGr e os eventos de composição são ignorados. O mapa de preferências usa chaves de ação como `bulletList`, `orderedList` e `outdent` e valores como `Ctrl+.` e `Shift+Tab`.
@@ -14,19 +44,27 @@ Uma seleção contínua feita com o mouse ou Shift aplica o comando às linhas a
 
 Ao selecionar várias linhas inteiras de uma lista, **Ctrl+X** ou **Editar → Recortar** copia a hierarquia e remove as linhas com os marcadores selecionados. **Delete** e **Backspace** fazem a mesma remoção. Os subitens e as continuações que ficaram fora da seleção mantêm seus recuos. **Ctrl+Z** recupera o trecho em um passo.
 
-Com o cursor antes do primeiro caractere de um item numerado ou com bullet, o primeiro Backspace retira o marcador e conserva a coluna do texto e dos subitens, inclusive quando o item está vazio. Desligar o marcador pelo botão ou pelo atalho correspondente tem o mesmo efeito.
+No início de um título com número ou bullet, o primeiro **Backspace** retira o marcador e mantém o estilo do título e a coluna do texto. O segundo mostra os sinais `#` do nível atual, sem espaço antes do texto, como em `##Plano` para **Título 2**. Se o título já estiver sem marcador, a prévia aparece no primeiro toque.
+
+Na prévia, digite `#` para acrescentar um sinal, até seis, ou pressione **Backspace** para retirar um. **Espaço** confirma o nível. **Esc** ou **Ctrl+Z** cancela a prévia. Apagar o último `#` converte o título em parágrafo imediatamente. Só então os próximos toques de **Backspace** reduzem o recuo e, na margem, juntam o texto à linha anterior.
+
+Essa ordem vale apenas para **Backspace**. Aplicar **Título 1** ou **Parágrafo**, por exemplo, mantém o número ou bullet. Alterar ou retirar o marcador mantém o estilo do texto.
+
+Ao retirar o número ou bullet pelo botão da lista, pelo atalho correspondente ou pelo menu do marcador, o parágrafo ou título volta ao seu próprio recuo. Se a linha começava na margem, volta à margem. Os subitens, as continuações e os demais itens do mesmo nível conservam suas colunas.
+
+No início de um parágrafo numerado ou com bullet, o primeiro **Backspace** retira o marcador e conserva a coluna do texto e dos subitens, inclusive quando o item está vazio.
 
 Com **Atualizar a numeração dos itens seguintes** ativada, retirar um número ou aumentar o recuo do item faz o próximo irmão assumir seu lugar na sequência. Por exemplo, na lista de `a.` a `h.`, ao pressionar **Tab** em `f.`, o item passa a `i.` se for o primeiro subitem de `e.` no modelo padrão por nível. As duas linhas seguintes passam a `f.` e `g.`. Se você apenas retirar o marcador, a linha fica sem número e as duas seguintes também passam a `f.` e `g.`.
 
 O ajuste alcança os itens do mesmo nível e formato, inclusive os que ainda estão sem texto. Ele passa pelos subitens e respeita os reinícios de contagem. **Shift+Tab** inclui o item na sequência do nível de destino. Com a preferência desativada, os demais itens conservam seus números.
 
-No início de uma linha já sem marcador, cada Backspace reduz um nível de recuo. Você pode fazer isso logo em seguida ou ao voltar à linha depois de reabrir a nota. A opção **Incluir subitens** determina se os filhos acompanham o movimento. Na margem esquerda, o próximo Backspace apaga uma única quebra de linha. O texto se junta ao fim da linha imediatamente acima, e o cursor fica entre os dois trechos. Se a linha de cima estiver vazia, o cursor fica no início dela, respeitando seu recuo. Shift+Tab reduz o recuo também em linhas que ainda têm marcador.
+No início de um parágrafo já sem marcador, cada **Backspace** reduz um nível de recuo. Você pode fazer isso logo em seguida ou ao voltar à linha depois de reabrir a nota. A opção **Incluir subitens** determina se os filhos acompanham o movimento. Na margem esquerda, o próximo Backspace apaga uma única quebra de linha. O texto se junta ao fim da linha imediatamente acima, e o cursor fica entre os dois trechos. Se a linha de cima estiver vazia, o cursor fica no início dela, respeitando seu recuo. Shift+Tab reduz o recuo também em linhas que ainda têm marcador.
 
 Com o cursor no fim da linha, **Delete** apaga a próxima linha em branco inteira, inclusive seus espaços e recuos. Cada toque remove uma linha, mantém o cursor no mesmo ponto e dispensa a sugestão de marcador. Isso também vale para linhas em branco criadas com Shift+Enter.
 
 Se o cursor estiver em uma linha vazia e a linha logo abaixo tiver marcador, um único **Delete** traz o item para o recuo do cursor, mesmo quando os recuos das duas linhas são diferentes. O item conserva o bullet, a caixa de tarefa ou o formato do número. Quando há uma sequência numérica do mesmo formato logo acima, no recuo de destino, o item continua a contagem. Por exemplo, após `3.`, um item trazido como `8.` passa a `4.`. A preferência de renumeração automática controla os itens seguintes.
 
-No fim de uma linha com texto ou espaços, um único **Delete** traz o texto do item logo abaixo e retira o marcador desse item. O cursor fica no ponto da junção, depois de todos os espaços digitados. As linhas seguintes, inclusive os subitens da linha que subiu, conservam seu recuo. **Ctrl+Z** desfaz a junção em um passo.
+No fim de uma linha com texto ou espaços, um único **Delete** traz o texto do item logo abaixo e retira o marcador desse item. Se a linha de baixo for um título, o texto assume o estilo e o marcador da linha de cima. As palavras conservam o negrito e o itálico aplicados a elas. O cursor fica no ponto da junção, depois de todos os espaços digitados. As linhas seguintes, inclusive os subitens da linha que subiu, conservam seu recuo. **Ctrl+Z** desfaz a junção em um passo.
 
 Para escolher linhas separadas, clique no texto da primeira e use Ctrl+clique nas demais. Também é possível selecionar um intervalo e usar Ctrl+clique para retirar uma linha do meio. Nos dois casos, se todas as linhas escolhidas já tiverem o marcador solicitado, o botão de lista ou seu atalho o remove de todas. Numa seleção mista, aplica o marcador às linhas escolhidas, incluindo as que estavam sem marcador ou com outro tipo.
 
@@ -83,7 +121,9 @@ Ao promover um filho de um item com recuo próprio, Shift+Tab conserva no filho 
 
 Em parágrafos e títulos, o recuo é um atributo inteiro não negativo. Shift+Tab subtrai um, com mínimo zero. A folha de estilos define cada passo em `4ch`, uma medida relativa à largura do dígito zero na fonte do editor. O codec armazena o atributo controlado `data-indent` no HTML do bloco. A posição entre o início do parágrafo e o caret continua a mesma.
 
-O editor permite aumentar o recuo até o nível 16. Um parágrafo na margem está no nível zero e o texto de uma lista comum começa no nível um. Com **Incluir subitens** ativado, o descendente mais recuado determina até onde o ramo inteiro pode avançar. Quando uma das linhas atingiria o nível 17, o comando mantém o ramo no lugar e exibe o limite no rodapé. Notas antigas com recuos maiores continuam editáveis e podem ser trazidas de volta com Shift+Tab.
+O editor permite aumentar o recuo até o nível 16. Um parágrafo na margem está no nível zero e o texto de uma lista comum começa no nível um. O limite vale para todas as linhas que se deslocam juntas, inclusive os descendentes ocultos. Quando uma das linhas atingiria o nível 17, o comando mantém o ramo no lugar e exibe o limite no rodapé. Notas antigas com recuos maiores continuam editáveis e podem ser trazidas de volta com Shift+Tab.
+
+Em uma seção, lista ou trecho recolhido, **Tab** e **Alt+→** também verificam o espaço disponível para o título ou a primeira linha visível. O texto oculto pode quebrar em várias linhas quando você expandir o conteúdo.
 
 Na tela, os itens mantêm espaço para cerca de 24 caracteres mesmo quando a nota é estreita. Se um item precisar de mais largura, aparece uma barra horizontal para percorrer o conteúdo. Ao reduzir o recuo ou alargar a nota, a barra desaparece quando tudo volta a caber. O texto comum continua quebrando visualmente e os blocos de código permitem percorrer linhas longas. Essas quebras visuais não acrescentam quebras ao Markdown.
 
@@ -109,7 +149,7 @@ Se você digitar ou colar um marcador reconhecido no início do texto, o editor 
 
 Com uma sugestão visível, **Enter** no início, no meio do texto ou na linha vazia dispensa o marcador e mantém o cursor na mesma coluna. **Backspace** no início faz o mesmo. A partir daí, cada novo toque de uma dessas teclas reduz o recuo da linha em um nível. Se houver um marcador de referência no nível alcançado, a sugestão aparece de novo. Você pode aceitá-la ou continuar reduzindo o recuo com mais um toque. Ao chegar à margem esquerda, Enter volta a quebrar a linha e Backspace no início volta a juntá-la à anterior.
 
-Em uma linha sem marcador, Backspace no início do texto, Tab e Shift+Tab também podem usar um marcador anterior como referência. Por exemplo, ao voltar ao nível de um item `7.`, a linha pode receber a sugestão `8.` mesmo que haja subitens entre os dois. Se a referência for o pai, o primeiro filho começa com o estilo daquele nível, como `a.` no modelo padrão. Uma linha em branco ou um parágrafo menos recuado sem marcador interrompe a busca. Desfazer ou refazer o recuo recupera a sugestão do nível correspondente.
+Em um parágrafo sem marcador, **Backspace** no início do texto, Tab e Shift+Tab também podem usar um marcador anterior como referência. Por exemplo, ao voltar ao nível de um item `7.`, a linha pode receber a sugestão `8.` mesmo que haja subitens entre os dois. Se a referência for o pai, o primeiro filho começa com o estilo daquele nível, como `a.` no modelo padrão. Uma linha em branco ou um parágrafo menos recuado sem marcador interrompe a busca. Desfazer ou refazer o recuo recupera a sugestão do nível correspondente.
 
 Em um item vazio, Enter reduz o recuo local, sobe um nível estrutural ou, no nível mínimo, encerra a lista e deixa um parágrafo comum. Shift+Enter insere `hardBreak` dentro do texto. As operações usam transações do ProseMirror e participam do histórico do editor.
 
@@ -139,7 +179,11 @@ Ao copiar vários trechos com **Ctrl+C** ou pelo menu, a ordem é a da nota, mes
 
 Nas colagens de outros editores, o ArvoTsuki reconhece tarefas em Markdown e listas HTML que identificam as caixas e seu estado, inclusive dentro de tabelas. **Ctrl+Shift+V** permite manter o texto literal.
 
-Na mesma nota ou em outra, **Ctrl+V**, **Colar** no topo do menu do botão direito e **Colar como copiado** mantêm a estrutura copiada no ArvoTsuki. O bloco conserva os recuos de origem mesmo sobre uma linha vazia recuada. As linhas mantêm os números, os glifos dos bullets e o estado das caixas de tarefa incluídas na cópia. As palavras conservam o marca-texto, o sublinhado, o tachado, o negrito, o itálico, a cor, a família e o tamanho da fonte.
+Ao copiar ou recortar uma hierarquia no ArvoTsuki, posicione o cursor em uma linha vazia, na mesma nota ou em outra. **Ctrl+V** e **Colar** somam o recuo dessa linha a cada linha do bloco. Se o pai tem 2 recuos e o filho tem 3, colar em uma linha com 4 recuos leva o pai para 6 e o filho para 7. Se algum descendente ultrapassaria o nível 16, todo o bloco avança apenas o que couber. As tabelas conservam seu próprio recuo.
+
+Os marcadores automáticos seguem o nível de destino e a preferência **Marcadores por nível**. A numeração continua uma sequência compatível ou começa em 1. O editor preserva os marcadores escolhidos manualmente, os reinícios explícitos de numeração, as caixas de tarefa e a formatação das palavras.
+
+Para manter os recuos e os marcadores como estavam na origem, clique com o botão direito e escolha **Opções de colagem → Colar como copiado**. No exemplo acima, o pai fica no nível 2 e o filho no 3. Com **Adaptar ao recuo do cursor**, ficam nos níveis 4 e 5.
 
 No meio de um parágrafo, uma hierarquia entra entre os dois trechos do texto. No fim de uma linha com subitens, o bloco entra antes desses subitens, que conservam seus recuos. O cursor fica no fim do trecho colado. Copiar parte de uma palavra continua permitindo colá-la dentro de uma frase.
 
@@ -159,11 +203,11 @@ Em **Personalizar…**, marque o que deseja manter. A prévia representa objetos
 
 ## Incluir subitens
 
-A caixa **Incluir subitens** fica ao lado dos botões de recuo e começa marcada. Tab, Shift+Tab, Alt+→, Alt+← e os botões de recuo consultam seu valor no momento do comando.
+A caixa **Incluir subitens** fica ao lado dos botões de recuo e começa marcada. Tab, Shift+Tab, Alt+→, Alt+← e os botões de recuo consultam seu valor nos ramos abertos. Em um ramo ou trecho recolhido, as linhas ocultas sempre acompanham a primeira linha.
 
 Com a opção marcada, mudar o recuo da primeira linha desloca os descendentes até o fim do ramo ou a primeira linha vazia. Uma sequência de parágrafos mais recuados pode fazer parte do ramo mesmo que esteja fora da lista no Markdown. A primeira linha pode ter número, bullet, texto ou mídia. Para comparar linhas independentes, o editor usa a coluna do marcador nos itens e a margem do texto nos parágrafos. Uma linha que volta à margem inicial do ramo ou fica mais à esquerda encerra essa sequência.
 
-Com a opção desmarcada e o cursor em uma única linha, mudar o recuo de um item com filhos ou continuação desloca a linha inicial e o marcador. Os filhos mantêm as posições, os pais, a ordem e o estado das tarefas. A numeração acompanha o recuo visível conforme a preferência de atualização automática. O ajuste relativo fica no atributo HTML controlado `data-line-indent` do item. Valores positivos avançam a linha e valores negativos a aproximam da margem inicial. A exibição respeita essa margem mesmo quando o grupo muda de lugar depois.
+Com a opção desmarcada e o cursor em um item expandido, mudar o recuo desloca a linha inicial e o marcador. Os filhos mantêm as posições, os pais, a ordem e o estado das tarefas. A numeração acompanha o recuo visível conforme a preferência de atualização automática. O ajuste relativo fica no atributo HTML controlado `data-line-indent` do item. Valores positivos avançam a linha e valores negativos a aproximam da margem inicial. A exibição respeita essa margem mesmo quando o grupo muda de lugar depois.
 
 Numa seleção de irmãos que inclui um item composto ou previamente deslocado, cada linha selecionada recebe seu próprio ajuste na mesma transação. Quando a seleção contém apenas itens de uma linha sem ajuste próprio, os comandos continuam a rebaixar e elevar os itens na árvore. Parágrafos avulsos conservam seu recuo de bloco.
 
@@ -205,9 +249,13 @@ Com o cursor no texto, escolher uma sequência ou um glifo pela seta do botão a
 
 A distância padrão até o texto é 0,20 cm. Números e bullets compartilham essa distância e podem ser alinhados à esquerda ou à direita em sua coluna. O padrão alinha à direita, aproximando a pontuação do início do texto. Marcadores muito compridos por extenso ocupam uma linha própria para deixar espaço para escrever.
 
-Um espaço digitado no início do primeiro parágrafo de um item é interceptado. No interior do texto, os espaços continuam editáveis. A serialização do Markdown calcula sua própria indentação a partir da árvore.
+O editor ignora espaços no início do texto apenas quando a opção correspondente está ativa em **Impedir espaços no início do texto**. Os espaços entre palavras continuam editáveis. A serialização do Markdown calcula sua própria indentação a partir da árvore.
 
 Parágrafos e itens de lista usam o mesmo espaçamento entre linhas ao alternar o marcador. Um título pode ser o primeiro bloco do item e conserva seu nível e tamanho. O recuo horizontal pode mudar onde o texto quebra em uma linha longa.
+
+O marcador acompanha o tamanho do título. A numeração se alinha à linha de base da primeira linha de texto e o bullet fica centrado na altura das maiúsculas. Ao voltar ao estilo **Parágrafo**, o marcador recupera o tamanho normal.
+
+Se o item contiver apenas uma imagem, um cartão de vídeo, áudio ou arquivo, ou uma fórmula, o marcador fica centralizado na vertical ao lado do conteúdo. Tabelas e painéis de PDF ou de sites mantêm o alinhamento anterior.
 
 ## Verificação
 
@@ -248,8 +296,10 @@ Pare o ponteiro por um instante sobre uma imagem, uma mídia, uma tabela, um doc
 
 - Para subir ou descer, arraste pela altura da linha vizinha. Cada parágrafo vazio conta como um passo, inclusive ao mover uma tabela alta. Arraste para os lados para ajustar o recuo por níveis ou na diagonal para combinar os dois movimentos.
 - Ao redimensionar um objeto, a alça de movimento acompanha o novo tamanho. Ao selecionar várias linhas de texto ou mídias, a alça aparece junto ao canto superior direito do conjunto, considerando o recuo de cada linha. Quando falta espaço à direita, ela fica acima da seleção, dentro da nota.
-- Arrastar uma mídia pela alça move apenas a linha dela, mesmo que seja a primeira de um item com várias imagens. Para levar várias mídias juntas, clique na primeira e use **Shift+clique** na última.
+- Arrastar uma mídia pela alça move apenas a linha dela, mesmo que seja a primeira de um item com várias imagens. Para levar uma faixa inteira, clique na primeira mídia e use **Shift+clique** na última. A faixa inclui o texto e as linhas vazias entre elas.
+- Com **Ctrl+clique**, escolha os objetos um a um. Se a seleção cobrir linhas inteiras consecutivas, arraste pela alça **Mover seleção**. Se pular uma linha, a alça fica desativada. Use **Alt+↑** ou **Alt+↓** para mover só as linhas escolhidas.
 - O retângulo sem preenchimento acompanha o tamanho e o recuo do objeto ou do conjunto de mídias. Em seleções de texto, ele cobre o conteúdo das linhas inteiras que serão movidas. O contador indica quantas linhas acompanham o arraste.
+- A alça alcança o espaço livre até a margem inferior da nota. Se houver duas linhas vazias no fim e você descer três posições, o editor cria só uma linha ao soltar. Voltar às duas primeiras posições antes de soltar ou cancelar com **Esc** evita criar linhas. No teclado, **Alt+↓** acrescenta uma linha por passo além da última. **Alt+↑** para no topo.
 - Ao subir, a guia horizontal aparece acima do retângulo. Ao descer, ela aparece abaixo. Ambas têm círculos sólidos nas pontas e atravessam toda a largura visível da nota, mesmo quando o objeto está recuado. Dentro de uma célula, a guia se limita à largura visível dessa célula. Ao voltar à linha inicial, só o retângulo permanece.
 - Para rolar, mantenha o ponteiro por 150 ms nos 5% superiores ou inferiores da área visível da nota ou além da borda. A rolagem acelera gradualmente. O retângulo e a guia ficam fixos junto à borda enquanto o contador de linhas avança. Ao alcançar o primeiro ou o último destino permitido, a guia volta a acompanhar essa linha.
 - Se só o objeto ultrapassar a borda, a nota rola para mostrar o destino sem avançar para outra linha. O retângulo aparece inteiro sempre que houver espaço para ele e a guia. Quando faltar altura, a guia de inserção tem prioridade.
@@ -265,6 +315,8 @@ Em **Ferramentas → Preferências**, desmarque **Mostrar alças para mover bloc
 
 ## Movimentação pelo teclado
 
+Com o cursor no título de uma seção recolhida, **Alt+↑** ou **Alt+↓** desloca a seção uma linha visível por vez. Ao mover um H2 fechado, seus H3 e respectivos textos vão junto. Você pode parar entre parágrafos e linhas vazias. Ao atravessar uma lista, o editor mantém juntos o item e seus subitens. Em uma lista ou trecho recolhido, o mesmo atalho move o ramo inteiro mesmo com a opção **Incluir subitens** desmarcada.
+
 Alt+↑ e Alt+↓ permitem que uma linha atravesse o próprio pai, outra lista, um parágrafo ou um título, preservando seu nível de recuo. Uma linha avulsa passa pela linha vizinha. Dois ramos irmãos completos do mesmo nível podem trocar de lugar como blocos. Alt+↑ funciona independentemente do recuo da linha de cima.
 
 Nos dois sentidos, o editor olha abaixo da linha que vai mover. Se a próxima estiver mais à esquerda, ela fica no lugar. Se o próximo subitem estiver mais à direita, o ramo acompanha o item, inclusive descendentes cujo recuo tenha sido ajustado individualmente. O ramo pode misturar números, bullets e texto sem marcador. Uma continuação de texto ou mídia na mesma coluna continua ligada ao item que a contém.
@@ -273,7 +325,7 @@ Uma linha vazia ou contendo apenas espaços encerra o ramo que começa acima del
 
 Para mover um intervalo exato, selecione desde a primeira linha até a última. Alt+↑ e Alt+↓ movem a faixa uma posição. Alt+→ e Alt+← mudam seu recuo. As linhas vazias entre as extremidades acompanham a seleção, e as linhas depois do fim ficam no lugar mesmo quando são mais recuadas. Numa faixa de mídias, clique na primeira imagem ou no rodapé do primeiro vídeo e use Shift+clique na última imagem ou no rodapé do último vídeo. Ctrl+Z desfaz cada movimento.
 
-Mantenha Alt pressionado para levar o mesmo bloco por várias posições. Uma linha de fora que ficar logo abaixo durante o percurso pode ser ultrapassada com a próxima seta. Solte Alt e pressione-o de novo para iniciar um movimento com os descendentes da nova posição. Também é possível alternar as setas verticais e horizontais durante o mesmo gesto. **Incluir subitens** controla se os filhos acompanham as setas horizontais.
+Mantenha Alt pressionado para levar o mesmo bloco por várias posições. Uma linha de fora que ficar logo abaixo durante o percurso pode ser ultrapassada com a próxima seta. Solte Alt e pressione-o de novo para iniciar um movimento com os descendentes da nova posição. Também é possível alternar as setas verticais e horizontais durante o mesmo gesto. Em ramos abertos, **Incluir subitens** controla se os filhos acompanham as setas horizontais.
 
 Por exemplo, em três linhas com `abc` no nível 1, `def` no nível 3 e `ghi` no nível 2, Alt+↓ em `def` coloca `ghi` antes de `def`. As três mantêm seus níveis. Ao selecionar uma imagem, o comando move a linha que a contém. Um cartão de vídeo pode ser movido pelo mesmo atalho. Uma seleção de várias linhas conserva sua direção e pode ser desfeita em um passo.
 
