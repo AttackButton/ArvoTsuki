@@ -23,6 +23,8 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 
 ## Open ArvoTsuki
 
+[Download and verify the Linux or Windows package](../README.md#install-and-update) to run ArvoTsuki without installing Node.js.
+
 **Upgrading ArvoTsuki?** Back up your library, close the old version, and check [where ArvoTsuki looks for your profile](storage.md#profile-locations). If the old version used a different folder or link protocol, test your links on a copy of your library first.
 
 ### Run from source
@@ -844,7 +846,9 @@ To keep watching a YouTube video while taking notes elsewhere, open the other no
 
 **Open another note in the same tab.** Playback stops. When you return, the YouTube card opens paused. Click play on a local video to continue from the saved position. If you’ve set a file to play automatically when the note opens, that setting still applies.
 
-**Switch windows.** YouTube keeps playing while the operating system considers ArvoTsuki visible. This can happen even when another window covers the whole app. Minimizing ArvoTsuki keeps local videos playing and pauses YouTube without closing the player. If you minimize while switching tabs with the floating player enabled, the video you were watching stays open in that player. Turn on **Resume video when returning to the tab** to resume YouTube when at least half the player comes back into view. This also works when you switch tabs with the floating player off. Videos you paused yourself stay paused.
+**Switch windows.** YouTube keeps playing while the operating system considers ArvoTsuki visible. This can happen even when another window covers the whole app. Minimizing ArvoTsuki keeps local videos playing and pauses YouTube. Turn on **Resume video when returning to the tab** to resume YouTube when at least half the player comes back into view. This also works when you switch tabs with the floating player off. Videos you paused yourself stay paused.
+
+**YouTube on Windows.** If you open the same video in two tabs, **Resume in note** may show the correct frame but keep loading without sound. To avoid this, play the video in one tab and use the floating player while you write in the other. Minimizing the window with automatic resume off can collapse the floating player.
 
 **Play all GIFs when opening a note** is off by default. Turn it on to start GIFs and animated WebPs whenever you enter a note, even for links set to play on click. This may contact the original sites. Items set to appear only as files or links stay closed. You can stop any animation until you return to the note. Turn this option off to restore your usual playback settings across tabs.
 
@@ -1599,7 +1603,7 @@ npm run --silent importar -- exemplos/estrutura.json
 A packaged copy can import the same file without Node.js. Substitute the filename of your build.
 
 ```sh
-./release/ArvoTsuki-0.21.1.AppImage --importar-arvore exemplos/estrutura.json
+./release/ArvoTsuki-0.22.0-rc.2.AppImage --importar-arvore exemplos/estrutura.json
 ```
 
 For a scheduled Linux task without a graphical session, add `--ozone-platform=headless` before `--importar-arvore`.
@@ -1613,7 +1617,7 @@ import json
 import subprocess
 import sys
 
-executable = "./release/ArvoTsuki-0.21.1.AppImage"
+executable = "./release/ArvoTsuki-0.22.0-rc.2.AppImage"
 command = [executable]
 if sys.platform == "linux":
     command.append("--ozone-platform=headless")

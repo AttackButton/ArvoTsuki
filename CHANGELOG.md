@@ -2,6 +2,10 @@
 
 ## 0.22.0-rc.2
 
+[Download and verify the pre-release](README.md#install-and-update) for Linux and Windows x64. Both packages are unsigned.
+
+**Known issues on Windows.** With the same YouTube video open in two tabs, **Resume in note** can return to the saved position but leave the video loading without sound. Minimizing the window with automatic resume off can collapse the floating player.
+
 - Press **F2** right after clicking a note in the tree to rename it, even when the editor automatically restores the cursor or text selection.
 - Drop anywhere along the bottom edge of an open notebook’s header to insert before its first item. If scrolling has hidden the start, this edge adds items at the end, like the highlighted center. To drop after the notebook, use the top edge of the next item at the same level or collapse the notebook and use its bottom edge. Choose **Show in tree** in the notification beside the sidebar to find the moved items without switching notes.
 - Drag a note or notebook toward the top or bottom of the sidebar to scroll. Continue up to the menu bar or down to the status bar to scroll faster. Return to the tree to drop the item. Nested lists pause before scrolling the enclosing list at a shared edge. Scrollbars stay visible and the mouse wheel takes priority.
@@ -48,7 +52,7 @@
 - Manual backups now save playback progress in open tabs after you confirm the destination. If a position cannot be saved, you can retry without replacing the last complete backup.
 - Opening a second card for the same local video or audio in a note now resumes where the first player paused. Independent copies keep their own progress.
 - Resuming YouTube in another note stops the previous player while the video loads. Open media now shows loading and muted states. If playback is blocked or stops advancing, retry from the same position in the card or in Open media.
-- Minimizing ArvoTsuki while switching tabs now keeps the floating YouTube player open. When you restore the window, the video waits for you to press play unless automatic resume is on.
+- Minimizing ArvoTsuki pauses YouTube. When you restore the window, the video waits for you to press play unless automatic resume is on.
 - Reopening a note or switching tabs keeps your place inside a video thumbnail as the previews load. Cancelling a window close also restores the passage you were reading.
 - Drag adjacent PDFs, images and videos together after selecting them with **Ctrl+click**. If you skip a line, the handle explains how to move just the selected lines or the whole range. Clearing the selection also clears the outlines on moved cards.
 - PDF citations follow a card when you move it to another note. If the PDF is missing from all active notes or the saved location is gone, the citation shows why it is unavailable. Pasting the card or undoing the change restores the link.

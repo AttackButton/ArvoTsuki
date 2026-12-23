@@ -24,6 +24,8 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 
 ## Abrir o aplicativo
 
+[Baixe e confira o pacote para Linux ou Windows](../README.pt-BR.md#instalar-e-atualizar) para abrir o ArvoTsuki sem instalar o Node.js.
+
 **Se você já usa o ArvoTsuki**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.pt-BR.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
 
 ### Pelo código-fonte
@@ -412,7 +414,8 @@ O título fica na nota e vale para aquele cartão. Com **Ctrl+F**, procure uma p
 - Em **Ferramentas → Preferências → Ao mudar de aba**, escolha separadamente se PDFs e sites continuam abertos e se vídeos, YouTube e animações continuam em reprodução. As cinco opções vêm ativadas. A continuidade dura enquanto a aba da nota estiver aberta. Se desativar a opção correspondente, o ArvoTsuki recolhe o PDF ou site e pausa vídeos ou animações ao sair da aba.
 - Para assistir a uma aula do YouTube enquanto escreve em outra nota, abra a segunda nota em uma nova aba. O vídeo passa para um player flutuante. Use **Ir à nota** para voltar ao cartão original ou **Recolher vídeo** para fechar o player. Os vídeos locais continuam tocando na aba de origem. Você pode pausá-los em **Mídias abertas…**.
 - **Abrir outra nota na mesma aba** interrompe a reprodução. Ao voltar, o cartão do YouTube reaparece pausado. Nos vídeos locais, clique em reproduzir para continuar do ponto salvo. Se você configurou um arquivo para tocar automaticamente ao abrir a nota, essa escolha continua valendo.
-- **Trocar de janela** mantém o YouTube tocando enquanto o sistema considerar o ArvoTsuki visível. Isso pode ocorrer mesmo quando outra janela cobre o aplicativo inteiro. Minimizar mantém os vídeos locais tocando e pausa o YouTube sem fechar o player. Se você minimizar durante a troca de aba com o flutuante ativado, o vídeo que estava tocando permanece aberto no flutuante. Ative **Retomar o vídeo ao voltar à aba** para continuar a reprodução do YouTube quando pelo menos metade do player voltar à área visível. A opção também vale ao trocar de aba com o player flutuante desativado. Se você pausou o vídeo, ele continua pausado.
+- **Trocar de janela** mantém o YouTube tocando enquanto o sistema considerar o ArvoTsuki visível. Isso pode ocorrer mesmo quando outra janela cobre o aplicativo inteiro. Minimizar mantém os vídeos locais tocando e pausa o YouTube. Ative **Retomar o vídeo ao voltar à aba** para continuar a reprodução do YouTube quando pelo menos metade do player voltar à área visível. A opção também vale ao trocar de aba com o player flutuante desativado. Se você pausou o vídeo, ele continua pausado.
+- **YouTube no Windows.** Com o mesmo vídeo em duas abas, **Retomar na nota** pode mostrar a imagem no instante salvo e continuar carregando sem som. Para evitar isso, reproduza o vídeo em uma única aba e use o player flutuante enquanto escreve na outra. Ao minimizar a janela com a retomada automática desligada, o player flutuante pode se recolher.
 - **Reproduzir todos os GIFs ao abrir a nota** vem desligado. Quando ligado, inicia GIFs e WebPs animados ao entrar na nota, inclusive os links com reprodução ao clicar. Isso pode acessar os sites de origem. Itens configurados para aparecer apenas como arquivo ou link ficam fechados. Você ainda pode parar cada animação até a próxima entrada na nota. Ao desligar a opção, volta a valer sua escolha de continuidade das animações.
 
 ### Tornar um trecho recolhível
@@ -1088,7 +1091,7 @@ npm run --silent importar -- exemplos/estrutura.json
 O executável do pacote aceita os mesmos dados, inclusive em máquinas sem Node.js instalado. Ajuste o nome do arquivo conforme a versão que você gerou.
 
 ```sh
-./release/ArvoTsuki-0.21.1.AppImage --importar-arvore exemplos/estrutura.json
+./release/ArvoTsuki-0.22.0-rc.2.AppImage --importar-arvore exemplos/estrutura.json
 ```
 
 Em uma tarefa agendada no Linux sem sessão gráfica, acrescente `--ozone-platform=headless` antes de `--importar-arvore`.
@@ -1100,7 +1103,7 @@ import json
 import subprocess
 import sys
 
-executavel = "./release/ArvoTsuki-0.21.1.AppImage"
+executavel = "./release/ArvoTsuki-0.22.0-rc.2.AppImage"
 comando = [executavel]
 if sys.platform == "linux":
     comando.append("--ozone-platform=headless")

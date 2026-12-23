@@ -6,9 +6,24 @@ ArvoTsuki is a **note-taking app for Linux and Windows**. Read a PDF beside your
 
 Each note is a Markdown file on your computer. You can write, search and extract text from local images offline, without an account.
 
-For now, you’ll need to [build ArvoTsuki from source](#build-and-run).
+**[Download the 0.22.0-rc.2 pre-release](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.2)** · [Check and open the package](#install-and-update)
 
 [![A physics note with a sine wave, two points on the curve, and sliders for amplitude and time.](docs/media/notebook.png)](docs/media/notebook.png)
+
+## Install and update
+
+**Updating?** [Back up each library](docs/your-files.md#back-up-your-library) and close the old version before opening the new one. Check your notes and attachments before removing the old version.
+
+From the [release page](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.2), download the package for your system and `SHA256SUMS.txt`. Both packages are unsigned. In the download folder, run the command below. Compare all 64 characters of the SHA-256 checksum with the entry for your file, ignoring case. If they differ, don’t open the package.
+
+| System | Check the download | Open the app |
+| --- | --- | --- |
+| Linux x64 | `sha256sum ArvoTsuki-0.22.0-rc.2.AppImage` | In the AppImage properties, allow it to run as a program, then open it. |
+| Windows x64 (PowerShell) | `(Get-FileHash .\ArvoTsuki-0.22.0-rc.2-windows-x64.zip -Algorithm SHA256).Hash` | Extract the entire ZIP into a new folder and open `ArvoTsuki.exe` there. |
+
+**To uninstall**, close the app and delete only the AppImage or the extracted program folder. Leave your [profile and libraries](docs/your-files.md#where-your-notes-live) and your backups in place.
+
+**YouTube on Windows.** When the same video is open in two tabs, resuming it in the other tab can leave it loading without sound. Minimizing the window with automatic resume off can collapse the floating player. [Playback controls](docs/manual.md#youtube-and-media-playback)
 
 ## Documentation
 
@@ -38,7 +53,7 @@ To build without opening a window, run `npm run build` after `npm ci`. You can a
 
 ## Roadmap and contributions
 
-The [roadmap](ROADMAP.md) covers the first Linux and Windows packages and upcoming editor changes. See the [changelog](CHANGELOG.md) for what’s already available.
+See the [roadmap](ROADMAP.md) for current priorities and the [changelog](CHANGELOG.md) for what’s in this release.
 
 [Contribute or report a bug](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
