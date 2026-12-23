@@ -28,6 +28,14 @@
   padding: 9px;
   color: var(--accent);
 }
+.floating-youtube .youtube-error {
+  grid-column: 1 / -1;
+}
+.youtube-error button {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 3px 5px;
+}
 @media print { .floating-youtube { display: none } }
 
 .youtube-poster {

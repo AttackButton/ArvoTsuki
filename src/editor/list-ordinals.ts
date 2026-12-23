@@ -111,6 +111,8 @@ function applyNumbering(tr: Transaction, numbers: Map<number, number>, lists: Se
 interface NumberedPeer extends NumberedLine {
   level: number
   style: NumberStyle
+  list: PMNode
+  index: number
   previous?: NumberedPeer
   nextOrdinal?: number
   moved?: boolean
@@ -118,10 +120,10 @@ interface NumberedPeer extends NumberedLine {
 
 type StyleAt = (marker: OutlineMarker, level: number) => NumberStyle
 
-function numberedPeers(doc: PMNode, styleAt: StyleAt) {
+function numberedPeers(doc: PMNode, styleAt: StyleAt, end = doc.content.size) {
   const rows: NumberedPeer[] = []
   const peers = new Map<number, NumberedPeer>()
-  visitMarkerLines(doc, 0, doc.content.size, (line, level, marker) => {
+  visitMarkerLines(doc, 0, end, (line, level, marker) => {
     for (const depth of peers.keys()) if (depth > level) peers.delete(depth)
     if (marker?.list.type.name !== 'orderedList') {
       peers.delete(level)
@@ -130,12 +132,37 @@ function numberedPeers(doc: PMNode, styleAt: StyleAt) {
     const style = styleAt(marker, level)
     const previous = peers.get(level)
     const ordinal = Number(marker.list.attrs.start) + marker.index
-    const row = { line, level, ordinal, listPos: marker.listPos, style,
+    const row = { line, level, ordinal, listPos: marker.listPos, list: marker.list, index: marker.index, style,
       previous: previous?.style === style ? previous : undefined }
     rows.push(row)
     peers.set(level, row)
   }, () => peers.clear(), true)
   return rows
+}
+
+export type PastedNumber = (list: PMNode, index: number, previous?: PMNode) => boolean
+export type NumberSlot = { level: number; occupied: boolean }
+
+// A saved start can continue a previous list across an indented paragraph.
+// An Enter preview has no number of its own. An existing blank item does.
+export function renumberPasted(tr: Transaction, end: number, styleAt: StyleAt,
+  automatic: PastedNumber, slot?: NumberSlot) {
+  const numbers = new Map<number, number>(), lists = new Set<number>()
+  for (const row of numberedPeers(tr.doc, styleAt, slot ? undefined : end)) {
+    const previous = row.previous
+    const continues = previous && Number(previous.list.attrs.start) + previous.index + 1 === row.ordinal
+    const inserted = automatic(row.list, row.index, continues ? previous.list : undefined)
+    const expected = previous?.nextOrdinal
+    if (!inserted && (row.line < end || row.ordinal !== expected)) continue
+    const value = (previous?.ordinal ?? 0) + 1
+    if (row.level === slot?.level)
+      row.nextOrdinal = inserted ? expected ?? value + Number(slot.occupied) : row.ordinal + 1
+    if (!Number.isSafeInteger(value) || value === row.ordinal) continue
+    numbers.set(row.line, value)
+    lists.add(row.listPos)
+    row.ordinal = value
+  }
+  if (numbers.size) applyNumbering(tr, numbers, lists, [])
 }
 
 /** Indenting and unmarking preserve the order of the surviving numbers.

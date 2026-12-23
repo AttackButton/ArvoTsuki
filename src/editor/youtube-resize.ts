@@ -8,6 +8,7 @@ import type { YoutubePlayback } from './youtube-playback'
 import { precisionAt } from './precision'
 import { formatShortcut } from './shortcut-map'
 import { youtubeRestartLabel } from './youtube-start'
+import { isGenericYoutubeTitle } from './youtube-title'
 import { markInstantLabel, mediaBookmarksButton } from './media-bookmark-menu'
 
 export function youtubeResize(editor: Editor, figure: HTMLElement, getPos: () => number | undefined, initial: PMNode,
@@ -55,10 +56,12 @@ export function youtubeResize(editor: Editor, figure: HTMLElement, getPos: () =>
       }
       item(youtubeRestartLabel(node.attrs.start), () => playback.restartCard(figure))
     }
-    item(t('Editar início…'), () => {
+    const edit = (event: 'edit-youtube-start' | 'edit-youtube-title') => {
       if (editor.isDestroyed || !editor.isEditable || editor.state.doc.nodeAt(pos) !== node) return
-      editor.view.dom.dispatchEvent(new CustomEvent('edit-youtube-start', { detail: { pos, node } }))
-    })
+      editor.view.dom.dispatchEvent(new CustomEvent(event, { detail: { pos, node } }))
+    }
+    item(t('Editar início…'), () => edit('edit-youtube-start'))
+    item(t('Editar título…'), () => edit('edit-youtube-title'))
     const select = item(t('Selecionar mídia'), () => changeNoteMedia(editor.view, figure, 'select'))
     select.title = selectMediaTooltip
     const unbind = addSizeMenu(popup, editor.view, getPos, run => {
@@ -90,9 +93,34 @@ export function youtubeResize(editor: Editor, figure: HTMLElement, getPos: () =>
   }
   figure.addEventListener('contextmenu', contextMenu)
   if (playback) figure.querySelector('figcaption')?.append(mediaBookmarksButton(figure, openMenu))
+  // A bare URL has no title. Give old and newly pasted cards the same
+  // explicit lookup action, without changing what clicking the link does.
+  const lookup = doc.createElement('button')
+  lookup.type = 'button'
+  lookup.className = 'youtube-get-title'
+  lookup.textContent = t('Buscar título')
+  lookup.title = t('Buscar título no YouTube')
+  lookup.onclick = event => {
+    event.stopPropagation()
+    if (editor.isDestroyed || !editor.isEditable) return
+    const pos = getPos()
+    if (pos === undefined) return
+    const node = editor.state.doc.nodeAt(pos)
+    if (node?.type !== initial.type || !isGenericYoutubeTitle(node.attrs.title)) return
+    editor.view.dom.dispatchEvent(new CustomEvent('edit-youtube-title', { detail: { pos, node, lookup: true } }))
+  }
+  const title = playback && figure.querySelector('figcaption strong')
+  if (title) {
+    const line = doc.createElement('div')
+    line.className = 'youtube-caption-line'
+    title.replaceWith(line)
+    line.append(title, lookup)
+  }
+  lookup.hidden = !isGenericYoutubeTitle(initial.attrs.title)
   return {
     update(next: PMNode) {
       sizing.update(next)
+      lookup.hidden = !isGenericYoutubeTitle(next.attrs.title)
     },
     destroy() {
       sizing.destroy()

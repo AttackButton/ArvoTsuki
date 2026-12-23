@@ -390,7 +390,9 @@ export function editorContextAt(editor: Editor, event: MouseEvent<HTMLElement>):
         const head = state.doc.resolve(view.posAtDOM(range.focusNode, range.focusOffset))
         const text = TextSelection.between(anchor, head)
         if (!text.eq(state.selection)) view.dispatch(state.tr.setSelection(text))
-        return { ...point, pos: text.head }
+        // Keep the selection, but identify the clicked line even when the
+        // selection ends on a different paragraph or heading in this cell.
+        return { ...point, pos: hit?.pos ?? text.head }
       }
       // A hit in the padding below the last paragraph resolves to the end
       // of the cell. Searching forward there would leave the cell entirely.

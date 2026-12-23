@@ -4,6 +4,7 @@ import type { BackupPreview, DesktopAPI, LibraryAction } from '../shared/api'
 import type { SettingsImport } from '../shared/settings-file'
 import { Dialog } from './Controls'
 import { backupErrorMessage } from './BackupDialog'
+import { describeTrashCounts } from './library-action-summary'
 
 interface Props {
   preview: BackupPreview
@@ -54,9 +55,12 @@ export function RestoreBackup({ preview, api, busy, error, submit, cancel, setti
       <dl className="restore-counts">
         <div><dt>{t('Cadernos')}</dt><dd>{preview.notebooks}</dd></div>
         <div><dt>{t('Notas')}</dt><dd>{preview.notes}</dd></div>
-        <div><dt>{t('Lixeira')}</dt><dd>{preview.trash}</dd></div>
+        <div><dt>{t('Lixeira')}</dt><dd>{describeTrashCounts(preview.trashGroups, preview.trash)}</dd></div>
         <div><dt>{t('Anexos')}</dt><dd>{preview.attachments}</dd></div>
       </dl>
+      {preview.trash > preview.trashGroups && <small>
+        {t('Cada linha da Lixeira representa um grupo. O total de itens inclui as notas e os subcadernos dentro de cada caderno.')}
+      </small>}
       <fieldset disabled={busy || reading}>
         <div className="restore-modes">
           <label className="pref-check"><input type="radio" name="restore" checked={!onlySettings}

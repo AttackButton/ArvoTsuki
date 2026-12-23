@@ -18,7 +18,7 @@
     }
   }
 
-  [data-auto-hide-library-scrollbars='true'] .library:not(:hover, :active, :has(:focus-visible))
+  [data-auto-hide-library-scrollbars='true'] .library:not(:hover, :active, :has(:focus-visible, .tree-scroll[data-dragging]))
     :is(.tree-scroll, .tree-branch-scroll, .favorites-tree),
   [data-auto-hide-horizontal-scrollbars='true'] .toolbar:not(:hover, :active, :focus-visible, :has(:focus-visible)),
   [data-auto-hide-horizontal-scrollbars='true'] .paper-scroll:not(:hover, :active)

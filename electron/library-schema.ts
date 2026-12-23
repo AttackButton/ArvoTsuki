@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS media_speeds (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS heading_folds (
   pageId TEXT NOT NULL, revision TEXT NOT NULL, position INTEGER NOT NULL CHECK(position >= 0),
+  endPosition INTEGER CHECK(endPosition > position),
   PRIMARY KEY(pageId,position)
 );
 CREATE TRIGGER IF NOT EXISTS purge_heading_folds AFTER INSERT ON pending_purge BEGIN

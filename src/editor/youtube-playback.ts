@@ -8,6 +8,12 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 
 const playerOrigin = 'folio-player://youtube'
 
+function setTitleLink(link: HTMLAnchorElement, title: string) {
+  link.setAttribute('aria-label', t('Abrir no YouTube:') + ' ' + title)
+  link.title = title
+  link.textContent = title
+}
+
 interface PlaybackOptions {
   precisionApi?: SpeedAPI
   position(key: string): number
@@ -35,6 +41,8 @@ interface VideoCard {
   title: string
   start: number
   resume: boolean
+  muted?: boolean
+  volume?: number
 }
 
 interface PlayingCard {
@@ -43,13 +51,19 @@ interface PlayingCard {
   key: string
   seconds: number
   saveProgress: boolean
+  /** Includes a requested start until the SDK reports playback or a pause. */
   playing: boolean
   sdkPlaying?: boolean
+  buffering?: boolean
+  lastTime?: number
+  problem?: string
   ended?: boolean
   pausedAt?: number
   ready: boolean
   pauseRequested?: boolean
-  timeout: number
+  pausedForVisibility?: boolean
+  switchingTabs?: boolean
+  timeout?: number
   handoff?: { request: number; timeout: number }
 }
 
@@ -86,16 +100,21 @@ export class YoutubePlayback {
     // Only an individual action should revisit the note to resume that card.
     const card = current?.card ?? (!this.active && this.expandedCard())
     if (!card) return
-    const playing = current?.playing ?? false
+    const requested = current?.playing && !current.pauseRequested
+    const playing = !!(requested && current.sdkPlaying && !current.buffering && !current.problem)
+    const loading = current && !current.pauseRequested && (!current.ready || (requested && !playing))
     const pos = card.position()
     if (pos === undefined) return
-    const status = (playing ? t('Em reprodução') : current?.ended ? t('Encerrado') : t('Pausado')) +
+    const status = (current?.problem ?? (loading ? t('Carregando…') : playing ? t('Em reprodução') :
+      current?.ended ? t('Encerrado') : t('Pausado'))) +
+      (card.muted || card.volume === 0 ? ' · ' + t('Som desativado no YouTube') : '') +
       (this.panel ? ' ' + t('· flutuante') : '')
     return {
-      kind: 'youtube', title: card.title, status, playing, paused: !playing && !current?.ended,
+      kind: 'youtube', title: card.title, status, playing, paused: !requested && !loading && !current?.ended && !current?.problem,
       pausedAt: current?.pausedAt, pos, element: card.dom,
-      pause: current && playing && !current.handoff ? () => this.control(current, 'pause') : undefined,
-      resume: current?.ready && !playing && !current.ended && !current.handoff && (this.active || this.panel) ?
+      pause: current && requested && !current.handoff ? () => this.control(current, 'pause') : undefined,
+      retry: current?.problem ? () => this.retry(current) : undefined,
+      resume: current?.ready && !requested && !current.problem && !current.ended && !current.handoff && (this.active || this.panel) ?
         () => this.control(current, 'resume') : undefined,
       resumeInNote: !current,
       close: () => {
@@ -115,27 +134,27 @@ export class YoutubePlayback {
 
   private control(current: PlayingCard, action: 'pause' | 'resume') {
     if (this.current !== current || current.handoff || !current.frame.isConnected) return
-    if (action === 'resume' && ((!this.active && !this.panel) || document.hidden || current.playing || current.ended)) return
+    if (action === 'resume' && ((!this.active && !this.panel) || document.hidden ||
+        (current.playing && !current.pauseRequested) || current.ended)) return
     this.cancelResume()
+    current.pausedForVisibility = false
     // A manual pause takes precedence even if the window is minimized
     // before the SDK acknowledges the command.
     current.pauseRequested = action === 'pause'
-    if (current.ready) {
-      if (action === 'resume') this.requestPlay(current)
-      else current.frame.contentWindow?.postMessage({ type: 'folio-youtube-pause' }, playerOrigin)
-    } else if (action === 'resume') {
-      // setActive already restored this iframe. Its ready handler will play
-      // from the saved time unless a later pause supersedes the request.
-      current.playing = true
-      liveMediaChanged(current.card.dom)
-    }
+    if (action === 'resume') return this.requestPlay(current)
+    this.stopWatching(current)
+    if (current.ready) current.frame.contentWindow?.postMessage({ type: 'folio-youtube-pause' }, playerOrigin)
+    liveMediaChanged(current.card.dom)
   }
 
   private requestPlay(current: PlayingCard) {
-    // YouTube may start decoding audio before it reports PLAYING. Retire
-    // the other tab's player before asking this one to resume.
+    // Retire the old stream as soon as the selected occurrence accepts the
+    // request. Loading its SDK can take seconds and must not advance the old video.
     if (this.active && YoutubePlayback.floating !== this) YoutubePlayback.floating?.close()
-    current.frame.contentWindow?.postMessage({ type: 'folio-youtube-resume' }, playerOrigin)
+    current.playing = true
+    this.watchProgress(current)
+    if (current.ready) current.frame.contentWindow?.postMessage({ type: 'folio-youtube-resume' }, playerOrigin)
+    liveMediaChanged(current.card.dom)
   }
 
   // Chromium's state-preserving move keeps both frames, including the player
@@ -158,6 +177,7 @@ export class YoutubePlayback {
     close.textContent = t('Recolher vídeo')
     close.onclick = () => { this.rememberExpanded(null); this.close() }
     panel.moveBefore(current.frame, title)
+    if (current.problem) this.showProblem(current, current.problem)
     liveMediaChanged(current.card.dom)
   }
 
@@ -230,9 +250,19 @@ export class YoutubePlayback {
   cardUpdated(dom: HTMLElement) {
     const card = this.cards.get(dom)
     if (!card) return
-    const { start, resume } = card.model().attrs
+    const { title, start, resume } = card.model().attrs
+    if (card.title !== title) {
+      card.title = title
+      setTitleLink(dom.querySelector<HTMLAnchorElement>('.youtube-title')!, title)
+      if (this.current?.card === card) {
+        this.current.frame.title = t('Player do YouTube:') + ' ' + title
+        const heading = this.panel?.querySelector('strong')
+        if (heading) heading.textContent = heading.title = title
+      }
+      liveMediaChanged(dom)
+    }
     const changedStart = card.start !== start
-    if (!changedStart && card.resume === resume) return
+    if (!changedStart && card.resume === resume) return this.refresh(card)
     card.start = start
     card.resume = resume
     // Keep the running iframe intact, but never save its old position
@@ -253,8 +283,7 @@ export class YoutubePlayback {
     const titleLink = document.createElement('a')
     titleLink.className = 'youtube-title'
     titleLink.href = source.href
-    titleLink.setAttribute('aria-label', t('Abrir no YouTube:') + ' ' + title)
-    titleLink.textContent = title
+    setTitleLink(titleLink, title)
     strong.replaceChildren(titleLink)
     source.className = 'youtube-source'
 
@@ -281,6 +310,9 @@ export class YoutubePlayback {
     const precision = new YoutubePrecision(dom, videoId, this.options.precisionApi, {
       position: () => this.cardTime(dom),
       open: play => this.start(card, play, { focus: false }),
+      control: action => {
+        if (this.current?.card === card) this.control(this.current, action)
+      },
     })
     const card: VideoCard = { precision, dom, poster, label, play, error, collapse, key, model, position, videoId, title, start, resume }
     this.cards.set(dom, card)
@@ -373,6 +405,8 @@ export class YoutubePlayback {
         return
       }
       if (card !== next) {
+        next.muted = card.muted
+        next.volume = card.volume
         card.dom.removeAttribute('data-player-open')
         card.poster.hidden = false
         card.collapse.hidden = true
@@ -382,6 +416,7 @@ export class YoutubePlayback {
       }
       next.dom.setAttribute('data-player-open', '')
       next.error.hidden = true
+      if (current.problem) this.showProblem(current, current.problem)
       next.poster.hidden = true
       next.collapse.hidden = false
       if (next.restart) next.restart.hidden = false
@@ -393,6 +428,8 @@ export class YoutubePlayback {
   private pauseForBrowser(current: PlayingCard) {
     if (current.handoff) return
     this.cancelResume()
+    this.stopWatching(current)
+    current.pausedForVisibility = false
     const request = ++this.request
     // If the SDK is offline or still loading, removing the frame stops any
     // audio. The last reported second is still usable in the browser.
@@ -442,6 +479,18 @@ export class YoutubePlayback {
     for (const card of this.cards.values()) this.refresh(card)
   }
 
+  // A slow destination can finish opening after the window is visible again.
+  // Limit the effect of that minimize to the switch already in progress.
+  beginTabSwitch() {
+    const current = this.current
+    if (!current) return
+    current.switchingTabs = true
+    return () => {
+      current.switchingTabs = false
+      current.pausedForVisibility = false
+    }
+  }
+
   setActive(active: boolean, keepPlaying = false) {
     this.active = active
     if (active) {
@@ -451,10 +500,15 @@ export class YoutubePlayback {
         const { card, frame } = this.current
         card.dom.moveBefore(frame, card.poster.nextSibling)
         this.removePanel()
+        if (this.current.problem) this.showProblem(this.current, this.current.problem)
         liveMediaChanged(card.dom)
       }
     } else {
-      if (keepPlaying && !document.hidden && this.current?.playing && !this.current.pauseRequested) this.float(this.current)
+      const current = this.current
+      // A minimize can pause the player before the asynchronous tab switch
+      // completes. Keep that iframe even if the SDK already confirmed pause.
+      if (keepPlaying && current && !current.pauseRequested && !current.handoff && !current.ended &&
+          (current.playing || current.pausedForVisibility)) this.float(current)
       if (keepPlaying && this.panel) return
       this.detachListeners()
       if (this.current) {
@@ -476,12 +530,18 @@ export class YoutubePlayback {
   private onVisibility = () => {
     const current = this.current
     if (!current) return this.restoreExpanded()
-    if (!document.hidden) return this.resumeWhenVisible(current)
+    if (!document.hidden) {
+      if (!current.switchingTabs) current.pausedForVisibility = false
+      return this.resumeWhenVisible(current)
+    }
 
     // Hiding a window is different from unmounting a tab. Keep the running
     // SDK (including a floating player) and the exact position in place.
     this.visibility?.disconnect()
     if (!current.playing || current.handoff || current.pauseRequested) return
+    // Keeping the floating player and allowing automatic playback are separate choices.
+    current.pausedForVisibility = true
+    this.stopWatching(current)
     if (this.options.resumeOnReturn()) this.resumeKey = current.key
     if (current.ready) current.frame.contentWindow?.postMessage({ type: 'folio-youtube-pause' }, playerOrigin)
     else {
@@ -517,14 +577,7 @@ export class YoutubePlayback {
     this.visibility.observe(current.frame)
   }
 
-  private start(card: VideoCard, autoplay: boolean, { focus = autoplay, from }: { focus?: boolean; from?: number } = {}) {
-    const key = card.key()
-    if (!this.active || document.hidden || !key) return
-    if (autoplay) YoutubePlayback.floating?.close()
-    this.visibility?.disconnect()
-    this.close()
-    this.rememberExpanded(key)
-    const seconds = from ?? this.seconds(card)
+  private createFrame(card: VideoCard, seconds: number) {
     const frame = document.createElement('iframe')
     frame.className = 'youtube-player'
     frame.title = t('Player do YouTube:') + ' ' + card.title
@@ -535,10 +588,24 @@ export class YoutubePlayback {
     const url = new URL(playerOrigin + '/player.html')
     url.searchParams.set('video', card.videoId)
     url.searchParams.set('start', String(Math.floor(seconds)))
+    if (card.muted) url.searchParams.set('muted', '1')
+    if (card.volume !== undefined) url.searchParams.set('volume', String(card.volume))
     // Ask for playback only after the SDK is ready. The window may be
     // minimized or the user may pause while the two frames are loading.
     url.searchParams.set('autoplay', '0')
     frame.src = url.href
+    return frame
+  }
+
+  private start(card: VideoCard, autoplay: boolean, { focus = autoplay, from }: { focus?: boolean; from?: number } = {}) {
+    const key = card.key()
+    if (!this.active || document.hidden || !key) return
+    if (autoplay) YoutubePlayback.floating?.close()
+    this.visibility?.disconnect()
+    this.close()
+    this.rememberExpanded(key)
+    const seconds = from ?? this.seconds(card)
+    const frame = this.createFrame(card, seconds)
     card.error.hidden = true
     card.poster.hidden = true
     card.collapse.hidden = false
@@ -546,9 +613,61 @@ export class YoutubePlayback {
     card.dom.setAttribute('data-player-open', '')
     card.poster.after(frame)
     card.precision.opened(frame, seconds)
-    const timeout = window.setTimeout(() => this.failed(t('O player demorou a responder. Tente novamente ou abra o vídeo no YouTube.')), 25000)
-    this.current = { card, frame, key, seconds, saveProgress: card.resume, playing: autoplay, ready: false, timeout }
+    this.current = { card, frame, key, seconds, saveProgress: card.resume, playing: autoplay, ready: false }
+    this.watchProgress(this.current)
     liveMediaChanged(card.dom)
+    if (focus) frame.focus({ preventScroll: true })
+  }
+
+  private stopWatching(current: PlayingCard) {
+    window.clearTimeout(current.timeout)
+    current.timeout = undefined
+    if (!current.problem) return
+    current.problem = undefined
+    current.card.error.hidden = true
+    current.card.error.replaceChildren()
+    this.panel?.querySelector('.youtube-error')?.remove()
+    liveMediaChanged(current.card.dom)
+  }
+
+  private watchProgress(current: PlayingCard) {
+    this.stopWatching(current)
+    current.timeout = window.setTimeout(() => {
+      if (this.current !== current || current.pauseRequested || current.handoff || document.hidden) return
+      this.showProblem(current, current.ready ? t('O vídeo não avançou.') :
+        t('O player demorou a responder. Tente novamente ou abra o vídeo no YouTube.'))
+    }, 10000)
+  }
+
+  private showProblem(current: PlayingCard, message: string) {
+    this.stopWatching(current)
+    current.problem = message
+    const notice = this.panel ? this.panel.appendChild(document.createElement('div')) : current.card.error
+    notice.className = 'youtube-error'
+    notice.setAttribute('role', 'status')
+    notice.textContent = message + ' '
+    const retry = notice.appendChild(document.createElement('button'))
+    retry.type = 'button'
+    retry.textContent = t('Tentar novamente')
+    retry.onclick = () => this.retry(current, true)
+    notice.hidden = false
+    liveMediaChanged(current.card.dom)
+  }
+
+  private retry(current: PlayingCard, focus = false) {
+    if (this.current !== current || !current.problem || current.handoff || document.hidden ||
+        (!this.active && !this.panel) || !current.frame.isConnected) return
+    this.cancelResume()
+    this.stopWatching(current)
+    const { card, seconds, key, saveProgress } = current
+    // Replace the browsing context so late events from the old SDK cannot
+    // confirm the new request or overwrite this occurrence's position.
+    const frame = this.createFrame(card, seconds)
+    current.frame.replaceWith(frame)
+    card.precision.closed()
+    card.precision.opened(frame, seconds)
+    this.current = { frame, card, key, seconds, saveProgress, playing: true, ready: false }
+    this.requestPlay(this.current)
     if (focus) frame.focus({ preventScroll: true })
   }
 
@@ -557,6 +676,21 @@ export class YoutubePlayback {
     if (!current || event.origin !== playerOrigin || event.source !== current.frame.contentWindow) return
     const data = event.data
     if (!data || typeof data !== 'object') return
+    if (data.type === 'folio-youtube-audio') {
+      const { card } = current
+      const silent = card.muted || card.volume === 0
+      if (typeof data.muted === 'boolean') card.muted = data.muted
+      if (Number.isInteger(data.volume) && data.volume >= 0 && data.volume <= 100) card.volume = data.volume
+      if (silent !== (card.muted || card.volume === 0)) liveMediaChanged(card.dom)
+      return
+    }
+    if (data.type === 'folio-youtube-blocked') {
+      if (current.playing && !current.pauseRequested && !current.handoff && !document.hidden) {
+        current.playing = false
+        this.showProblem(current, t('O YouTube bloqueou a reprodução automática.'))
+      }
+      return
+    }
     current.card.precision.receive(data)
     if (data.type === 'folio-youtube-paused-for-browser') {
       if (!current.handoff || data.request !== current.handoff.request) return
@@ -568,20 +702,22 @@ export class YoutubePlayback {
       return
     }
     if (data.type === 'folio-youtube-error') {
-      this.failed(data.code === 101 || data.code === 150
-        ? t('Este vídeo só pode ser assistido no YouTube.')
-        : t('Não foi possível reproduzir o vídeo. Tente novamente ou abra o vídeo no YouTube.'))
+      if (data.code === 101 || data.code === 150) this.failed(t('Este vídeo só pode ser assistido no YouTube.'))
+      else {
+        current.playing = false
+        this.showProblem(current, t('Não foi possível reproduzir o vídeo. Tente novamente ou abra o vídeo no YouTube.'))
+      }
       return
     }
     if (data.type === 'folio-youtube-ready') {
-      window.clearTimeout(current.timeout)
-      const start = !current.ready && current.playing && !current.handoff
+      if (current.ready) return
+      this.stopWatching(current)
       current.ready = true
       if (current.pauseRequested) {
         current.playing = false
         current.pauseRequested = false
         current.frame.contentWindow?.postMessage({ type: 'folio-youtube-pause' }, playerOrigin)
-      } else if (start && !document.hidden) {
+      } else if (current.playing && !current.handoff && !document.hidden) {
         this.requestPlay(current)
       } else this.resumeWhenVisible(current)
       liveMediaChanged(current.card.dom)
@@ -589,9 +725,21 @@ export class YoutubePlayback {
     }
     if (data.type !== 'folio-youtube-progress' || ![0, 1, 2, 3].includes(data.state) ||
         !Number.isFinite(data.seconds) || data.seconds < 0) return
-    window.clearTimeout(current.timeout)
     current.seconds = data.state === 0 ? 0 : Math.floor(data.seconds)
     const wasPlaying = current.playing
+    const wasSdkPlaying = current.sdkPlaying
+    const wasBuffering = current.buffering
+    current.buffering = data.state === 3
+    // READY, buffering and repeated PLAYING notifications with a frozen
+    // clock are not evidence that the video is advancing.
+    if (data.state === 0 || data.state === 2) {
+      this.stopWatching(current)
+      current.lastTime = undefined
+    } else if (data.state === 1 && current.lastTime !== data.seconds &&
+        !current.handoff && !current.pauseRequested && !document.hidden) {
+      current.lastTime = data.seconds
+      this.watchProgress(current)
+    }
     const ended = current.ended
     const wasPausedAt = current.pausedAt
     if (data.state !== 3) {
@@ -603,12 +751,19 @@ export class YoutubePlayback {
       current.ended = data.state === 0
       current.playing = !current.handoff && current.sdkPlaying
       if (!current.playing) current.pauseRequested = false
-      if (current.ended || (current.playing && !document.hidden)) this.cancelResume()
+      // A last progress tick can arrive after restore but before PAUSED.
+      // It still belongs to the playback we just asked the SDK to pause.
+      const pendingPause = current.pausedForVisibility && wasPlaying
+      if (current.ended || (current.playing && !document.hidden && !pendingPause)) {
+        current.pausedForVisibility = false
+        this.cancelResume()
+      }
       // A delayed play notification can arrive after the pause command.
-      if (current.playing && document.hidden)
+      if (current.playing && (document.hidden || current.pauseRequested))
         current.frame.contentWindow?.postMessage({ type: 'folio-youtube-pause' }, playerOrigin)
     }
-    if (current.playing !== wasPlaying || current.pausedAt !== wasPausedAt || current.ended !== ended)
+    if (current.playing !== wasPlaying || current.pausedAt !== wasPausedAt || current.ended !== ended ||
+        wasBuffering !== current.buffering || wasSdkPlaying !== current.sdkPlaying)
       liveMediaChanged(current.card.dom)
     if (current.playing && this.active) YoutubePlayback.floating?.close()
     this.savePosition(current)
@@ -628,7 +783,7 @@ export class YoutubePlayback {
     if (!current) return
     this.current = undefined
     this.cancelResume()
-    window.clearTimeout(current.timeout)
+    this.stopWatching(current)
     current.frame.remove()
     current.card.precision.closed()
     this.removePanel()

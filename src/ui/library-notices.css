@@ -55,10 +55,29 @@
   color: var(--muted);
 }
 .library-notice button svg { width: 14px; height: 14px; }
-.library-notice .library-notice-undo {
+.library-notice .library-notice-undo,
+.library-notice .library-notice-reveal {
   width: auto;
   padding-inline: 6px;
   color: var(--accent);
   font-weight: 600;
+}
+.library-notice[data-tree-drop] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: 2px;
+}
+.library-notice .library-notice-reveal {
+  grid-area: 2 / 2;
+  justify-self: start;
+  margin-inline-start: -6px;
+  height: auto;
+  min-height: 26px;
+}
+/* Offset only the drag result. Other cards in the live region stay put. */
+.app:has(> .workspace > .library) > .library-notices .library-notice[data-tree-drop] {
+  position: relative;
+  left: var(--library-width);
+  max-width: min(100%, calc(100vw - var(--library-width) - 28px));
 }
 @media print { .library-notices { display: none; } }

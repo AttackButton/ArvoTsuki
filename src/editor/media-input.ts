@@ -6,6 +6,7 @@ import { documentFormat } from '../shared/document-file'
 import { fileExtension } from '../shared/file-associations'
 import { attachmentNodeType } from './attachment-node'
 import type { PasteCards } from './pasted-youtube'
+import { youtubeLinkCard } from './youtube-title'
 import { pastedWebsite, websiteAddress } from './pasted-website'
 import { mediaName } from './media-file'
 import { animationData, dataImage, imageSource, linkedImage, webAddress, isImageAddress, imageExtension, type Image } from './pasted-image-source'
@@ -101,7 +102,7 @@ function entriesSlice(entries: Entry[], options: MediaInputOptions, caption: boo
       }
       if ('video' in entry) {
         if (pasteYoutubeCards === false) blocks.push(address(entry.href, entry.title, entry.linked))
-        else blocks.push(schema.nodes.youtubeCard.create(youtubeCardAttrs(entry.video, entry.href, entry.title || 'Vídeo do YouTube')))
+        else blocks.push(youtubeLinkCard(schema, youtubeCardAttrs(entry.video, entry.href, entry.title || 'Vídeo do YouTube')))
         continue
       }
       const attachment = !attachWebImage && attachmentNodeType(entry.file?.name ?? entry.source)

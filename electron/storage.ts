@@ -104,7 +104,7 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 // Previously released versions reject unknown keys in preferences.json and
 // library-icons.json. Keep each file readable by the version that created it.
-const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
+const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
 function preferenceFiles(prefs: Preferences) {
   const {
     language, plugins, calendarDates, showTagCounts, showPageTags, typedTags, tagStyle, treeIconStyle, treeIconColors, showCurrentPageIcon, pasteYoutubeCards, showActionNotices,
@@ -115,13 +115,15 @@ function preferenceFiles(prefs: Preferences) {
     rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
     tableColorPalette, confirmTableDeletion, showTableExpandButtons, confirmMediaDeletion, confirmSingleMediaDeletion, recentTextColors,
     previewPdf, previewMarkdown, previewText, previewAseprite, projectImport, fileAssociations, storageIndicators, showHeadingFoldControls, readOnlyPageIds,
+    showListFoldControls, foldControlsOnHover,
     pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks,
     nightMode, nightPreserveImages, nightMonochrome, nightScope,
     versionHistoryEnabled, versionIntervalMinutes, versionRetentionDays, versionStorageMB,
     pageWidthMode, pageLayoutOverrides,
     keepPdfOpen, keepWebsiteOpen, keepVideoPlaying, keepYoutubePlaying, keepAnimationPlaying, playAnimationsOnOpen,
-    pasteWebsiteCards, pastePdfCards, pageEmbedOverrides,
+    pasteWebsiteCards, pastePdfCards, pageEmbedOverrides, fetchYoutubeTitleOnInsert,
     enableFootnotes, footnoteCopyPageIds, markdownTrimSpaces, autoRenumberFollowing, listFormat, listMarkersByLevel, applyNumericMarkerFormatToFollowing,
+    preventHeadingLeadingSpaces, preventBulletLeadingSpaces, preventNumberLeadingSpaces,
     recentItemIds, showRecentItemPaths, favorites, restoreTabsOnStartup, showTabCount, tabCountMode, showSelectionIndicator, showMoveHandles,
     splitColors, splitGlyphs, splitFirstColor,
     linkSuggestionsExplicit, linkSuggestionsProse, showLinkCounts, linkCountMode, linkColors, linkTargetAliases, confirmExternalLinks,
@@ -149,6 +151,7 @@ function preferenceFiles(prefs: Preferences) {
     'current-page-icon': { showCurrentPageIcon },
     scrollbars: { autoHideLibraryScrollbars, autoHideHorizontalScrollbars },
     'media-paste': { pasteYoutubeCards },
+    'youtube-title-lookup': { fetchYoutubeTitleOnInsert },
     'image-playback': { localAnimationMode, webAnimationMode },
     'selected-image-info': { showSelectedImageInfo },
     'media-playback': { localMediaMode, webMediaMode },
@@ -188,6 +191,7 @@ function preferenceFiles(prefs: Preferences) {
     'ocr-layout': { ocrReadingOrder, ocrCompactTable, ocrBulletPerParagraph, ocrBlankLine, ocrListMode },
     'search-preferences': { searchScope },
     'heading-folds': { showHeadingFoldControls },
+    'fold-controls': { showListFoldControls, foldControlsOnHover },
     'read-only-pages': { readOnlyPageIds },
     'night-mode': { nightMode, nightPreserveImages, nightMonochrome, nightScope },
     'night-scope': { nightScope: nightScope === 'pdf' ? nightScope : undefined },
@@ -203,6 +207,7 @@ function preferenceFiles(prefs: Preferences) {
     'selection-indicator': { showSelectionIndicator },
     'move-handles': { showMoveHandles },
     'markdown-spaces': { markdownTrimSpaces },
+    'leading-spaces': { preventHeadingLeadingSpaces, preventBulletLeadingSpaces, preventNumberLeadingSpaces },
     'list-numbering': { autoRenumberFollowing },
     'list-format': { listFormat },
     'list-levels': { listMarkersByLevel },
@@ -407,6 +412,9 @@ export class Library {
       this.db.exec('CREATE INDEX IF NOT EXISTS bookmarks_by_source ON media_bookmarks(source,seconds)')
       this.db.exec('DROP TRIGGER IF EXISTS archive_deleted_item')
       this.db.exec('DROP TRIGGER IF EXISTS purge_page_tags')
+      // Earlier revisions stored just the head. NULL keeps the natural section boundary.
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('heading_folds') WHERE name='endPosition'").get())
+        this.db.exec('ALTER TABLE heading_folds ADD COLUMN endPosition INTEGER CHECK(endPosition > position)')
       if (
         !this.db.prepare("SELECT name FROM pragma_table_info('trash_items') WHERE name='entryId'").get()
       ) {
@@ -1922,24 +1930,33 @@ export class Library {
         : undefined
       const snapshot = pageSnapshot(bytes, createdAt)
       this.syncInlineTags([{ id, markdown: snapshot.markdown }])
-      const folds = this.db.prepare('SELECT position FROM heading_folds WHERE pageId=? AND revision=? ORDER BY position')
+      const folds = this.db.prepare('SELECT position,endPosition FROM heading_folds WHERE pageId=? AND revision=? ORDER BY position')
         .all(id, snapshot.revision)
       const headingFolds = folds.length ? folds.map(row => Number(row.position)) : undefined
-      return { ...snapshot, youtubePositions, headingFolds }
+      let headingFoldEnds: Record<number, number> | undefined
+      for (const row of folds) {
+        if (row.endPosition !== null) (headingFoldEnds ??= {})[Number(row.position)] = Number(row.endPosition)
+      }
+      return { ...snapshot, youtubePositions, headingFolds, headingFoldEnds }
     })
   }
-  saveHeadingFolds(id: string, revision: string, positions: number[]) {
+  saveHeadingFolds(id: string, revision: string, positions: number[], ends?: Record<number, number>) {
     return this.run(async () => {
       if (!isId(id) || typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision) ||
           !Array.isArray(positions) || !positions.every(pos => Number.isSafeInteger(pos) && pos >= 0))
+        throw Error(t('Estado dos títulos recolhidos inválido.'))
+      const closed = new Set(positions)
+      if (ends !== undefined && (!ends || typeof ends !== 'object' || Array.isArray(ends) ||
+          Object.entries(ends).some(([key, end]) => String(Number(key)) !== key || !closed.has(Number(key)) ||
+            !Number.isSafeInteger(end) || end <= Number(key))))
         throw Error(t('Estado dos títulos recolhidos inválido.'))
       // A closing tab can finish after a deletion or an external change to the Markdown.
       if (!this.db.prepare("SELECT 1 FROM items WHERE id=? AND kind='page'").get(id)) return
       if (hash(await readFile(this.pagePath(id))) !== revision) return
       this.transaction(() => {
         this.db.prepare('DELETE FROM heading_folds WHERE pageId=?').run(id)
-        const insert = this.db.prepare('INSERT INTO heading_folds(pageId,revision,position) VALUES(?,?,?)')
-        for (const pos of new Set(positions)) insert.run(id, revision, pos)
+        const insert = this.db.prepare('INSERT INTO heading_folds(pageId,revision,position,endPosition) VALUES(?,?,?,?)')
+        for (const pos of closed) insert.run(id, revision, pos, ends?.[pos] ?? null)
       })
     })
   }

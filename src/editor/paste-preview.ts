@@ -26,7 +26,8 @@ export function pastePreview(view: EditorView, data: DataTransfer) {
     const internal = template.content.querySelector('[data-pm-slice]')
     const parsed = ModelParser.fromSchema(schema).parseSlice(template.content,
       { preserveWhitespace: !!internal, context: selection.$from })
-    if (parsed.content.size) slice = internal ? new Slice(parsed.content, 0, 0) : parsed
+    if (parsed.content.size) slice = internal?.getAttribute('data-pm-slice') === '0 0 []'
+      ? new Slice(parsed.content, 0, 0) : parsed
   }
   if (!slice && (text || markdown)) {
     const blocks = (text || markdown).split(/\r\n?|\n/).map(line =>

@@ -17,12 +17,19 @@ export const tagStyleOptions = [
   ['colored', t('Fundo colorido')],
   ['outlined', t('Fundo colorido com contorno')],
 ] as const
+export const leadingSpaceOptions = [
+  ['preventHeadingLeadingSpaces', t('Títulos')],
+  ['preventBulletLeadingSpaces', t('Itens com bullets')],
+  ['preventNumberLeadingSpaces', t('Itens com numeração')],
+] as const
 
 export const preferenceFields = {
   language: setting(t('Idioma da interface'), 'idioma language idioma de la interfaz 语言 भाषा 言語 日本語 tradução'),
   pageAlignment: setting(t('Posição da nota'), t('alinhamento centralizada esquerda direita')),
   showPageOutline: setting(t('Mostrar contorno da nota no editor'), t('bordas página')),
-  showHeadingFoldControls: setting(t('Expandir ou recolher títulos'), 'headings'),
+  showHeadingFoldControls: setting(t('Expandir ou recolher títulos'), 'setas hierarquia recolhimento headings'),
+  showListFoldControls: setting(t('Expandir ou recolher listas e trechos'), 'setas hierarquia recolhimento recuos parágrafos lists paragraphs'),
+  foldControlsOnHover: setting(t('Mostrar as setas de recolhimento ao passar o mouse'), 'recolher hierarquia hover'),
   showMoveHandles: setting(t('Mostrar alças para mover blocos na nota'), t('arrastar mouse mover recuar seleção imagens mídias tabelas')),
   showTableExpandButtons: setting(t('Mostrar botões para adicionar linhas e colunas'), t('tabela tabelas inserir expandir célula')),
   confirmMediaDeletion: setting(t('Confirmar remoção de mídias e documentos'), mediaKeywords),
@@ -67,6 +74,7 @@ export const preferenceFields = {
   listFormat: setting(t('Personalizar Numeração'), t('listas bullets recuos modelos marcadores sequência')),
   listMarkersByLevel: setting(t('Usar marcadores por nível de recuo'), t('listas bullets numeração recuo modelo')),
   autoRenumberFollowing: setting(t('Atualizar a numeração dos itens seguintes'), t('renumerar automaticamente lista contagem')),
+  leadingSpaces: setting(t('Impedir espaços no início do texto'), leadingSpaceOptions.map(([, label]) => label).join(' ')),
   taskMarkerReplacement: setting(t('Substituir pela caixa de tarefa'), t('bullets numerais')),
   taskCheckboxPosition: setting(t('Posição da caixa de tarefa'), t('antes depois marcador')),
   taskCheckboxShape: setting(t('Formato da caixa de tarefa'), t('tarefas quadrado circular círculo redondo')),
@@ -80,6 +88,7 @@ export const preferenceFields = {
   ocrLanguages: setting(t('Idiomas do OCR'), 'Tesseract.js'),
   includeImageSourceLink: setting(t('Colar o endereço da web abaixo da imagem')),
   pasteYoutubeCards: setting(t('Mostrar miniatura ao colar links do YouTube')),
+  fetchYoutubeTitleOnInsert: setting(t('Buscar o título no YouTube ao inserir um vídeo'), 'Shorts'),
   includeYoutubeSourceLink: setting(t('Mostrar o endereço abaixo do vídeo do YouTube')),
   keepPdfOpen: setting(t('Manter PDFs abertos'), t('mudar aba')),
   keepWebsiteOpen: setting(t('Manter sites abertos'), t('mudar aba')),

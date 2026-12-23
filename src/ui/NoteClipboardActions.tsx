@@ -18,7 +18,6 @@ import { tableContentClipboard } from '../editor/table-content-clipboard'
 import { pending } from '../editor/pending-list'
 import { runClipboardCopy, writeEditorClipboard } from '../editor/write-editor-clipboard'
 import { capturePaste, requestPaste } from '../editor/paste-request'
-import { defaultPasteOptions } from '../editor/paste-settings'
 import { pastePreview, type PastePreview } from '../editor/paste-preview'
 import { MenuItem, type Anchor } from './Controls'
 import { focusSelection } from '../editor/selection-focus'
@@ -61,7 +60,7 @@ export function NotePasteActions({ api, view, at, close, notify, options }: Clip
       view.dispatch(view.state.tr.setMeta(pending, pasteTarget.suggestion))
     if (inspect && options) {
       capturePaste(view, () => api.pasteInNote(), notify, data => options(pastePreview(view, data)))
-    } else requestPaste(view, defaultPasteOptions, () => api.pasteInNote(), notify)
+    } else requestPaste(view, undefined, () => api.pasteInNote(), notify)
   }
   const disabled = !canPaste || !view?.editable
   return <>

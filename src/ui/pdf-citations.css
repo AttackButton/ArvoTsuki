@@ -39,5 +39,25 @@
   .ProseMirror a:has(.pdf-citation-panel) { max-height:none !important; overflow:visible !important }
   .ProseMirror .pdf-citation-fold, .pdf-citation-preview { display:none !important }
 }
-dialog.pdf-reference.document-file { width:min(95vw,80rem); max-height:95vh; padding:1em; color:var(--text) }
-dialog.pdf-reference .document-preview { max-height:80vh }
+dialog.pdf-reference.document-file[open] {
+  display:flex; flex-direction:column; width:min(95vw,80rem); min-width:0;
+  height:95dvh; max-height:95dvh; margin:auto; padding:0; overflow:clip;
+}
+dialog.pdf-reference > header {
+  display:flex; flex:none; align-items:center; justify-content:space-between; gap:1em; padding:.6em 1em;
+}
+dialog.pdf-reference > header strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+dialog.pdf-reference > header button {
+  display:inline-flex; flex:none; align-items:center; gap:.4em; padding:.5em .8em;
+  border:1px solid var(--line); border-radius:5px; background:var(--field);
+}
+dialog.pdf-reference > header button:hover { background:var(--hover) }
+dialog.pdf-reference > .document-preview { flex:1; min-height:0; max-height:none; overflow:auto }
+dialog.pdf-destinations[open] {
+  display:flex; flex-direction:column; width:min(32rem,92vw); max-height:90dvh;
+}
+.pdf-destination-list { overflow:auto; overscroll-behavior:contain }
+.pdf-destination-list button {
+  display:block; width:100%; padding:.7em .8em; border-radius:5px; text-align:start; overflow-wrap:anywhere;
+}
+.pdf-destination-list button:is(:hover,:focus-visible) { background:var(--accent-soft); color:var(--accent) }

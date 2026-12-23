@@ -12,6 +12,8 @@ const byName = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }
 function validPage(page: IndexedLinkPage) {
   return page && isLibraryId(page.id) && (page.revision === null || typeof page.revision === 'string') &&
     (page.anchors === undefined || (Array.isArray(page.anchors) && page.anchors.every(key => typeof key === 'string'))) &&
+    (page.pdfCards === undefined || (Array.isArray(page.pdfCards) && page.pdfCards.every(card =>
+      card && isLibraryId(card.file) && isLibraryId(card.reading)))) &&
     Array.isArray(page.links) && page.links.every((link: DocumentLink) => link && Number.isSafeInteger(link.from) &&
       Number.isSafeInteger(link.to) && link.from >= 0 && link.to > link.from &&
       [link.href, link.label, link.before, link.after].every(value => typeof value === 'string'))
@@ -81,6 +83,7 @@ export class LibraryLinkIndex {
     if (!query || (query.offset !== undefined && (!Number.isSafeInteger(query.offset) || query.offset < 0)) ||
       (query.review !== undefined && typeof query.review !== 'boolean') ||
       (query.pdfId !== undefined && !isLibraryId(query.pdfId)) ||
+      (query.pdfCards !== undefined && typeof query.pdfCards !== 'boolean') ||
       (query.href !== undefined && typeof query.href !== 'string') ||
       (query.kind !== undefined && !['all', 'external', 'internal'].includes(query.kind)) ||
       (query.orphans !== undefined && typeof query.orphans !== 'boolean') ||
@@ -90,6 +93,7 @@ export class LibraryLinkIndex {
       (query.drafts !== undefined && (!Array.isArray(query.drafts) || !query.drafts.every(validPage))))
       throw Error(t('Consulta de links inválida.'))
     const result: LinkResponse = { total: 0, destinationCounts: {}, matches: 0, unreadable: 0, rows: [] }
+    if (query.pdfCards) result.pdfCards = {}
     // A single pass serves the whole trash. A link to an anchor belongs to the
     // group of its note, but keeps its original href for precise navigation.
     const groups = new Map<string, string>()
@@ -136,6 +140,7 @@ export class LibraryLinkIndex {
         continue
       }
       result.total += page.links.length
+      if (result.pdfCards && page.pdfCards?.length) result.pdfCards[item.id] = page.pdfCards
       if (requested.size) this.countDestinations(page, requested)
       if (orphans) {
         // Always inspect every source, even a note that already has an incoming link.

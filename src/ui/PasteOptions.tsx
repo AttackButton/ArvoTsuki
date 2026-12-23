@@ -7,7 +7,6 @@ import {
   Link2, ListFilter, ListMinus, ListX, Paintbrush, Palette, RemoveFormatting,
   RotateCcw, Rows2, Settings2, Square, TextCursorInput, Trash2, Type,
 } from 'lucide-react'
-import { editorBindings, shortcutLabel } from '../editor/shortcut-map'
 import { firstBlankOutlineLine, isMovableHead, lineDepth } from '../editor/list-depth'
 import { effectiveMarker } from '../editor/lists'
 import { numberMarker } from '../editor/number-marker'
@@ -57,7 +56,6 @@ export function PasteOptionsMenu({ view, slice, paste, customize, back, backLabe
   customize: () => void; back: () => void; backLabel: string
 }) {
   const has = useMemo(() => pasteFeatures(slice), [slice])
-  const bindings = editorBindings(view.state)
   const { $from, empty } = view.state.selection
   const canNest = empty && ['paragraph', 'heading'].includes($from.parent.type.name)
   const outline = has.indent || has.markers || has.lines > 1
@@ -65,8 +63,7 @@ export function PasteOptionsMenu({ view, slice, paste, customize, back, backLabe
   return <div data-menu-step="forward" onKeyDown={event => {
     if (event.key === 'ArrowLeft') { event.preventDefault(); back() }
   }}>
-    <MenuItem label={t('Colar como copiado')} icon={<ClipboardPaste />} shortcut={shortcutLabel('paste', bindings) || undefined}
-      onClick={() => paste(defaultPasteOptions)} />
+    <MenuItem label={t('Colar como copiado')} icon={<ClipboardPaste />} onClick={() => paste(defaultPasteOptions)} />
     {has.text && <>
       <hr />
       {has.highlight && <MenuItem label={t('Sem marca-texto')} icon={<Highlighter />} onClick={apply({ highlight: false })} />}

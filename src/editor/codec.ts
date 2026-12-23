@@ -371,6 +371,15 @@ function writeInline(nodes: JSONContent[], depth = 0): PhrasingContent[] {
   }
   return out
 }
+
+// GFM needs a paragraph for the checkbox. Keep HTML local to the list with
+// a formatted task head so the parent list can still use Markdown.
+function taskNeedsHTML(item: JSONContent) {
+  if (item.type !== 'taskItem' && item.attrs?.taskChecked == null) return false
+  const head = item.content?.[0]
+  return head?.type !== 'paragraph' || !!head.attrs?.indent || !!head.attrs?.textAlign
+}
+
 function writeBlock(n: JSONContent): RootContent {
   const a = n.attrs ?? {}
   const children = n.content ?? []
@@ -386,7 +395,7 @@ function writeBlock(n: JSONContent): RootContent {
               cell.attrs?.colspan === 1 && cell.attrs?.rowspan === 1 && !cell.attrs?.colwidth && cell.attrs?.backgroundColor == null &&
               cell.attrs.verticalAlign == null && cell.attrs.rotation == null && !cell.attrs.hiddenBorders && cell.attrs.visualGroup == null &&
               cell.attrs?.align === align[c] && cell.content?.length === 1 && paragraph?.type === 'paragraph' &&
-              !paragraph.attrs?.indent && !paragraph.attrs?.textAlign
+              !paragraph.attrs?.indent && !paragraph.attrs?.textAlign && paragraph.attrs?.foldGroup == null
           }))
       if (!simple) return { type: 'html', value: writeRich(n) }
       return { type: 'table', align, children: children.map(row => ({
@@ -398,7 +407,8 @@ function writeBlock(n: JSONContent): RootContent {
     }
     case 'paragraph':
     case 'heading': {
-      if (a.indent || a.textAlign || a.headingId || !children.length) return { type: 'html', value: writeRich(n) }
+      if (a.indent || a.textAlign || a.headingId || a.foldGroup != null || !children.length)
+        return { type: 'html', value: writeRich(n) }
       const inline = writeInline(children)
       return n.type === 'heading'
         ? { type: 'heading', depth: a.level, children: inline }
@@ -426,7 +436,8 @@ function writeBlock(n: JSONContent): RootContent {
     case 'orderedList':
     case 'taskList':
       if (a.markerWidth != null || a.listFormat ||
-        children.some((item) => item.attrs?.itemIndent || item.attrs?.lineIndent || item.attrs?.markerStyle))
+        children.some((item) => item.attrs?.itemIndent || item.attrs?.lineIndent || item.attrs?.markerStyle || taskNeedsHTML(item) ||
+          item.content?.some(block => block.attrs?.foldGroup != null)))
         return { type: 'html', value: writeRich(n) }
       return {
         type: 'list',
@@ -436,8 +447,7 @@ function writeBlock(n: JSONContent): RootContent {
         children: children.map((item): ListItem => {
           const checked = n.type === 'taskList' ? !!item.attrs?.checked : item.attrs?.taskChecked ?? null
           const blocks = (item.content ?? []).map((block, i) => {
-            if (checked == null || i !== 0 || block.type !== 'paragraph' || block.attrs?.indent || block.attrs?.textAlign)
-              return writeBlock(block)
+            if (checked == null || i !== 0) return writeBlock(block)
             const inline = writeInline(block.content ?? [])
             if (n.type === 'bulletList') inline.unshift({ type: 'html', value: taskWithBullet })
             // GFM only recognizes a task marker followed by paragraph content.

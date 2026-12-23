@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { t } from '../i18n'
 import type { AttachmentState, HighlightBox, ReadingMark } from '../shared/attachment-state'
+import { attachmentId } from '../shared/attachment-identity'
 import type { LibraryOccurrence } from '../shared/link-occurrences'
 import { pdfDestination } from '../shared/pdf-link'
 import type { PdfPoint } from './pdf-point'
@@ -247,7 +248,8 @@ export function pdfMarks(
     try {
       const links = await workspace.links(reading.id)
       if (request !== epoch) return false
-      rows = links
+      const file = attachmentId(reading.ref.src)
+      rows = links.filter(row => pdfDestination(row.href)?.file === file)
       rowsLoaded = true
       return true
     } catch (err) {
@@ -281,6 +283,11 @@ export function pdfMarks(
         config,
         show: open,
         go: jump,
+        // Another pane can delete the citation while this list stays open.
+        // Refresh the list before leaving the reader, including on a stale click.
+        follow: async (row) => {
+          if (await loadRows()) pdfWorkspace()?.follow(row, rows)
+        },
         select,
         cancel: () => open(lastList),
         setConfirm: (value) => {
@@ -562,7 +569,7 @@ export function pdfMarks(
         void loadRows().then((ok) => {
           if (!ok) return
           const link = rows.findLast((row) => pdfDestination(row.href)?.mark === mark.id)
-          if (link) pdfWorkspace()?.follow(link)
+          if (link) pdfWorkspace()?.follow(link, rows)
           else open({ type: 'links', filter: mark.id })
         })
       } else if ((e.target as Element).closest('.pdf-note-pin') && (!e.detail || !mark.comment))

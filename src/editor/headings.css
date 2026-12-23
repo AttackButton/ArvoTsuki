@@ -1,3 +1,8 @@
+/* Use the column width already resolved on the editor or table cell.
+   Measuring 4ch in the heading's font would shift it away from its body. */
+.tiptap :is(h1, h2, h3, h4, h5, h6) {
+  --folio-indent-step: var(--folio-line-step);
+}
 .tiptap .heading-line-picked {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-radius: 3px;
@@ -21,53 +26,116 @@
 }
 
 @media screen {
+  /* The prefix precedes the native caret without entering text selections,
+     clipboard content, autosaves or the history of the note. */
+  .tiptap [data-heading-prefix]::before {
+    content: attr(data-heading-prefix);
+    color: var(--accent);
+    letter-spacing: normal;
+    user-select: none;
+    pointer-events: none;
+  }
   .tiptap .heading-fold-hidden {
     display: none !important;
   }
-  /* Keep the control inside the editor's horizontal scrollport. A transparent
-     border reserves a gutter without changing list markers or text indentation. */
-  .tiptap .heading-fold-section {
-    --fold-gutter: 22px;
-    position: relative;
-    border-inline-start: var(--fold-gutter) solid transparent;
+  .tiptap .list-fold-hidden-head::before,
+  .tiptap .list-fold-hidden-head::after,
+  .tiptap .list-fold-hidden-head > :is(.list-task-checkbox, .task-marker-gap, label) {
+    display: none !important;
   }
-  .tiptap .heading-fold-toggle {
-    position: absolute;
-    inset-inline-start: calc(-1 * var(--fold-gutter));
-    inset-block-start: 0;
+  /* Anchor outside the horizontal scrollport. A section and a leaf at
+     the same level must start at exactly the same text column. */
+  .tiptap .heading-fold-section {
+    anchor-scope: --fold-line;
+    anchor-name: --fold-line;
+  }
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle) {
+    /* Keep room to drag the page border even at the zoom limits. */
+    --fold-gutter: calc(12px / var(--page-zoom, 1));
+    position: fixed;
+    position-visibility: anchors-visible;
+    position-anchor: --fold-line;
+    z-index: 1;
+    inset-block-start: anchor(top);
+    inset-inline-start: calc(anchor(left) - var(--fold-gutter));
     inline-size: var(--fold-gutter);
     block-size: 1lh;
     display: grid;
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: calc(var(--fold-gutter) / 4);
     background: transparent;
     color: var(--muted);
     font: inherit;
     cursor: pointer;
     user-select: none;
   }
-  .tiptap .heading-fold-toggle::before {
+  .tiptap .paragraph-fold-section {
+    anchor-scope: --fold-line;
+    anchor-name: --fold-line;
+  }
+  /* All headings share the pane's left column, regardless of the marker,
+     nesting depth or horizontal scroll. Adjacent cells need separate columns. */
+  .tiptap, .tiptap :is(td, th) {
+    anchor-scope: --fold-column;
+    anchor-name: --fold-column;
+  }
+  .tiptap .heading-fold-toggle {
+    position-anchor: --fold-column;
+    inset-block-start: anchor(--fold-line top);
+  }
+  .tiptap p .paragraph-fold-toggle {
+    inset-inline-start: calc(anchor(left) + var(--folio-indent-step) * var(--folio-paragraph-indent, 0) - var(--fold-gutter));
+  }
+  /* Ordinary list branches keep their control beside the marker. */
+  .tiptap li:has(> .list-fold-toggle) {
+    anchor-name: --list-item;
+  }
+  .tiptap li > .list-fold-toggle {
+    position-anchor: --list-item;
+    inset-inline-start: calc(anchor(left) - var(--folio-marker-gutter) - var(--fold-gutter));
+    inset-block-start: calc(anchor(--marker-object center, calc(anchor(top) + var(--folio-head-line) / 2)) - .5lh);
+  }
+  .tiptap :is(li[data-marker-heading], li[data-marker-heading] > label + div) > .heading-fold-section:first-child .heading-fold-toggle {
+    inset-block-start: calc(anchor(--marker-object center, calc(anchor(--marker-head top) + .5lh)) - .5lh);
+  }
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle)::before {
     content: '';
+    zoom: calc(1 / var(--page-zoom, 1));
     border-block: 4px solid transparent;
     border-inline-start: 6px solid currentColor;
   }
-  .tiptap .heading-fold-toggle[aria-expanded='true']::before {
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle)[aria-expanded='true']::before {
     transform: rotate(90deg);
   }
-  .tiptap .heading-fold-toggle:hover,
-  .tiptap .heading-fold-toggle:focus-visible {
+  /* Opacity keeps keyboard access and the hit area in the margin. A
+     descendant row must not reveal every ancestor's control. */
+  .tiptap[data-fold-on-hover='true'] {
+    @media not ((hover: none) and (pointer: coarse)) {
+      & :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle)[aria-expanded='true'] {
+        opacity: 0;
+      }
+    }
+    & :is(.heading-fold-section, .paragraph-fold-section):hover :is(.heading-fold-toggle, .paragraph-fold-toggle),
+    & li:hover:not(:has(> :not(:first-child, .list-fold-toggle, .list-task-checkbox, .task-marker-gap):hover)) > .list-fold-toggle,
+    & li[data-marker-heading]:hover:not(:has(> :not(:first-child, .list-task-checkbox, .task-marker-gap):hover)) > .heading-fold-section:first-child .heading-fold-toggle,
+    & :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):is(:hover, :focus-visible) {
+      opacity: 1;
+    }
+  }
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):hover,
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):focus-visible {
     color: var(--accent);
     background: var(--accent-soft);
   }
-  .tiptap .heading-fold-toggle:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):focus-visible {
+    outline: calc(var(--fold-gutter) / 6) solid var(--accent);
+    outline-offset: calc(var(--fold-gutter) / -6);
   }
 }
 @media print {
-  .tiptap .heading-fold-toggle {
+  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle) {
     display: none;
   }
 }

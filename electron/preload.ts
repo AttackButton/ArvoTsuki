@@ -212,6 +212,18 @@ const api: DesktopAPI = {
   recheckBackupFolder: () => ipcRenderer.invoke('notes:recheckBackupFolder'),
   dismissBackupFolderWarning: () => ipcRenderer.invoke('notes:dismissBackupFolderWarning'),
   disableBackup: () => ipcRenderer.invoke('notes:disableBackup'),
+  onBeforeBackup(callback) {
+    const listener = async (event: Electron.IpcRendererEvent) => {
+      const [reply] = event.ports
+      try {
+        reply.postMessage(await callback() === true)
+      } catch {
+        reply.postMessage(false)
+      } finally { reply.close() }
+    }
+    ipcRenderer.on('notes:save-playback-for-backup', listener)
+    return () => { ipcRenderer.removeListener('notes:save-playback-for-backup', listener) }
+  },
   onBackupStatus(callback) {
     const listener = (_event: Electron.IpcRendererEvent, status: BackupStatus) => callback(status)
     ipcRenderer.on('notes:backup-status', listener)
@@ -227,6 +239,7 @@ const api: DesktopAPI = {
   restoreRecovery: id => ipcRenderer.invoke('notes:restoreRecovery', id),
   discardRecovery: id => ipcRenderer.invoke('notes:discardRecovery', id),
   saveYoutubePositions: (...args) => ipcRenderer.invoke('notes:saveYoutubePositions', ...args),
+  fetchYoutubeTitle: videoId => ipcRenderer.invoke('notes:fetchYoutubeTitle', videoId),
   mediaBookmarks: (...args) => ipcRenderer.invoke('notes:mediaBookmarks', ...args),
   mediaSpeed: (...args) => ipcRenderer.invoke('notes:mediaSpeed', ...args),
   attachmentDocument: (...args) => ipcRenderer.invoke('notes:attachmentDocument', ...args),

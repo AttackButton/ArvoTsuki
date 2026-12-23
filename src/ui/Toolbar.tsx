@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/core'
 import { CellSelection } from '@tiptap/pm/tables'
 import { mathDraft } from '../editor/math-commands'
@@ -13,6 +13,7 @@ import {
   Code,
   CodeXml,
   Eraser,
+  FoldVertical,
   Highlighter,
   ImagePlus,
   IndentDecrease,
@@ -43,6 +44,8 @@ import { DEFAULT_TEXT_COLOR, FONT_FAMILIES, FONT_SIZES, preferredHighlight } fro
 import { hasLineTask, listKindAtSelection, setLineTask, taskStateAtSelection } from '../editor/lists'
 import { hasSelection } from '../editor/line-selection'
 import { applyBlockLevel, blockLevels, selectedBlockLevel, type BlockLevel } from '../editor/headings'
+import { headingFoldLevels, readHeadingFolds } from '../editor/heading-fold'
+import { HeadingFoldMenu } from './HeadingFoldMenu'
 import { formatLabels } from '../editor/format-defaults'
 import { TEXT_CASE_LABELS, type TextCaseMode } from '../editor/text-case'
 import '../editor/headings.css'
@@ -69,6 +72,7 @@ const styleName = (n: BlockLevel) => formatLabels[styleAction(n)]
 const styleLabels = [t('Estilo'), t('Misto'), ...blockLevels.map(styleName)].join('\n')
 
 const panelLabels: Record<string, string> = {
+  headingFolds: t('Títulos da nota'),
   task: t('Opções da caixa de tarefa'),
   color: t('Cor do texto'),
   highlight: t('Marca-texto'),
@@ -135,6 +139,7 @@ export function Toolbar({
   video: () => void
 }) {
   const headerOptionsId = useId()
+  const headingFoldsId = useId()
   const [menu, setMenu] = useState<{ kind: string; at: Anchor; trigger: HTMLElement; keyboard: boolean } | null>(null)
   const [chosenLevel, setChosenLevel] = useState<BlockLevel | null>(null)
   const [, redraw] = useState(0)
@@ -157,6 +162,18 @@ export function Toolbar({
     setMenu((current) => current?.kind === kind ? null : { kind, at: anchorAt(trigger), trigger, keyboard })
   }
   const close = () => setMenu(null)
+  const levels = useMemo(() => editor && prefs.showHeadingFoldControls ? headingFoldLevels(editor.state) : [],
+    [editor, editor?.state.doc, editor && readHeadingFolds(editor.state), prefs.showHeadingFoldControls])
+  useEffect(() => {
+    setMenu(current => current?.kind === 'headingFolds' ? null : current)
+  }, [editor, !levels.length])
+  const foldTool = prefs.showHeadingFoldControls && (
+    <Tool label={t('Recolher ou expandir títulos')} disabled={!levels.length}
+      expanded={menu?.kind === 'headingFolds'} controls={menu?.kind === 'headingFolds' ? headingFoldsId : undefined}
+      onClick={e => open('headingFolds', e)}>
+      <FoldVertical />
+    </Tool>
+  )
   const slider = menu?.kind === 'lineHeight' || menu?.kind === 'pageWidth' || menu?.kind === 'pageZoom' ? menu.kind : null
   const run = (action: EditorAction) => {
     if (editor) {
@@ -305,6 +322,7 @@ export function Toolbar({
             <ChevronDown />
           </button>
         </div>,
+        foldTool,
       )}
       {group(t('Fonte e cor'),
         select(
@@ -424,6 +442,7 @@ export function Toolbar({
       )}
       </>}
       {group(t('Exibição da nota'),
+        reading && foldTool,
         <Tool label={t('Zoom da nota ({0}%)', zoom)} className="page-zoom" disabled={!editor}
           expanded={menu?.kind === 'pageZoom'} onClick={(e) => open('pageZoom', e)}>
           <ZoomIn aria-hidden="true" /><span className="stable-tool-label" data-labels="100%">{zoom}%</span>
@@ -438,10 +457,12 @@ export function Toolbar({
       )}
       {menu && (
         <Popup label={menu.kind === 'align' ? alignment.label : panelLabels[menu.kind] ?? t('Opções de formatação')}
-          id={menu.kind === 'header' ? headerOptionsId : undefined} at={menu.at} close={close} trigger={menu.trigger}
-          focusFirst={['heading', 'align', 'textCase', 'color', 'highlight', 'imageSizes', 'videoSizes', 'objectSizes'].includes(menu.kind)
+          id={menu.kind === 'header' ? headerOptionsId : menu.kind === 'headingFolds' ? headingFoldsId : undefined}
+          at={menu.at} close={close} trigger={menu.trigger}
+          focusFirst={['heading', 'headingFolds', 'align', 'textCase', 'color', 'highlight', 'imageSizes', 'videoSizes', 'objectSizes'].includes(menu.kind)
             || (['header', 'task'].includes(menu.kind) && menu.keyboard)}
           focusSlider={!!slider}>
+          {menu.kind === 'headingFolds' && editor && <HeadingFoldMenu editor={editor} levels={levels} />}
           {menu.kind === 'task' && editor && <>
             <MenuItem label={t('Remover caixa de tarefa')} icon={prefs.taskCheckboxShape === 'circle' ? <CircleMinus /> : <SquareMinus />}
               disabled={!hasLineTask(editor)}

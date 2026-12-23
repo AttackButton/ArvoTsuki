@@ -3,6 +3,7 @@ import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, Selection, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { cellAround, CellSelection, TableMap } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
+import { hiddenHeadingSections } from './heading-fold'
 import { pickedLinePositions } from './line-selection'
 import { continueCellList, pending } from './pending-list'
 import { editorBindings, keyboardAction } from './shortcut-map'
@@ -81,6 +82,22 @@ function enterCell(view: EditorView, pos: number, direction: Direction = 1) {
   if (selection) view.dispatch(view.state.tr.setSelection(selection).scrollIntoView())
 }
 
+// Ctrl+End from outside a table and the second press inside it must agree.
+// A rowspan can put the bottom-right cell earlier in document order.
+export function noteEnd(state: EditorState) {
+  const { doc } = state
+  const last = doc.lastChild
+  const end = last?.type.spec.tableRole === 'table'
+    ? cellEdge(doc, doc.content.size - last.nodeSize + 1 + TableMap.get(last).map.at(-1)!, -1)
+    : Selection.atEnd(doc)
+  if (!end) return
+  // A selection inside a hidden body would expand it. The outermost
+  // folded heading is the last visible text in that case.
+  const folded = hiddenHeadingSections(state).find(s => s.body <= end.from && end.from < s.end)
+  if (folded) return TextSelection.create(doc, folded.caret)
+  if (end instanceof TextSelection) return end
+}
+
 function jumpToEdge(view: EditorView, cell: ResolvedPos, end: boolean, rowOnly: boolean) {
   const { doc, selection } = view.state
   const map = TableMap.get(cell.node(-1))
@@ -89,8 +106,8 @@ function jumpToEdge(view: EditorView, cell: ResolvedPos, end: boolean, rowOnly: 
   const offset = map.map[row * map.width + (end ? map.width - 1 : 0)]
   let target = cellEdge(doc, cell.start(-1) + offset, end ? -1 : 1)
   if (!target) return
-  if (!rowOnly && selection.eq(target)) target = end ? Selection.atEnd(doc) : Selection.atStart(doc)
-  view.dispatch(view.state.tr.setSelection(target).scrollIntoView())
+  if (!rowOnly && selection.eq(target)) target = end ? noteEnd(view.state) : Selection.atStart(doc)
+  if (target) view.dispatch(view.state.tr.setSelection(target).scrollIntoView())
 }
 
 function neighbor(cell: ResolvedPos, direction: Direction, column?: number) {

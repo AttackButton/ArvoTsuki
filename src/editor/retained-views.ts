@@ -35,6 +35,10 @@ export function retainedView(view: EditorView, node: PMNode, position: Position,
     owner.pending!.delete(pos!)
     owner.retired.delete(binding)
     binding.position = position
+    // The new node view receives its decorations from scratch. Reuse the
+    // reader, but leave its selection to the new ProseMirror descriptor.
+    const { dom } = binding.content
+    if (dom instanceof HTMLElement) dom.classList.remove('media-range-selected', 'ProseMirror-selectednode')
   } else {
     const content = mount(() => binding ? binding.position() : position())
     binding = { node, position, content }

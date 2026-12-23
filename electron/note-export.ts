@@ -146,7 +146,8 @@ async function portableBody(source: string, resolve: (url: string, title: string
       const id = attr(el, 'data-' + kind + '-id')
       if (isLibraryId(id) && !attr(el, 'id') && loc.startTag)
         patch(offset + loc.startTag.endOffset - 1, offset + loc.startTag.endOffset - 1, ' id="' + kind + '-' + id + '"')
-      if (loc.attrs?.['data-footnote-id'] || loc.attrs?.['data-indent'] || loc.attrs?.['data-marker-style'])
+      if (loc.attrs?.['data-footnote-id'] || loc.attrs?.['data-indent'] || loc.attrs?.['data-marker-style'] ||
+          loc.attrs?.['data-fold-group'])
         warn(t('Alguns estilos e notas de rodapé em HTML dependem do {app}.'))
     }
     for (const child of el.childNodes) if ('tagName' in child) await html(child, offset, false)

@@ -25,7 +25,7 @@ export function encodeMarkerGutter(widthEm: number, gapCm: number): string {
   return Number(width.toFixed(3)) + ' ' + Number(gap.toFixed(3))
 }
 
-export function decodeMarkerGutter(value: unknown): { widthEm: number; gapCm: number } | null {
+function decodeMeasures(value: unknown): { widthEm: number; gapCm: number } | null {
   if (typeof value !== 'string' || value.length > 11) return null
   const measures = value.split(' ')
   if (measures.length !== 2) return null
@@ -34,13 +34,37 @@ export function decodeMarkerGutter(value: unknown): { widthEm: number; gapCm: nu
   return widthEm !== null && gapCm !== null ? { widthEm, gapCm } : null
 }
 
+// A command can release the head's column while its children still need the
+// exact width. Keep this distinct from a manual, signed line indentation.
+const childPrefix = 'children '
+
+export function childMarkerGutter(dimensions: string) {
+  return childPrefix + dimensions
+}
+
+export function hasChildGutter(value: unknown) {
+  return typeof value === 'string' && value.startsWith(childPrefix)
+}
+
+export function hasHeadGutter(value: unknown) {
+  return !!value && !hasChildGutter(value)
+}
+
+export function gutterMeasures(value: string) {
+  return hasChildGutter(value) ? value.slice(childPrefix.length) : value
+}
+
+export function decodeMarkerGutter(value: unknown) {
+  return typeof value === 'string' ? decodeMeasures(gutterMeasures(value)) : null
+}
+
 // An unmarked parent can retain extra space on its first line alone. The
 // recorded level releases that space whenever the line changes indentation.
 export function decodeHeadMarkerSpace(value: unknown) {
   if (typeof value !== 'string') return null
   const separator = value.indexOf(' ')
   const level = value.slice(0, separator)
-  const measure = decodeMarkerGutter(value.slice(separator + 1))
+  const measure = decodeMeasures(value.slice(separator + 1))
   return /^[1-9]\d*$/.test(level) && Number.isSafeInteger(Number(level)) && measure
     ? { level: Number(level), ...measure } : null
 }

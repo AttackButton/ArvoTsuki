@@ -116,7 +116,7 @@ function validateItems(db: DatabaseSync, files: Map<string, BigIntStats>, tables
   const items = new Map<string, Item>()
   const ids = new Set<string>()
   const pending = new Set<string>()
-  let notes = 0, notebooks = 0, trash = 0
+  let notes = 0, notebooks = 0, trash = 0, trashGroups = 0
   const grouped = db.prepare("SELECT 1 FROM pragma_table_info('trash_items') WHERE name='entryId'").get()
   const rows = db.prepare(
     'SELECT id,parentId,kind,name,position,NULL AS groupId FROM items UNION ALL ' +
@@ -129,8 +129,11 @@ function validateItems(db: DatabaseSync, files: Map<string, BigIntStats>, tables
         position < 0 || kind !== 'page' && kind !== 'notebook') throw damaged()
     items.set(id, row)
     ids.add(id.toLowerCase())
-    if (groupId) trash++
-    else if (kind === 'page') notes++
+    if (groupId) {
+      trash++
+      // Match Library.listTrash. Older catalogs restore each row as its own group.
+      if (id === groupId) trashGroups++
+    } else if (kind === 'page') notes++
     else notebooks++
   }
   // Library.open completes interrupted file transfers. Reject any journal
@@ -163,7 +166,7 @@ function validateItems(db: DatabaseSync, files: Map<string, BigIntStats>, tables
     if (!active && !archived) throw damaged()
     if (!pending.has(id) && (groupId ? active : archived)) throw damaged()
   }
-  return { notes, notebooks, trash }
+  return { notes, notebooks, trash, trashGroups }
 }
 
 function validateAssets(db: DatabaseSync, files: Map<string, BigIntStats>, tables: Set<string>) {

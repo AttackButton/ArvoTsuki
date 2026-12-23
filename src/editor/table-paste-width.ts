@@ -2,6 +2,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { CellSelection, selectedRect } from '@tiptap/pm/tables'
 import { Fragment, Slice, type ResolvedPos } from '@tiptap/pm/model'
 import { MAX_INDENT_LEVEL } from './list-depth'
+import { hasHeadGutter } from './marker-gutter'
 import { minimumTableRoom } from '../shared/table'
 
 export type TablePasteWidths = { block?: number; grid?: number }
@@ -13,7 +14,7 @@ export function tableIndentAt(pos: ResolvedPos) {
   const itemHead = pos.index(-1) === 0 && ['listItem', 'taskItem', 'unmarkedItem'].includes(owner.type.name)
   // A marked item's head indent already moves its entire branch. The
   // line-only adjustment, however, normally stops at the next sibling.
-  const carried = itemHead && (owner.type.name !== 'unmarkedItem' || owner.attrs.markerGutter)
+  const carried = itemHead && (owner.type.name !== 'unmarkedItem' || hasHeadGutter(owner.attrs.markerGutter))
   const indent = (carried ? 0 : Number(line.attrs.indent ?? 0)) + (itemHead ? Number(owner.attrs.lineIndent ?? 0) : 0)
   return Math.max(0, Math.min(MAX_INDENT_LEVEL, indent))
 }

@@ -2,15 +2,17 @@ import { closeHistory } from '@tiptap/pm/history'
 import { TextSelection, type Transaction } from '@tiptap/pm/state'
 import { absolutePosition, applyOutline, replaceOutline, textRangeRows, type OutlineRow } from './moved-outline-blocks'
 import { DisjointTextSelection } from './disjoint-text-selection'
+import { foldedLast } from './fold-indent'
 import { headBase, lineDepth, outlineScope } from './list-depth'
 import { hasPickedMarkers, pickedLinePositions, setPickedLines } from './line-selection'
 import { branchEnd, hasOutlineRange, outlineAt, type OutlineGesture } from './outline-movement'
 import type { IndentTarget } from './pending-list'
 
-function indentPickedMarkers({ state, view }: IndentTarget, direction: 1 | -1, includeDescendants: boolean, defaults: string) {
+function indentPickedMarkers({ state, view }: IndentTarget, direction: 1 | -1, includeDescendants: boolean, defaults: string,
+  folds?: ReadonlyMap<number, number>) {
   const picks = pickedLinePositions(state).map(pos => {
     const $start = state.doc.resolve(pos)
-    return { pos, level: lineDepth($start, $start.nodeAfter!) }
+    return { pos, level: lineDepth($start, $start.nodeAfter!), end: folds?.get(pos) }
   }).sort((a, b) => a.pos - b.pos)
   const anchor = { pos: state.selection.anchor }, head = { pos: state.selection.head }
   const points = [...picks, anchor, head].sort((a, b) => a.pos - b.pos)
@@ -28,7 +30,7 @@ function indentPickedMarkers({ state, view }: IndentTarget, direction: 1 | -1, i
   // Moving a parent may already shift a selected marker inside its table
   // or quotation. Reconcile each inner scope to the original target level.
   for (const group of [...groups.values()].sort((a, b) => a.depth - b.depth)) {
-    const wanted = new Map(group.picks.map(pick => [pick.pos, pick.level]))
+    const wanted = new Map(group.picks.map(pick => [pick.pos, pick]))
     const caret = TextSelection.create(tr.doc, group.picks[0].pos + 1)
     const depth = outlineScope(caret.$head)
     const outline = outlineAt(caret, undefined, 'indent', { depth, lastMarker: group.picks.at(-1)!.pos })
@@ -40,10 +42,11 @@ function indentPickedMarkers({ state, view }: IndentTarget, direction: 1 | -1, i
       const original = wanted.get(pos)
       if (original !== undefined) {
         wanted.delete(pos)
-        if (direction < 0 && original <= Number(!!line.list)) return false
-        if (original + direction !== line.level && line.order > last) {
-          last = includeDescendants ? branchEnd(outline.lines, line, 'indent', outline.extend) : line.order
-          for (let i = line.order; i <= last; i++) outline.lines[i].shift = original + direction - line.level
+        if (direction < 0 && original.level <= Number(!!line.list)) return false
+        if (original.level + direction !== line.level && line.order > last) {
+          last = original.end !== undefined ? foldedLast(outline.lines, line.order, original.end, outline.extend)
+            : includeDescendants ? branchEnd(outline.lines, line, 'indent', outline.extend) : line.order
+          for (let i = line.order; i <= last; i++) outline.lines[i].shift = original.level + direction - line.level
         }
       }
       line.parent = line.owner
@@ -78,26 +81,40 @@ function indentPickedMarkers({ state, view }: IndentTarget, direction: 1 | -1, i
  * ordinary paragraphs can extend the visual group beyond those list nodes.
  * Reconcile their columns in the same transaction as that structural edit. */
 export function indentOutline(target: IndentTarget, direction: 1 | -1, includeDescendants: boolean,
-  gesture: OutlineGesture | undefined, defaults: () => string, indent: (target: IndentTarget) => boolean) {
+  gesture: OutlineGesture | undefined, defaults: () => string, indent: (target: IndentTarget) => boolean,
+  folds?: ReadonlyMap<number, number>) {
   const { state, view } = target
-  if (hasPickedMarkers(state)) return indentPickedMarkers(target, direction, includeDescendants, defaults())
-  if (!includeDescendants && !hasOutlineRange(state.selection)) return indent(target)
-  const before = outlineAt(state.selection, gesture, 'indent')
+  if (hasPickedMarkers(state)) return indentPickedMarkers(target, direction, includeDescendants, defaults(), folds)
+  if (!folds && !includeDescendants && !hasOutlineRange(state.selection)) return indent(target)
+  const before = outlineAt(state.selection, folds ? { lineCount: 1 } : gesture, 'indent')
   if (!before) return indent(target)
   const head = before.lines[before.a]
-  const count = before.last - before.a + 1
   const selected = state.selection instanceof DisjointTextSelection
     ? new Set(textRangeRows(before.lines, state.selection).flatMap(({ first, last }) =>
         before.lines.slice(first, last + 1).map(line => line.order))) : null
+  if (folds) {
+    for (let i = before.a; i <= before.b; i++) {
+      const row = before.lines[i]
+      const end = folds.get(row.pos + Number(!!row.headCount))
+      if (end === undefined) continue
+      const last = foldedLast(before.lines, i, end, before.extend)
+      before.last = Math.max(before.last, last)
+      if (selected) for (let j = i; j <= last; j++) selected.add(j)
+    }
+    before.adjustedBranch = true
+    if (gesture) gesture.lineCount = before.last - before.a + 1
+  }
+  const count = before.last - before.a + 1
   const inSelection = (i: number) => selected ? selected.has(i) : i >= before.a && i <= before.last
-  if (before.explicit && direction < 0 && before.lines.some(line =>
+  if ((before.explicit || folds) && direction < 0 && before.lines.some(line =>
     inSelection(line.order) && line.level <= Number(!!line.list))) return false
   let tr: Transaction = state.tr
   // Native list promotion works on text endpoints in the same list. For an
   // object boundary, transform the chosen rows without inventing a caret.
   const listRange = state.selection instanceof TextSelection && !before.endAtNextLine &&
     head.list && before.lines[before.b].list === head.list
-  if (!before.explicit || listRange) indent({ state, view: { dispatch(transaction) { tr = transaction } } })
+  if ((!before.explicit || listRange) && (!folds || state.selection instanceof TextSelection))
+    indent({ state, view: { dispatch(transaction) { tr = transaction } } })
   if (direction > 0 && tr.docChanged) {
     // Moving a former parent left can push a stored head margin past the
     // visible left edge. Start this Tab at the displayed column. Adjust the

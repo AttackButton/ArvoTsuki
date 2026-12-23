@@ -50,8 +50,10 @@ function playbackGroup(item: OpenItem) {
 
 export function actionTargets(command: MediaCommand, list: OpenItem[], all: OpenItem[]) {
   if (command === 'Fechar') return list
-  if (command === 'Pausar') return list.filter(item => item.playing && item.pause)
-  const busy = new Set(all.filter(item => item.playing).map(playbackGroup))
+  // A pending YouTube start can be cancelled and reserves its playback
+  // group without being counted as confirmed playback in the filters.
+  if (command === 'Pausar') return list.filter(item => item.pause)
+  const busy = new Set(all.filter(item => item.playing || item.pause).map(playbackGroup))
   const latest = new Map<string, OpenItem>()
   const animations: OpenItem[] = []
   for (const item of list) {

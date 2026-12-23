@@ -11,6 +11,7 @@ import {
   typedNumberSequence, replaceTypedMarker, setTypedNumberStyle,
 } from './lists'
 import { markerLineBreaks, splitMarkerLines } from './marker-lines'
+import { readHeadingFolds, remapClosedFolds } from './heading-fold'
 import { indentExceedsLimit, type ListKind } from './list-depth'
 import type { NumberStyle } from '../shared/list-format'
 import { parseRomanOrdinal } from './number-marker'
@@ -33,6 +34,26 @@ function ifEnabled(rule: InputRule, key: MarkdownShortcut, preferences?: TypingP
 }
 
 type RuleInput = Parameters<InputRule['handler']>[0]
+
+// Removing the typed prefix and wrapping the line replaces the heading
+// twice. Record its new position explicitly so undo and redo follow it.
+function markerRule({ find, handler }: Pick<InputRule, 'find' | 'handler'>) {
+  return new InputRule({
+    find,
+    handler: input => {
+      const { state } = input
+      const { $from } = state.selection
+      const closed = $from.parent.type.name === 'heading' && readHeadingFolds(state).includes($from.before())
+      const result = handler(input)
+      if (closed && result !== null) {
+        const tr = state.tr
+        const head = tr.selection.$from
+        if (head.parent.type.name === 'heading') remapClosedFolds(tr, [$from.before()], [head.before()])
+      }
+      return result
+    },
+  })
+}
 
 /** Resolve the prefix against document positions. The input-rule matcher sees
  * only a suffix of the block and also renders inline atoms as strings. */
@@ -78,7 +99,7 @@ function typedBullet(input: RuleInput) {
 }
 
 function numberedListRule(editor: Editor, preferences?: TypingPreferences) {
-  return new InputRule({
+  return markerRule({
     find: /(\d{1,9}|[IVXLCDM]{1,15}|[A-Z])([.)])[ \u00a0]$/i,
     handler: input => {
       const flags = preferences?.() ?? defaultMarkdownTyping
@@ -144,11 +165,11 @@ export function withTypingRules(extension: AnyExtension, preferences?: TypingPre
         return [numberedListRule(this.editor, preferences)]
       } else if (key === 'bulletList') {
         return [
-          ifEnabled(new InputRule({ find: /[^\S\r\n]*[-+*]\s$/, handler: typedBullet }), key, preferences),
-          ifEnabled(new InputRule({ find: /\.[ \u00a0]$/, handler: typedBullet }), 'dotBullet', preferences),
+          ifEnabled(markerRule({ find: /[^\S\r\n]*[-+*]\s$/, handler: typedBullet }), key, preferences),
+          ifEnabled(markerRule({ find: /\.[ \u00a0]$/, handler: typedBullet }), 'dotBullet', preferences),
         ]
       } else if (key === 'taskItem') {
-        rules = [new InputRule({
+        rules = [markerRule({
           find: /(?:[-+*][ \u00a0])?\[([ \u00a0xX]?)\][ \u00a0]$/,
           handler: input => {
             const tr = typedListLine(input)

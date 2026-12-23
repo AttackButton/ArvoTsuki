@@ -3,12 +3,12 @@ import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Transaction } from '@tiptap/pm/state'
 import { serializeMarkdown } from '../editor/codec'
-import { mapHeadingFolds } from '../editor/heading-fold'
 import { documentLinks, linkDraftRevision } from '../editor/link-occurrences'
 import type { DesktopAPI, TreeItem } from '../shared/api'
 import { destinationKey, type DocumentLink, type LibraryOccurrence } from '../shared/link-occurrences'
 import { libraryDestination, noteIdFromLink } from '../shared/note-link'
 import { readPageForEdit, type PageEditContext, type PageEditSnapshot } from './page-edit'
+import { mapPageFolds, savePageFolds } from './page-folds'
 import { refreshLinkIndex } from './use-link-index'
 
 export type RepairSource = { pageId: string; href: string; pos: number; label: string }
@@ -92,7 +92,7 @@ async function saveEdit(context: WriteContext, page: PageEditSnapshot, tr: Trans
     : await context.api.savePage(page.item.id, markdown, page.revision, true)
   result.changed += count
   if (!page.session && page.headingFolds?.length)
-    await context.api.saveHeadingFolds?.(page.item.id, revision, mapHeadingFolds(tr, page.headingFolds))
+    await savePageFolds(context.api, page.item.id, revision, mapPageFolds(tr, page))
 }
 
 export async function applyLinkRepair(

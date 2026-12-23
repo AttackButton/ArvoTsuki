@@ -4,7 +4,9 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { findInlineLinks, webAutoLinkEnabled } from './plain-web-links'
-import { destinationKey, type DocumentLink } from '../shared/link-occurrences'
+import { destinationKey, type DocumentLink, type PdfCard } from '../shared/link-occurrences'
+import { isLocalPdf } from '../shared/document-file'
+import { attachmentId } from '../shared/attachment-identity'
 import { webAddress } from '../shared/web-links'
 import { videoURL } from './schema'
 import { isBlockMedia } from './media-range-selection'
@@ -20,7 +22,13 @@ export function linkDraftRevision(doc: PMNode) {
 }
 
 const blockCache = new WeakMap<PMNode, DocumentLink[]>()
-const documentCache = new WeakMap<PMNode, DocumentLink[]>()
+const documentCache = new WeakMap<PMNode, { links: DocumentLink[]; pdfCards: PdfCard[] }>()
+
+export function pdfCard(src: string, documentId?: string | null): PdfCard | undefined {
+  if (!isLocalPdf(src)) return
+  const reading = attachmentId(src, documentId)
+  if (reading) return { file: attachmentId(src)!, reading }
+}
 
 function blockLinks(block: PMNode) {
   const cached = blockCache.get(block)
@@ -49,12 +57,17 @@ function blockLinks(block: PMNode) {
 }
 
 /** Shared by the live editor and background indexing of the canonical Markdown codec's output. */
-export function documentLinks(doc: PMNode) {
+export function documentReferences(doc: PMNode) {
   const cached = documentCache.get(doc)
   if (cached) return cached
   const links: DocumentLink[] = []
+  const pdfs: PdfCard[] = []
   doc.descendants((node, pos) => {
     if (isBlockMedia(node)) {
+      if (node.type.name === 'documentFile') {
+        const card = pdfCard(node.attrs.src, node.attrs.documentId)
+        if (card) pdfs.push(card)
+      }
       const youtube = node.type.name === 'youtubeCard'
       const href = youtube ? videoURL(node.attrs.videoId, node.attrs.start) : webAddress(node.attrs.src)?.href
       if (href) links.push({ from: pos, to: pos + node.nodeSize, href,
@@ -67,8 +80,13 @@ export function documentLinks(doc: PMNode) {
     }
     return false
   })
-  documentCache.set(doc, links)
-  return links
+  const result = { links, pdfCards: pdfs }
+  documentCache.set(doc, result)
+  return result
+}
+
+export function documentLinks(doc: PMNode) {
+  return documentReferences(doc).links
 }
 
 type BadgeCounts = number | Record<string, number> | null

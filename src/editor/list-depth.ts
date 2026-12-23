@@ -1,4 +1,5 @@
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
+import { hasHeadGutter } from './marker-gutter'
 
 export type ListKind = 'orderedList' | 'bulletList' | 'taskList'
 export const MAX_INDENT_LEVEL = 16
@@ -40,8 +41,8 @@ export function branchOffset(node: PMNode, containingDepth = 0) {
 
 export function headBase(node: PMNode, containingDepth: number) {
   if (node.type.name === 'unmarkedItem') {
-    if (node.attrs.markerGutter) return containingDepth + branchOffset(node, containingDepth)
-    return containingDepth + branchOffset(node, containingDepth) + Number(node.firstChild?.attrs.indent ?? 0)
+    if (hasHeadGutter(node.attrs.markerGutter)) return containingDepth + branchOffset(node, containingDepth)
+    return containingDepth + itemOffset(node, containingDepth) + Number(node.firstChild?.attrs.indent ?? 0)
   }
   return containingDepth - 1 + branchOffset(node, containingDepth)
 }
@@ -86,6 +87,9 @@ function forEachLineDepth(doc: PMNode, first: number, until: number,
     for (let i = start; i < end; i++) {
       const node = parent.child(i)
       if (skipTables && node.type.spec.tableRole === 'table') continue
+      // A margin wrapper adds an empty head before a block object. Comparing
+      // that placeholder as a second row offsets every later depth check.
+      if (!skipTables && !i && parent.type.name === 'unmarkedItem' && isMovableHead(parent, 1)) continue
       if (node.isTextblock || node.isLeaf) {
         const marked = (i === 0 || isMediaHead(parent, i)) &&
           (parent.type.name === 'listItem' || parent.type.name === 'taskItem')

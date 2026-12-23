@@ -150,8 +150,9 @@ export function clickedMarker(event: MouseEvent) {
     const picked = item.querySelector(':scope > .marker-line-picked')
     const marker = getComputedStyle(item, picked || item.classList.contains('text-marker-selected') ? '::after' : '::before')
     const zoom = item.currentCSSZoom || 1
+    const top = box.top + (parseFloat(marker.top) || 0) * zoom
     return event.clientX < box.right - parseFloat(marker.right) * zoom &&
-      event.clientY < box.top + parseFloat(marker.height) * zoom ? item.firstElementChild : null
+      event.clientY >= top && event.clientY < top + parseFloat(marker.height) * zoom ? item.firstElementChild : null
   }
   const marker = getComputedStyle(item, '::before')
   const zoom = item.currentCSSZoom
@@ -239,7 +240,7 @@ function handleMarker(view: EditorView, event: MouseEvent) {
   return true
 }
 
-function pickedLineSpan(doc: PMNode, pos: number): TextSpan {
+export function pickedLineSpan(doc: PMNode, pos: number): TextSpan {
   const line = doc.nodeAt(pos)!
   if (!line.content.size) {
     const $line = doc.resolve(pos)

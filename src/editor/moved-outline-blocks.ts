@@ -102,7 +102,7 @@ export function renderOutline(rows: OutlineRow[], base: number, inherited: strin
       const children = renderOutline(quoted, base + branchOffset(quote, base), inherited, defaults, prefix.size, quoteDepth + 1)
       const block = quote.copy(prefix.append(children))
       for (const row of quoted) row.offset += pos + 1
-      blocks.push(block)
+      blocks.push(quote.eq(block) ? quote : block)
       pos += block.nodeSize
       i = end
       continue
@@ -180,11 +180,13 @@ export function replaceOutline(tr: Transaction, outline: OutlineWindow, roots: O
   if (!container.canReplace(first, end, content)) return false
   let left = 0, right = end - first, outputEnd = content.childCount
   let from = start
-  while (left < right && left < outputEnd && container.child(first + left).eq(content.child(left))) {
+  // A heading can have the same text and attributes as its neighbor.
+  // Keep its identity with its body so fold mapping also works on undo.
+  while (left < right && left < outputEnd && container.child(first + left) === content.child(left)) {
     from += container.child(first + left).nodeSize
     left++
   }
-  while (right > left && outputEnd > left && container.child(first + right - 1).eq(content.child(outputEnd - 1))) {
+  while (right > left && outputEnd > left && container.child(first + right - 1) === content.child(outputEnd - 1)) {
     right--
     outputEnd--
   }

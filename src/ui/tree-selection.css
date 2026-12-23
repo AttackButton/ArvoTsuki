@@ -70,6 +70,14 @@
 .tree-row {
   user-select: none;
 }
+.tree-scroll[data-dragging],
+.tree-scroll[data-dragging] .tree-row {
+  cursor: grabbing;
+}
+.tree-scroll[data-dragging],
+.tree-scroll[data-dragging] .tree-branch-scroll {
+  overflow-anchor: none;
+}
 .tree-namesake {
   flex: none;
   color: var(--muted);

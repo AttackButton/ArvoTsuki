@@ -13,6 +13,16 @@ export function attachmentReference(node: PMNode): AttachmentReference | undefin
 type Listener = (state: AttachmentState) => void
 const listeners = new Map<string, Set<Listener>>()
 
+export function onReadingChange(id: string, listener: Listener) {
+  const list = listeners.get(id) ?? new Set()
+  listeners.set(id, list)
+  list.add(listener)
+  return () => {
+    list.delete(listener)
+    if (list.size === 0) listeners.delete(id)
+  }
+}
+
 // All tabs of the same library share a renderer. Broadcast changes to marks,
 // leaving each already-open reader on its own page.
 export function readingFor(node: PMNode, update?: DesktopAPI['attachmentDocument']) {
@@ -32,15 +42,7 @@ export function readingForReference(ref: AttachmentReference, update?: DesktopAP
       if (action.type !== 'position') listeners.get(id)?.forEach(listener => listener(state))
       return state
     },
-    listen(listener: Listener) {
-      const list = listeners.get(id) ?? new Set()
-      listeners.set(id, list)
-      list.add(listener)
-      return () => {
-        list.delete(listener)
-        if (list.size === 0) listeners.delete(id)
-      }
-    },
+    listen: (listener: Listener) => onReadingChange(id, listener),
   }
 }
 export type Reading = NonNullable<ReturnType<typeof readingFor>>

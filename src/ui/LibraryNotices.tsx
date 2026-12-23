@@ -5,17 +5,19 @@ import { FolderInput, Link, RotateCcw, Trash2, X, XCircle } from 'lucide-react'
 import './library-notices.css'
 
 const icons = { trash: Trash2, restore: RotateCcw, delete: XCircle, move: FolderInput, link: Link }
-export type LibraryNotice = { message: string; tone: keyof typeof icons; undoToken?: string }
+export type LibraryNotice = { message: string; tone: keyof typeof icons; undoToken?: string; dropIds?: readonly string[] }
+type RevealDrop = (ids: readonly string[]) => void
 type VisibleNotice = LibraryNotice & { id: number; expiresAt: number }
 
-function NoticeCard({ notice, dismiss, undo }: {
-  notice: VisibleNotice; dismiss: (id: number) => void; undo?: (token: string) => void
+function NoticeCard({ notice, dismiss, undo, reveal }: {
+  notice: VisibleNotice; dismiss: (id: number) => void; undo?: (token: string) => void; reveal?: RevealDrop
 }) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const remaining = useRef(Math.max(0, notice.expiresAt - Date.now()))
   const Icon = icons[notice.tone]
   const token = notice.undoToken
+  const ids = notice.dropIds
 
   useEffect(() => {
     if (hovered || focused) return
@@ -28,11 +30,13 @@ function NoticeCard({ notice, dismiss, undo }: {
   }, [notice.id, dismiss, hovered, focused])
 
   return (
-    <div ref={surfaceRef} className="library-notice" data-tone={notice.tone}
+    <div ref={surfaceRef} className="library-notice" data-tone={notice.tone} data-tree-drop={ids && reveal ? '' : undefined}
       onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
       <Icon aria-hidden="true" />
       <span title={notice.message}>{notice.message}</span>
+      {ids && reveal && <button type="button" className="library-notice-reveal" aria-description={notice.message}
+        onClick={() => { dismiss(notice.id); reveal(ids) }}>{t('Mostrar na árvore')}</button>}
       {undo && token && <button type="button" className="library-notice-undo" aria-description={notice.message}
         onClick={() => { dismiss(notice.id); undo(token) }}>{t('Desfazer')}</button>}
       <button type="button" aria-label={t('Dispensar aviso')} title={t('Dispensar aviso')} onClick={() => dismiss(notice.id)}>
@@ -42,7 +46,7 @@ function NoticeCard({ notice, dismiss, undo }: {
   )
 }
 
-export function useLibraryNotices(enabled: boolean, undoTokens: readonly string[] | null, undo: (token: string) => void) {
+export function useLibraryNotices(enabled: boolean, undoTokens: readonly string[] | null, undo: (token: string) => void, reveal?: RevealDrop) {
   const nextId = useRef(0)
   const [cards, setCards] = useState<VisibleNotice[]>([])
   useEffect(() => {
@@ -64,7 +68,7 @@ export function useLibraryNotices(enabled: boolean, undoTokens: readonly string[
   const libraryNotices = enabled && (
     <section className="library-notices" aria-label={t('Avisos da biblioteca')}>
       <div role="log" aria-live="polite" aria-relevant="additions">
-        {cards.map(card => <NoticeCard key={card.id} notice={card} dismiss={dismiss}
+        {cards.map(card => <NoticeCard key={card.id} notice={card} dismiss={dismiss} reveal={reveal}
           undo={card.undoToken && undoTokens?.includes(card.undoToken) ? undo : undefined} />)}
       </div>
     </section>

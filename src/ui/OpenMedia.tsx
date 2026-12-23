@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { useMemo, useState } from 'react'
 import {
-  AudioLines, CirclePlay, FileText, Film, Globe, ImagePlay, ListVideo, Pause, Play, Search, X, SquarePlay,
+  AudioLines, CirclePlay, FileText, Film, Globe, ImagePlay, ListVideo, Pause, Play, RotateCw, Search, X, SquarePlay,
   type LucideIcon,
 } from 'lucide-react'
 import type { TreeItem } from '../shared/api'
@@ -134,9 +134,9 @@ export function OpenMediaDialog({ items, activeId, pageId, close, go, ...sources
               const checked = chosen.has(item.element)
               const occurrence = totals.get(item.key)! > 1 ? (' ' + t('· {0}ª ocorrência', item.index)) : ''
               const detail = type.name + ' · ' + item.status + occurrence
-              const control = item.playing ? item.pause : item.resumeInNote ?
-                () => go(id, { element: item.element, resume: true }) : item.resume
-              const command = item.playing ? t('Pausar') : item.resumeInNote ? t('Retomar na nota:') : t('Retomar')
+              const control = item.pause ?? (item.resumeInNote ?
+                () => go(id, { element: item.element, resume: true }) : item.resume)
+              const command = item.pause ? t('Pausar') : item.resumeInNote ? t('Retomar na nota:') : t('Retomar')
               return <div key={item.pos} className="open-media-row" data-checked={checked} data-playing={item.playing}>
                 <input type="checkbox" aria-label={t('Selecionar {0}', item.title)} aria-description={detail}
                   checked={checked} onChange={() => choose(item.element)} />
@@ -145,9 +145,13 @@ export function OpenMediaDialog({ items, activeId, pageId, close, go, ...sources
                   <type.icon aria-hidden="true" />
                   <span><strong>{item.title}</strong><small>{detail}</small></span>
                 </button>
+                {item.retry && <button type="button" className="tool" aria-label={t('Tentar novamente') + ' ' + item.title}
+                  aria-description={detail} title={t('Tentar novamente')} onClick={item.retry}>
+                  <RotateCw />
+                </button>}
                 {control && <button type="button" className="tool" aria-label={command + ' ' + item.title}
                   aria-description={detail} title={item.resumeInNote ? command + ' ' + item.title : command} onClick={() => control()}>
-                  {item.playing ? <Pause /> : <Play />}
+                  {item.pause ? <Pause /> : <Play />}
                 </button>}
                 <button type="button" className="tool" aria-label={t('Fechar {0}', item.title)} aria-description={detail}
                   title={item.kind === 'animation' ? t('Parar animação') : t('Fechar mídia')}

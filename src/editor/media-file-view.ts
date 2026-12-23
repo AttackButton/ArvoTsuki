@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { reportLiveMedia } from './live-media'
-import { readingFor } from './attachment-reading'
+import { readingFor, type Reading } from './attachment-reading'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
 import type { DesktopAPI, PlaybackMode, Preferences } from '../shared/api'
@@ -40,12 +40,13 @@ export function mediaCardTime(dom: HTMLElement): number {
   return mediaCards.get(dom)?.time() ?? 0
 }
 
-type Checkpoint = (force?: boolean) => Promise<void> | undefined
-const checkpoints = new WeakMap<HTMLMediaElement, Checkpoint>()
+type Checkpoint = (mode?: 'force' | 'backup') => Promise<boolean> | undefined
+const checkpoints = new WeakMap<HTMLMediaElement, { id: string; save: Checkpoint }>()
 const waitingToPlay = new WeakSet<HTMLMediaElement>()
-export async function savePlaybackPositions(view: EditorView) {
+export async function savePlaybackPositions(view: EditorView, mode: 'force' | 'backup' = 'force') {
   const players = view.dom.querySelectorAll<HTMLMediaElement>('.media-file video, .media-file audio')
-  await Promise.all([...players].map(player => checkpoints.get(player)?.(true)))
+  const saved = await Promise.all([...players].map(player => checkpoints.get(player)?.save(mode)))
+  return !saved.includes(false)
 }
 
 /** The original attachment reference stays on the document node. The session
@@ -186,7 +187,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
   }
 
   function release() {
-    void checkpoint?.(true)
+    void checkpoint?.('force')
     checkpoint = undefined
     const previous = player
     lastTime = time()
@@ -269,12 +270,45 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
       t('Não foi possível reproduzir este arquivo. Ele pode estar indisponível ou usar um codec incompatível.'))
   }
 
-  function pauseOtherFiles(current: HTMLMediaElement) {
+  function pauseOtherFiles(current: HTMLMediaElement | undefined, resumeId?: string) {
+    const pending: Promise<boolean>[] = []
     const peers = dom.closest('.ProseMirror')?.querySelectorAll<HTMLMediaElement>('.media-file audio, .media-file video')
     for (const other of peers ?? []) {
       if (other === current) continue
       waitingToPlay.delete(other)
       if (!other.paused) other.pause()
+      // pause() queues the pause event. A linked player may also have just
+      // been paused by hand, with the same event or its write still pending.
+      const peer = checkpoints.get(other)
+      if (peer && peer.id === resumeId) {
+        const saved = peer.save('force')
+        if (saved) pending.push(saved)
+      }
+    }
+    return pending
+  }
+
+  async function loadPosition(current: HTMLMediaElement, target: Reading, pending: Promise<boolean>[]) {
+    if (pending.length) {
+      const results = await Promise.all(pending)
+      if (current !== player) return
+      if (results.includes(false)) {
+        // Do not play from an older position and overwrite the failed save.
+        release()
+        render(t('Não foi possível salvar as alterações.'))
+        return
+      }
+    }
+    try {
+      return await target.read()
+    } catch (error) {
+      if (current !== player) return
+      playback.notify?.(error)
+      // A missing response is not an instruction to start from zero.
+      if (!explicitSeek) {
+        release()
+        render(t('Não foi possível recuperar a posição de reprodução.'))
+      }
     }
   }
 
@@ -285,6 +319,9 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     if (!playback.isActive() && (seconds !== undefined || !player || !canPlay())) return false
     if (!paused) precision.cancelSteps()
     if (seconds !== undefined) explicitSeek = true
+    // Open players keep their own clocks. Only a new player reads the
+    // document's position, and an independent copy has a different id.
+    const pending = paused ? [] : pauseOtherFiles(player, player ? undefined : reading?.id)
     if (!player) {
       const current = document.createElement(kind === 'audio' ? 'audio' : 'video')
       player = current
@@ -302,7 +339,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
       current.onerror = () => failed(current)
       positionReady = !reading
       let last = 0
-      const loading = reading?.read().catch(error => { playback.notify?.(error) })
+      const loading = reading && loadPosition(current, reading, pending)
       current.onloadedmetadata = () => {
         if (current !== player || preparing) return
         if (pendingSeek !== undefined) {
@@ -316,7 +353,7 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
           // A bookmark, including zero, takes priority over delayed resume data.
           if (explicitSeek) {
             last = state ? state.position : 0
-            void checkpoint?.(true)
+            void checkpoint?.('force')
           } else if (state && current.currentTime < 1 && state.position > 0 && state.position < current.duration) {
             last = state.position
             if (preparing) pendingSeek = last
@@ -330,30 +367,32 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
         })
       }
       if (reading) {
-        let saving: Promise<void> | undefined
-        checkpoint = force => {
-          if (!positionReady || current !== player || preparing || current.error || current.seeking && !force) return saving
+        let saving: Promise<boolean> | undefined
+        checkpoint = mode => {
+          if (!positionReady || current !== player || preparing || current.error || current.seeking && !mode) return saving
           const seconds = current.ended ? 0 : current.currentTime
-          if (seconds === last || !force && Math.abs(seconds - last) < 10) return saving
+          if (seconds === last || !mode && Math.abs(seconds - last) < 10) return saving
           last = seconds
-          saving = reading.change({ type: 'position', position: seconds }).then(() => {}, error => {
+          saving = reading.change({ type: 'position', position: seconds }).then(() => true, error => {
             if (last === seconds) last = -1
-            playback.notify?.(error)
+            // The backup service reports this failure and owns the retry.
+            if (mode !== 'backup') playback.notify?.(error)
+            return false
           })
           return saving
         }
-        checkpoints.set(current, checkpoint)
+        checkpoints.set(current, { id: reading.id, save: checkpoint })
         current.ontimeupdate = () => checkpoint?.()
-        current.onseeked = () => checkpoint?.(true)
+        current.onseeked = () => checkpoint?.('force')
       }
       // A user can also resume an existing player through its native controls.
       current.onpause = () => {
-        checkpoint?.(true)
+        checkpoint?.('force')
         if (current.paused && !current.ended && !preparing) pausedAt ??= performance.now()
         report()
       }
       current.onended = () => {
-        checkpoint?.(true)
+        checkpoint?.('force')
         pausedAt = undefined
         report()
       }
@@ -379,7 +418,6 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
     attemptedAuto = true
     blocked = false
     if (paused) { render(); return true }
-    pauseOtherFiles(current)
     if (preparing) {
       waitingToPlay.add(current)
       if (seconds !== undefined) pendingSeek = seconds

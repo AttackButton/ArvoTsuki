@@ -12,7 +12,8 @@ export const settingsGroups = {
     'pageZoom', 'fontFamily', 'fontSize', 'hidePageHeader', 'showPageName', 'showPageDate',
     'showPagePath', 'showPageTags', 'pageDateFormat', 'highlightCurrentPage', 'showCurrentPageIcon',
     'autoHideLibraryScrollbars', 'autoHideHorizontalScrollbars', 'treeIconStyle', 'showPageOutline',
-    'showHeadingFoldControls', 'restoreTabsOnStartup', 'showTabCount', 'tabCountMode', 'splitColors',
+    'showHeadingFoldControls', 'showListFoldControls', 'foldControlsOnHover',
+    'restoreTabsOnStartup', 'showTabCount', 'tabCountMode', 'splitColors',
     'splitGlyphs', 'splitFirstColor', 'showSelectionIndicator', 'colorTabGroups', 'tabGroupBasis',
     'showRecentItemPaths', 'leafPagesCollapsed', 'showActionNotices', 'showLinkCounts', 'showTagCounts',
     'tagStyle', 'linkCountMode', 'linkColors', 'searchScope',
@@ -22,6 +23,7 @@ export const settingsGroups = {
     'linkSuggestionsExplicit', 'linkSuggestionsProse', 'reviewLinksOnRename', 'typedTags', 'linkNoteFolder',
     'includePageDateInMarkdown', 'markdownTyping', 'markdownTrimSpaces', 'enableFootnotes', 'enableMath',
     'includeListDescendants', 'listMarkersByLevel', 'autoRenumberFollowing', 'applyNumericMarkerFormatToFollowing',
+    'preventHeadingLeadingSpaces', 'preventBulletLeadingSpaces', 'preventNumberLeadingSpaces',
     'listFormat', 'taskCheckboxPosition', 'taskCheckboxShape', 'taskMarkerReplacement', 'lastHighlight',
   ],
   shortcuts: ['shortcuts'],
@@ -41,7 +43,7 @@ export const settingsGroups = {
   reminders: ['backupSetupReminder', 'backupSetupMonths', 'backupDriveReminder', 'backupDriveMonths'],
   external: [
     'webAnimationMode', 'webMediaMode', 'showWebVideoThumbnails', 'openLinksOnClick', 'confirmExternalLinks',
-    'downloadConversationImages', 'pasteWebsiteCards', 'pasteYoutubeCards', 'resumeYoutubeOnReturn',
+    'downloadConversationImages', 'pasteWebsiteCards', 'pasteYoutubeCards', 'fetchYoutubeTitleOnInsert', 'resumeYoutubeOnReturn',
     'keepWebsiteOpen', 'keepYoutubePlaying', 'playAnimationsOnOpen',
   ],
   history: [

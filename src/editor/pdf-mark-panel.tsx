@@ -44,6 +44,7 @@ export interface PdfPanelProps {
   selected: Set<string>
   show(panel?: PanelState): void
   go(mark: ReadingMark): void
+  follow(row: LibraryOccurrence): void
   select(marks: ReadingMark[]): void
   comment(mark: ReadingMark, next: ReadingMark, fresh: boolean): void
   remove(marks: ReadingMark[], rows: LibraryOccurrence[]): void
@@ -389,7 +390,7 @@ function List(props: PdfPanelProps) {
     return (
       <div key={row.pageId + '-' + row.from} className="pdf-row pdf-citing">
         <Detail label={row.sourcePath}>
-          <button className="pdf-jump" onClick={() => pdfWorkspace()?.follow(row)}>
+          <button className="pdf-jump" onClick={() => props.follow(row)}>
             {row.sourcePath}
           </button>
           <div>

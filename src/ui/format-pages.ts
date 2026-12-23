@@ -1,16 +1,17 @@
 import { plural, t } from '../i18n'
-import type { SelectionBookmark } from '@tiptap/pm/state'
+import type { SelectionBookmark, Transaction } from '@tiptap/pm/state'
 import { Step } from '@tiptap/pm/transform'
 import { parseDocument, serializeMarkdown } from '../editor/codec'
-import { mapHeadingFolds, readHeadingFolds, restoreHeadingFolds } from '../editor/heading-fold'
+import { restoreHeadingFolds } from '../editor/heading-fold'
 import {
   combineSize, measureMedia, mediaKinds, mediaRows, mediaSizeTransaction, referenceSize,
   type MediaKind, type MediaMeasurements, type SizeChoice,
 } from '../editor/page-media-sizes'
 import { removeBlankLinesTransaction } from '../editor/remove-blank-lines'
 import { textCaseTransaction, type TextCaseMode } from '../editor/text-case'
-import type { DesktopAPI, Preferences, TreeItem } from '../shared/api'
+import type { DesktopAPI, PageFolds, Preferences, TreeItem } from '../shared/api'
 import { readPageForEdit, writePageEdit, type PageEditContext, type PageEditSnapshot } from './page-edit'
+import { mapPageFolds, readPageFolds, savePageFolds } from './page-folds'
 import { measurePageMedia, waitForImageSizes } from './measure-page-media'
 
 export type FormatOperation = { kind: 'case'; mode: TextCaseMode } | { kind: MediaKind; choice: SizeChoice } | { kind: 'blankLines' }
@@ -19,10 +20,9 @@ type Context = PageEditContext & {
   api: Partial<Pick<DesktopAPI, 'saveHeadingFolds'>>
   prefs: Preferences; viewport: HTMLElement; progress: (message: string) => void
 }
-export interface UndoPage {
+export interface UndoPage extends PageFolds {
   item: Pick<TreeItem, 'id' | 'name'>; markdown: string; revision: string; inverse?: ReturnType<Step['toJSON']>[]
   bookmark?: SelectionBookmark
-  headingFolds?: number[]
 }
 export interface FormatResult {
   changed: number; errors: string[]; undo: UndoPage[]
@@ -42,9 +42,22 @@ const stale = () => Error(t('A nota mudou durante a operação. Confira a versã
 
 // The Markdown has already been committed. A failure to update the separate
 // view preferences must not count as a failed edit or offer a stale undo.
-async function saveFolds(context: Context, result: FormatResult, item: UndoPage['item'], revision: string, positions: number[]) {
-  try { await context.api.saveHeadingFolds?.(item.id, revision, positions) }
+async function saveFolds(context: Pick<Context, 'api'>, result: FormatResult, item: UndoPage['item'], revision: string, folds: PageFolds) {
+  try { await savePageFolds(context.api, item.id, revision, folds) }
   catch (err) { result.errors.push(item.name + ' ' + t('— Não foi possível salvar os títulos recolhidos.') + ' ' + message(err)) }
+}
+
+export async function commitPageFormat(context: Pick<Context, 'api' | 'sessions'>, result: FormatResult,
+  page: PageEditSnapshot, tr: Transaction, markdown: string, options: { local?: boolean; protectPrevious?: boolean }) {
+  const { item, state, session } = page
+  const { headingFolds, headingFoldEnds } = session ? readPageFolds(state) : page
+  const revision = await writePageEdit(context, page, tr, markdown, options.protectPrevious)
+  result.changed++
+  if (!options.local) result.undo.push({ item, revision, markdown: page.markdown, headingFolds, headingFoldEnds,
+    bookmark: session ? state.selection.getBookmark() : undefined,
+    inverse: session ? tr.steps.map((step, i) => step.invert(tr.docs[i]).toJSON()).reverse() : undefined })
+  if (!session && headingFolds?.length)
+    await saveFolds(context, result, item, revision, mapPageFolds(tr, page))
 }
 
 export async function formatPages(context: Context & { api: Pick<DesktopAPI, 'readAnimation'> },
@@ -106,15 +119,8 @@ export async function formatPages(context: Context & { api: Pick<DesktopAPI, 're
       }
       if (!tr.docChanged) continue
       const markdown = serializeMarkdown(tr.doc)
-      const headingFolds = page.session ? readHeadingFolds(state) : page.headingFolds
-      const revision = await writePageEdit(context, page, tr, markdown)
-      result.changed++
+      await commitPageFormat(context, result, { ...page, state }, tr, markdown, { local })
       if (result.removedLines !== undefined) result.removedLines += count
-      if (!local) result.undo.push({ item, revision, markdown: page.markdown, headingFolds,
-        bookmark: page.session ? state.selection.getBookmark() : undefined,
-        inverse: page.session ? tr.steps.map((step, i) => step.invert(tr.docs[i]).toJSON()).reverse() : undefined })
-      if (!page.session && headingFolds?.length)
-        await saveFolds(context, result, item, revision, mapHeadingFolds(tr, headingFolds))
     } catch (err) { result.errors.push(item.name + ' — ' + message(err)) }
   }
   return result
@@ -137,11 +143,11 @@ export async function undoPageFormatting(context: Context, pages: UndoPage[]) {
         }
         if (change.bookmark) tr.setSelection(change.bookmark.resolve(tr.doc))
         await writePageEdit(context, page, tr, change.markdown)
-        if (change.headingFolds?.length) restoreHeadingFolds(page.session.editor.view, change.headingFolds)
+        if (change.headingFolds?.length) restoreHeadingFolds(page.session.editor.view, change.headingFolds, change.headingFoldEnds)
       } else {
         const revision = await context.api.savePage(change.item.id, change.markdown, change.revision)
         if (change.headingFolds?.length)
-          await saveFolds(context, result, change.item, revision, change.headingFolds)
+          await saveFolds(context, result, change.item, revision, change)
       }
       result.changed++
     } catch (err) { result.errors.push(change.item.name + ' — ' + message(err)); result.undo.push(change) }

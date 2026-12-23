@@ -8,6 +8,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  MessageChannelMain,
   net,
   powerMonitor,
   protocol,
@@ -17,6 +18,7 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron'
+import { once } from 'node:events'
 import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import { profileDirectory, profileEnvironment } from './profile'
@@ -59,6 +61,7 @@ import { importFlag, importUsage, readTreeFile, runImport, writeCommandOutput } 
 import { externalURL } from './links'
 import { allowWebsiteCards } from './website-session'
 import { playerOrigin, youtubeEmbed, youtubeExternalLink, youtubePlayerResponse } from './youtube-player'
+import { fetchYoutubeTitle } from './youtube-title'
 import { displayName, executableName } from '../src/shared/branding'
 import identity from '../config/identity.json' with { type: 'json' }
 import type { DesktopAPI, LibraryEntry, Preferences, TabSession } from '../src/shared/api'
@@ -106,6 +109,27 @@ function validSender(event: IpcMainEvent | IpcMainInvokeEvent) {
     event.senderFrame === window.webContents.mainFrame &&
     event.senderFrame.url === pathToFileURL(entry).href
   )
+}
+
+// A private reply port keeps a delayed answer from completing a later retry.
+async function savePlaybackForBackup(win: BrowserWindow, shutdown: AbortSignal, ready: () => boolean) {
+  const signal = AbortSignal.any([shutdown, AbortSignal.timeout(30_000)])
+  // An overdue backup can fire during a slow startup. App registers the
+  // playback listener just before signalling that it can handle close requests.
+  try {
+    while (!ready()) await once(ipcMain, 'notes:close-ready', { signal })
+  } catch { return false }
+  if (signal.aborted || win.isDestroyed() || win.webContents.isCrashed()) return false
+  const { port1, port2 } = new MessageChannelMain()
+  try {
+    return await new Promise<boolean>(resolve => {
+      signal.addEventListener('abort', () => resolve(false), { once: true })
+      port1.once('close', () => resolve(false))
+      port1.once('message', event => resolve(event.data === true))
+      port1.start()
+      win.webContents.postMessage('notes:save-playback-for-backup', null, [port2])
+    })
+  } finally { port1.close() }
 }
 
 async function initialize() {
@@ -232,7 +256,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     if (!win.isDestroyed()) win.webContents.send('notes:backup-error', message)
   }, status => {
     if (!win.isDestroyed()) win.webContents.send('notes:backup-status', status)
-  })
+  }, signal => savePlaybackForBackup(win, signal, () => listening))
   await backups.open()
   win.webContents.setWindowOpenHandler(({ url, referrer }) => {
     const link = youtubeExternalLink(url, referrer.url)
@@ -370,7 +394,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     })
     if (!canceled) return filePath
   })
-  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
+  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBeforeBackup' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
     libraryCatalog: async () => catalog.state(),
     libraryAction: libraryActions(catalog, {
       checkReady(switching) {
@@ -379,9 +403,12 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
         if (switching) backups.assertConfigurable()
       },
       async chooseFolder(create) {
+        const defaultPath = create === 'restore' ? await backups.restoreFolder() ?? app.getPath('home') : undefined
+        if (closing || win.isDestroyed()) return
         const result = await dialog.showOpenDialog(win, {
           title: create === 'restore' ? t('Escolha a pasta do backup que deseja restaurar') :
             create ? t('Escolha onde criar a biblioteca') : t('Abrir biblioteca'),
+          ...(defaultPath && { defaultPath }),
           properties: create === true ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
         })
         if (!result.canceled) return result.filePaths[0]
@@ -501,6 +528,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     restoreRecovery: id => library.restoreRecovery(id),
     discardRecovery: id => library.discardRecovery(id),
     saveYoutubePositions: (...args) => library.saveYoutubePositions(...args),
+    fetchYoutubeTitle,
     mediaBookmarks: (...args) => library.mediaBookmarks(...args),
     mediaSpeed: (...args) => library.mediaSpeed(...args),
     attachmentDocument: (...args) => library.attachmentDocument(...args),

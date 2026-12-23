@@ -1,12 +1,14 @@
 import { displayName } from '../shared/branding'
 import { t } from '../i18n'
 import { useEffectEvent } from 'react'
-import { pdfDestination, type PdfDestination, type PdfFormat } from '../shared/pdf-link'
+import { pdfDestination, type PdfFormat } from '../shared/pdf-link'
 import { changeCitationFormat, exportCitationPdf } from '../editor/pdf-citation-edit'
 import { pdfSelectionAt } from '../editor/pdf-card'
 import { attachmentId } from '../shared/attachment-identity'
 import { installPdfWorkspace, pdfWorkspace } from '../editor/pdf-workspace'
 import { createPdfWorkspace } from './pdf-citations'
+import { missingPdfReading } from './pdf-locations'
+import { usePdfAvailability } from './use-pdf-availability'
 import type { AttachmentReference } from '../shared/attachment-state'
 import './pdf-citations.css'
 import { AboutDialog } from './AboutDialog'
@@ -38,6 +40,8 @@ import { configurePrecision, precisionAt } from '../editor/precision'
 import { PrecisionMenuItems } from './PrecisionMenuItems'
 import { markInstantLabel } from '../editor/media-bookmark-menu'
 import { YoutubeStartDialog } from './YoutubeStartDialog'
+import { YoutubeTitleDialog } from './YoutubeTitleDialog'
+import { YoutubeTitleBatchDialog } from './YoutubeTitleBatchDialog'
 import { youtubeRestartLabel } from '../editor/youtube-start'
 import { ImageEditDialog } from './ImageEditDialog'
 import { contextMediaOccurrences, mediaAtTarget, selectedMediaUnderPointer, type MediaOccurrence } from '../editor/media-actions'
@@ -110,6 +114,8 @@ import {
   CircleAlert,
   CircleCheck,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Command,
   Copy,
   Eraser,
@@ -177,17 +183,20 @@ import { pageLayoutFor, readingLayout } from '../shared/reading-layout'
 import { namesakeLabels, MAX_NOTEBOOK_DEPTH, notesInNotebook, selectionRoots, validateMoveMany } from '../shared/tree'
 import { orderOpenTabs, type TabOrder } from '../shared/tab-order'
 import { addFavoriteTargets, createFavoriteFolder, favoriteFolderPaths, favoritesInTreeOrder, type FavoriteEntry } from '../shared/favorites'
-import { actionLabels, shortcutHint, type ShortcutId } from '../editor/shortcut-map'
+import { actionLabels, isFunctionKey, shortcutHint, type ShortcutId } from '../editor/shortcut-map'
 import { formatLabels } from '../editor/format-defaults'
 import { currentTable } from '../editor/selected-table'
 import { ShortcutDialog } from './ShortcutDialog'
 import { keyboardAction, runDocumentHistory, runEditorAction } from '../editor/shortcuts'
 import { selectionHistoryAction } from '../editor/selection-history'
 import { editorMatches } from '../editor/search'
-import { headingSectionsFromLevel, readHeadingFolds, restoreHeadingFolds, revealHeadingPosition, setHeadingFoldingEnabled } from '../editor/heading-fold'
+import { closedNonHeadingFolds, headingSectionsFromLevel, readHeadingFolds, restoreHeadingFolds, revealHeadingPosition,
+  setHeadingFoldingEnabled, setSubheadingFolds, subheadingFolds } from '../editor/heading-fold'
+import { applyParagraphFold, paragraphFoldAction } from '../editor/paragraph-fold'
 import { copySelectedImage } from '../editor/copy-image'
 import { copyWholeTable } from '../editor/copy-table'
 import { videoURL, youtubeCardAttrs, youtubeId } from '../editor/schema'
+import { youtubeLinkCard } from '../editor/youtube-title'
 import { applyContextHighlight, applyTextColor, textColorTarget } from '../editor/text-color'
 import { rememberTextColor } from '../shared/text-colors'
 import { noteLinkAtSelection, noteLinkFromTarget } from '../editor/note-links'
@@ -211,7 +220,7 @@ import { canShowInFolder } from '../shared/project-file'
 import { parseDocument, serializeMarkdown } from '../editor/codec'
 import { anchorAt, Dialog, MenuItem, Popup, Tool, type Anchor } from './Controls'
 import { surfaceRef } from './motion'
-import { Library, describeItems, notebookPath, siblings, trail, type TreeAction } from './Library'
+import { Library, describeItems, notebookPath, siblings, trail, type DropMode, type TreeAction } from './Library'
 import { useLibrarySwitcher } from './LibrarySwitcher'
 import { Favorites } from './Favorites'
 import { FootnoteDialog, type FootnoteDialogValue } from './FootnoteDialog'
@@ -278,6 +287,7 @@ type Workspace = {
   isolation?: { pageId: string; layout: SplitLayout }
 }
 type BookmarkTarget = { card: MediaOccurrence; seconds: number }
+type PdfTarget = { ref: AttachmentReference; property: boolean; mark: string; page: number }
 type MenuState = { bookmark?: BookmarkTarget; missingAnchor?: boolean; linkInfo?: LinkTargetInfo | null; name: string; at: Anchor; keyboard?: boolean; targets?: TreeItem[]; source?: TreeItem; href?: string | null; textLink?: boolean; sourceHref?: string; mediaElement?: Element; footnoteId?: string; math?: MathDraft; marker?: ContextMarker; tableReference?: TableReference; tableTrigger?: HTMLButtonElement; expansion?: TableExpansion; paste?: PastePreview; moveTarget?: Selection }
 type FootnoteDraft = {
   mode: 'insert' | 'copy' | 'edit'; pageId: string; id: string
@@ -306,6 +316,8 @@ type AppForm = Form | LinkForm | { type: 'linkRecovery'; request: RecoveryReques
   { type: 'ocr'; scope: OcrScope } |
   { type: 'objectSize'; pageId: string; cards: MediaOccurrence[] } |
   { type: 'youtubeStart'; pageId: string; card: MediaOccurrence } |
+  { type: 'youtubeTitle'; pageId: string; card: MediaOccurrence; lookup?: Promise<string | null> } |
+  { type: 'youtubeTitleBatch' } |
   ({ type: 'mediaBookmarks'; pageId: string; mode: 'add' | 'list' } & BookmarkTarget) |
   { type: 'editImage'; pageId: string; item: MediaOccurrence } |
   { type: 'attachment'; pageId: string; item: MediaOccurrence; copy: boolean } |
@@ -320,6 +332,25 @@ type LinkVisit = {
   pos: number
   revision: string | null
   reading: ReadingPosition
+}
+type OpenPageOptions = {
+  storedCopy?: boolean
+  notebook?: string
+  /** Only user visits count towards the history of recently opened notes. */
+  recordVisit?: boolean
+  newTab?: boolean
+  historyTarget?: { index: number; occupant?: string }
+  tabIds?: string[]
+  closed?: string[]
+  focusEditor?: boolean
+  resumeEditingFrom?: Element | null
+  search?: SearchTarget
+  occurrence?: LibraryOccurrence
+  mediaTarget?: OpenMediaTarget
+  pdf?: PdfTarget
+  anchor?: LibraryAnchor
+  fromLinkAt?: number
+  returnTo?: LinkVisit
 }
 type TabBatchOptions = { preferredPageId?: string | null; recordVisit?: boolean; background?: boolean }
 
@@ -517,11 +548,13 @@ export function App({ api }: { api: DesktopAPI }) {
   const linkEditContext = useMemo(() => ({ api, sessions: sessions.current }), [api])
   const paperScroll = useRef<HTMLElement>(null)
   const stopReadingAlignment = useRef<(() => void) | undefined>(undefined)
+  const closingReading = useRef<ReadingPosition | undefined>(undefined)
   const zoomAnchor = useRef<ReturnType<typeof captureZoomAnchor>>(null)
   const pageName = useRef<PageNameHandle>(null)
   const newPageName = useRef<PageNameHandle>(null)
   const [namingPage, setNamingPage] = useState<string | null>(null)
   const focusEditorOnMount = useRef(false)
+  const resumedFromTree = useRef<PageSession | null>(null)
   const restoreCaretOnFocus = useRef(false)
   const searchOnMount = useRef<SearchTarget | undefined>(undefined)
   const [linkVisits, setLinkVisits] = useState<LinkVisit[]>([])
@@ -578,7 +611,7 @@ export function App({ api }: { api: DesktopAPI }) {
   const [formatResult, setFormatResult] = useState<(FormatResult & { undone?: boolean }) | null>(null)
   const [linkLookup, setLinkLookup] = useState<LinkLookup | null>(null)
   const mediaOnMount = useRef<OpenMediaTarget | undefined>(undefined)
-  const pdfOnMount = useRef<PdfDestination | undefined>(undefined)
+  const pdfOnMount = useRef<PdfTarget | undefined>(undefined)
   const pdfVisit = useRef<AbortController | undefined>(undefined)
   const occurrenceOnMount = useRef<LibraryOccurrence | undefined>(undefined)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -601,7 +634,7 @@ export function App({ api }: { api: DesktopAPI }) {
   const [trashOpen, setTrashOpen] = useState(false)
   const [trashHistory, setTrashHistory] = useState<TrashHistory>({ undoTokens: [] })
   const { libraryNotices, notifyLibraryAction } = useLibraryNotices(prefs?.showActionNotices ?? false,
-    trashOpen ? null : trashHistory.undoTokens, token => runTrashHistory('undo', token))
+    trashOpen ? null : trashHistory.undoTokens, token => runTrashHistory('undo', token), trashOpen ? undefined : showInTree)
   const [trashFocus, setTrashFocus] = useState<string>()
   const [recoveries, setRecoveries] = useState<RecoveryEntry[] | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -661,9 +694,9 @@ export function App({ api }: { api: DesktopAPI }) {
   }, [editor, prefs?.taskCheckboxPosition, prefs?.taskMarkerReplacement])
   useLayoutEffect(() => {
     if (prefs) {
-      for (const tab of [...sessions.current.values(), ...panels.map(pane => pane.tab)]) setHeadingFoldingEnabled(tab.editor.view, prefs.showHeadingFoldControls)
+      for (const tab of [...sessions.current.values(), ...panels.map(pane => pane.tab)]) setHeadingFoldingEnabled(tab.editor.view, prefs)
     }
-  }, [prefs?.showHeadingFoldControls])
+  }, [prefs?.showHeadingFoldControls, prefs?.showListFoldControls, prefs?.foldControlsOnHover])
   useLayoutEffect(() => {
     if (!prefs) return
     for (const tab of [...sessions.current.values(), ...panels.map(pane => pane.tab)])
@@ -683,7 +716,7 @@ export function App({ api }: { api: DesktopAPI }) {
   }, [editor, indentLimitPage])
   useEffect(() => {
     for (const tab of [...sessions.current.values(), ...panels.map(pane => pane.tab)]) refreshListFormat(tab.editor)
-  }, [prefs?.listFormat, prefs?.listMarkersByLevel])
+  }, [prefs?.listFormat, prefs?.listMarkersByLevel, prefs?.fontFamily])
   useLayoutEffect(() => {
     if (editor) refreshAnimationViews(editor.view)
   }, [editor, prefs?.localAnimationMode, prefs?.webAnimationMode])
@@ -729,24 +762,6 @@ export function App({ api }: { api: DesktopAPI }) {
       return item ? [{ id, label: names.get(id) ?? item.name }] : []
     })
   }, [items, linkItems, panels.length, prefs?.openPageIds])
-  const linkTargets = useMemo<LinkTargets>(() => {
-    const folder = prefs?.linkNoteFolder ?? 'current'
-    const parent = page && linkNoteParent(page, items, folder)
-    const location = folder === 'after' ? t('logo abaixo da nota de origem') : parent
-      ? t('no fim de “{0}”', notebookPath(items, trail(items, parent), ' › ')) : t('na raiz da biblioteca')
-    return { items: linkItems, pending: prefs?.pendingNoteLinks ?? {}, location }
-  }, [items, linkItems, page, prefs?.pendingNoteLinks, prefs?.linkNoteFolder])
-  useLayoutEffect(() => {
-    if (editor && !editor.isDestroyed) setLinkTargets(editor.view, linkTargets)
-  }, [editor, linkTargets])
-  const pagePath = useMemo(
-    () => prefs?.showPagePath && primaryPage ? trail(items, primaryPage.id).map((node) => node.name).join(' › ') : null,
-    [items, primaryPage, prefs?.showPagePath],
-  )
-  const selectedItem = items.find(item => item.id === selected.at(-1))
-  const creationParent = selectedItem?.kind === 'notebook' ? selectedItem.id : selectedItem?.parentId ?? null
-  const creationPath = useMemo(() => trail(items, creationParent), [items, creationParent])
-  const canAddNotebook = creationPath.length < MAX_NOTEBOOK_DEPTH
   const notify = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), [])
   const libraries = useLibrarySwitcher(api, notify, backupSettings => showForm({ type: 'preferences', backupSettings }))
   const tagLibrary = useLibraryTags(api, notify, locked)
@@ -755,6 +770,26 @@ export function App({ api }: { api: DesktopAPI }) {
   const HeaderPanel = headerPlugin?.bundled?.header?.Panel
   const headerHandle = useRef<HeaderHandle>(null)
   const headers = useHeaders(api, !!prefs && !!HeaderPanel, items, tags, notify)
+  const visibleTabs = useMemo(() => [...(primary ? [primary] : []), ...panels.map(pane => pane.tab)], [primary, panels])
+  const unavailablePdfs = usePdfAvailability(api, items, sessions.current, visibleTabs, headers.state?.revision)
+  const linkTargets = useMemo<LinkTargets>(() => {
+    const folder = prefs?.linkNoteFolder ?? 'current'
+    const parent = page && linkNoteParent(page, items, folder)
+    const location = folder === 'after' ? t('logo abaixo da nota de origem') : parent
+      ? t('no fim de “{0}”', notebookPath(items, trail(items, parent), ' › ')) : t('na raiz da biblioteca')
+    return { items: linkItems, pending: prefs?.pendingNoteLinks ?? {}, location, unavailablePdfs }
+  }, [items, linkItems, page, prefs?.pendingNoteLinks, prefs?.linkNoteFolder, unavailablePdfs])
+  useLayoutEffect(() => {
+    for (const { editor } of visibleTabs) if (!editor.isDestroyed) setLinkTargets(editor.view, linkTargets)
+  }, [visibleTabs, linkTargets])
+  const pagePath = useMemo(
+    () => prefs?.showPagePath && primaryPage ? trail(items, primaryPage.id).map((node) => node.name).join(' › ') : null,
+    [items, primaryPage, prefs?.showPagePath],
+  )
+  const selectedItem = items.find(item => item.id === selected.at(-1))
+  const creationParent = selectedItem?.kind === 'notebook' ? selectedItem.id : selectedItem?.parentId ?? null
+  const creationPath = useMemo(() => trail(items, creationParent), [items, creationParent])
+  const canAddNotebook = creationPath.length < MAX_NOTEBOOK_DEPTH
   const [reader, setReader] = useState<ReaderTarget>()
   const readerTrigger = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -847,8 +882,25 @@ export function App({ api }: { api: DesktopAPI }) {
     // Handle workspace navigation before the tree extends its selection
     // with Shift+arrows or the editor moves its caret.
     function onNavigationKeyDown(event: KeyboardEvent) {
+      const resumed = resumedFromTree.current
+      if (resumed && !['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) resumedFromTree.current = null
       if (event.defaultPrevented || !prefRef.current) return
       const action = keyboardAction(event, prefRef.current.shortcuts)
+      // A tree click can return the caret to the note before F2 arrives.
+      // Allow a function key as the first command, keeping the editor's
+      // own bindings and native navigation (e.g. Ctrl+Home) intact.
+      if (resumed && resumed === active.current && event.target === resumed.editor.view.dom &&
+          !action && isFunctionKey(event) && keyboardAction(event, prefRef.current.shortcuts, 'library') === 'treeRename' &&
+          !(currentTable(resumed.editor.state) && keyboardAction(event, prefRef.current.shortcuts, 'table')) &&
+          !document.querySelector('dialog[open]')) {
+        const item = latestTree.current.find(node => node.id === resumed.id)
+        if (item) {
+          event.preventDefault()
+          event.stopPropagation()
+          if (!event.repeat) renameItem(item)
+          return
+        }
+      }
       if (action === 'toggleNightMode' && !document.querySelector('dialog[open]')) {
         event.preventDefault()
         event.stopPropagation()
@@ -998,19 +1050,25 @@ export function App({ api }: { api: DesktopAPI }) {
     else delete next[id]
     prefer({ expandedYoutubeCards: next })
   }
-  function rememberView(current: PageSession | null) {
+  function rememberView(current: PageSession | null, onClose = false) {
     const prefs = prefRef.current
     const area = paperScroll.current
-    if (!current || current !== navigationTab.current || current.editor.isDestroyed || !prefs?.rememberReadingPosition || !area?.contains(current.editor.view.dom)) return
+    if (!current || current.editor.isDestroyed || !area?.contains(current.editor.view.dom)) return
+    const persist = current === navigationTab.current && prefs?.rememberReadingPosition
+    if (!persist && !onClose) return
     // The note's scroll range temporarily shrinks behind a fullscreen preview.
     if (area.contains(document.fullscreenElement) || area.querySelector('[data-pdf-expanded]')) return
     const position = captureReadingPosition(area, current.editor.view, current.writer.savedRevision)
+    // A cancelled close must also restore a split pane or a note with
+    // reading history disabled, without saving it in preferences.
+    if (onClose) closingReading.current = position
+    if (!persist) return
     const saved = prefs.readingPositions[current.id]
     if (saved?.top === position.top && saved.left === position.left &&
         saved.anchor?.pos === position.anchor?.pos && saved.anchor?.offset === position.anchor?.offset &&
         saved.anchor?.revision === position.anchor?.revision) return
     const positions = { ...prefs.readingPositions }
-    if (position.top || position.left) positions[current.id] = position
+    if (position.top || position.left || position.anchor) positions[current.id] = position
     else if (saved) delete positions[current.id]
     else return
     prefer({ readingPositions: positions })
@@ -1096,8 +1154,12 @@ export function App({ api }: { api: DesktopAPI }) {
     function editSize(event: Event) {
       showForm({ type: 'objectSize', pageId: session!.id, cards: (event as CustomEvent<MediaOccurrence[]>).detail })
     }
-    function editYoutubeStart(event: Event) {
-      showForm({ type: 'youtubeStart', pageId: session!.id, card: (event as CustomEvent<MediaOccurrence>).detail })
+    function editYoutubeCard(event: Event) {
+      const card = (event as CustomEvent<MediaOccurrence & { lookup?: boolean }>).detail
+      if (event.type === 'edit-youtube-title') {
+        const lookup = card.lookup ? api.fetchYoutubeTitle(card.node.attrs.videoId).catch(() => null) : undefined
+        showForm({ type: 'youtubeTitle', pageId: session!.id, card, lookup })
+      } else showForm({ type: 'youtubeStart', pageId: session!.id, card })
     }
     function mediaOptions(event: Event) {
       const { bookmark, mediaElement } = contextLinks(session!, event.target)
@@ -1115,13 +1177,15 @@ export function App({ api }: { api: DesktopAPI }) {
     root.addEventListener('media-options', mediaOptions)
     root.addEventListener('edit-media-bookmarks', editBookmarks)
     root.addEventListener('edit-object-size', editSize)
-    root.addEventListener('edit-youtube-start', editYoutubeStart)
+    root.addEventListener('edit-youtube-start', editYoutubeCard)
+    root.addEventListener('edit-youtube-title', editYoutubeCard)
     return () => {
       root.removeEventListener('precision-mark', precisionMark)
       root.removeEventListener('media-options', mediaOptions)
       root.removeEventListener('edit-media-bookmarks', editBookmarks)
       root.removeEventListener('edit-object-size', editSize)
-      root.removeEventListener('edit-youtube-start', editYoutubeStart)
+      root.removeEventListener('edit-youtube-start', editYoutubeCard)
+      root.removeEventListener('edit-youtube-title', editYoutubeCard)
     }
   }, [session])
   useLayoutEffect(() => {
@@ -1458,14 +1522,16 @@ export function App({ api }: { api: DesktopAPI }) {
         includeListDescendants,
         onIndentLimit,
         listFormat: () => prefRef.current?.listFormat ?? STANDARD_LIST_FORMAT,
+        pageFont: () => prefRef.current?.fontFamily ?? 'Inter',
         listMarkersByLevel: () => prefRef.current?.listMarkersByLevel ?? true,
         autoRenumberFollowing: () => prefRef.current?.autoRenumberFollowing ?? true,
+        leadingSpacePreferences: () => prefRef.current ?? undefined,
         markdownTyping: () => {
           const prefs = prefRef.current
           return prefs ? { ...prefs.markdownTyping, trimSpaces: prefs.markdownTrimSpaces } : undefined
         },
         getHighlightColor: () => prefRef.current?.lastHighlight,
-        showHeadingFoldControls: prefRef.current?.showHeadingFoldControls,
+        foldPreferences: () => prefRef.current ?? undefined,
         mediaPreferences: () => ({ ...prefRef.current!, ...embedPreferences(prefRef.current!, id) }),
         editWebsiteLink: (pos, visitedUrl) => {
           const tab = active.current
@@ -1667,30 +1733,13 @@ export function App({ api }: { api: DesktopAPI }) {
       saveStates.current.delete(id)
     }
   }
-  const openPage = async (
-    id: string | null,
-    tree: TreeItem[],
-    options: {
-      storedCopy?: boolean
-      notebook?: string
-      /** Only user visits count towards the history of recently opened notes. */
-      recordVisit?: boolean
-      newTab?: boolean
-      historyTarget?: { index: number; occupant?: string }
-      tabIds?: string[]
-      closed?: string[]
-      focusEditor?: boolean
-      resumeEditingFrom?: Element | null
-      search?: SearchTarget
-      occurrence?: LibraryOccurrence
-      mediaTarget?: OpenMediaTarget
-      pdf?: PdfDestination
-      anchor?: LibraryAnchor
-      fromLinkAt?: number
-      returnTo?: LinkVisit
-    } = {},
-  ) => {
+  function openPage(id: string | null, tree: TreeItem[], options: OpenPageOptions = {}) {
     const old = navigationTab.current
+    // Include the initial flush when a split pane has focus.
+    const finishSwitch = old && old.id !== id ? old.playback.beginTabSwitch() : undefined
+    return loadPage(old, id, tree, options).finally(finishSwitch)
+  }
+  async function loadPage(old: PageSession | null, id: string | null, tree: TreeItem[], options: OpenPageOptions) {
     const origin = active.current
     if (origin !== old) {
       if (!options.storedCopy) await flush()
@@ -1713,17 +1762,20 @@ export function App({ api }: { api: DesktopAPI }) {
       setNavigation(pageHistory.current.snapshot())
       discardClosedSessions(ids)
     }
-    function shouldFocusEditor(tab: PageSession) {
+    function prepareEditorFocus(tab: PageSession) {
+      resumedFromTree.current = null
       if (options.focusEditor) return true
       // The user may have moved to another row while the page was loading.
       if (!options.resumeEditingFrom || document.activeElement !== options.resumeEditingFrom) return false
       const { state } = tab.editor
       const { selection } = state
-      if (selection instanceof TextSelection && selection.$cursor)
-        return tab.hadEditorFocus && !pickedLinePositions(state).length
       // Disjoint ranges can contain only images, and cells can contain text.
-      return selection.from !== selection.to && !(selection instanceof NodeSelection || selection instanceof CellSelection) &&
-        hasSelectedLines(state)
+      const resume = selection instanceof TextSelection && selection.$cursor
+        ? tab.hadEditorFocus && !pickedLinePositions(state).length
+        : selection.from !== selection.to && !(selection instanceof NodeSelection || selection instanceof CellSelection) &&
+          hasSelectedLines(state)
+      if (resume) resumedFromTree.current = tab
+      return resume
     }
     if (id && id === active.current?.id) {
       await rememberPage(tree, id, pagePrefs)
@@ -1733,7 +1785,7 @@ export function App({ api }: { api: DesktopAPI }) {
         rememberLinkVisit(origin ?? active.current, id, options.fromLinkAt)
       if (options.anchor) jumpToAnchor(active.current, options.anchor, pos)
       if (options.returnTo) restoreLinkVisit(active.current, options.returnTo)
-      if (shouldFocusEditor(active.current)) focusSelection(active.current.editor.view)
+      if (prepareEditorFocus(active.current)) focusSelection(active.current.editor.view)
       if (options.pdf) showPdfTarget(active.current, options.pdf)
       if (options.mediaTarget) {
         stopReadingAlignment.current?.()
@@ -1782,7 +1834,7 @@ export function App({ api }: { api: DesktopAPI }) {
       active.current = next
       if (old && hasPanel(old.id)) old.editor.setEditable(!old.readOnly, false)
       next?.setReadOnly(isReadOnly(next.id))
-      focusEditorOnMount.current = !!next && shouldFocusEditor(next)
+      focusEditorOnMount.current = !!next && prepareEditorFocus(next)
       searchOnMount.current = options.search
       mediaOnMount.current = options.mediaTarget
       pdfOnMount.current = options.pdf
@@ -1827,20 +1879,20 @@ export function App({ api }: { api: DesktopAPI }) {
   }
   // EditorContent recreates the card's node view on mount. An event sent to
   // the detached editor just after setSession would miss its reader entirely.
-  function showPdfTarget(tab: PageSession, dest: PdfDestination) {
+  function showPdfTarget(tab: PageSession, dest: PdfTarget) {
     if (tab.editor.isDestroyed) return
     stopReadingAlignment.current?.()
     pdfVisit.current?.abort()
     pdfVisit.current = new AbortController()
     const { signal } = pdfVisit.current
-    const src = '../assets/' + dest.file + '.pdf'
+    const { src, documentId } = dest.ref
     const detail = { id: dest.mark, page: dest.page, signal }
     const view = tab.editor.view
     let found: number | undefined
     view.state.doc.descendants((node, pos) => {
       if (found !== undefined) return false
       if (node.type.name === 'documentFile' && node.attrs.src === src &&
-          attachmentId(src, node.attrs.documentId) === dest.reading) found = pos
+          attachmentId(src, node.attrs.documentId) === documentId) found = pos
     })
     if (found !== undefined) {
       revealHeadingPosition(view, found)
@@ -1851,11 +1903,11 @@ export function App({ api }: { api: DesktopAPI }) {
         return
       }
     }
-    // A reference may come from a property, or outlive the source card.
-    const ref = { src, name: 'PDF', documentId: dest.reading }
-    void Promise.all([import('./pdf-reference'), api.attachmentDocument(ref)])
-      .then(([{ openPdfReference }, state]) => {
-        if (!signal.aborted && active.current === tab) return openPdfReference(api, { ...ref, name: state.name }, detail)
+    // Only a verified file property has no inline reader of its own.
+    if (!dest.property) return notify(missingPdfReading())
+    void import('./pdf-reference')
+      .then(({ openPdfReference }) => {
+        if (!signal.aborted && active.current === tab) return openPdfReference(api, dest.ref, detail)
       }).catch(notify)
   }
   const visitPdf = useEffectEvent((href: string, pos?: number) => {
@@ -1864,17 +1916,30 @@ export function App({ api }: { api: DesktopAPI }) {
     enqueueAction(async () => {
       if (prefRef.current?.previewPdf === false) throw Error(t('A leitura deste formato na nota está desativada nas preferências.'))
       const current = active.current
-      if (!current) return
-      if (dest.origin === current.id || !latestTree.current.some(i => i.kind === 'page' && i.id === dest.origin))
-        return showPdfTarget(current, dest)
+      const workspace = pdfWorkspace()
+      if (!current || !workspace) return
       const fromLinkAt = pos ?? current.editor.state.selection.from
-      const pane = visiblePanel(dest.origin)
-      if (pane && navigationTab.current?.id !== dest.origin) {
-        rememberLinkVisit(current, dest.origin, fromLinkAt)
-        flushSync(() => focusPane(pane.tab))
-        return showPdfTarget(pane.tab, dest)
+      let location = await workspace.locate(dest)
+      let page = location.pages.find(p => p.id === dest.origin)
+      if (!page && location.pages.length === 1) page = location.pages[0]
+      if (!page) {
+        const { choosePdfDestination } = await import('./pdf-reference')
+        const id = await choosePdfDestination(latestTree.current, location.pages.map(p => p.id))
+        if (!id) return
+        location = await workspace.locate(dest)
+        page = location.pages.find(p => p.id === id)
+        if (!page) throw Error(missingPdfReading())
       }
-      await openPage(dest.origin, latestTree.current, { newTab: true, fromLinkAt, pdf: dest })
+      if (current !== active.current || workspace !== pdfWorkspace()) return
+      const pdf = { ref: location.ref, property: page.property, mark: dest.mark, page: location.mark.page }
+      if (page.id === current.id) return showPdfTarget(current, pdf)
+      const pane = visiblePanel(page.id)
+      if (pane && navigationTab.current?.id !== page.id) {
+        rememberLinkVisit(current, page.id, fromLinkAt)
+        flushSync(() => focusPane(pane.tab))
+        return showPdfTarget(pane.tab, pdf)
+      }
+      await openPage(page.id, latestTree.current, { newTab: true, fromLinkAt, pdf })
     })
   })
   async function leavePdfReader() {
@@ -1889,7 +1954,10 @@ export function App({ api }: { api: DesktopAPI }) {
     stopReadingAlignment.current?.()
     stopReadingAlignment.current = selectLinkOccurrence(tab, row, paperScroll.current)
   }
-  const followPdfCitation = useEffectEvent((row: LibraryOccurrence) => enqueueAction(async () => {
+  const followPdfCitation = useEffectEvent((row: LibraryOccurrence, rows: LibraryOccurrence[]) => enqueueAction(async () => {
+    const matches = rows.filter(r => r.pageId === row.pageId)
+    if (!matches.length || !resolveOccurrence(matches, row, matches[0].revision))
+      throw Error(t('Esta ocorrência foi alterada. Consulte os links novamente.'))
     pdfVisit.current?.abort()
     await leavePdfReader()
     const pane = visiblePanel(row.pageId)
@@ -2217,20 +2285,24 @@ export function App({ api }: { api: DesktopAPI }) {
       followPage(id)
     })
   }
-  function revealTab(id: string, focus: 'focusRow' | 'keepEditorFocus' = 'focusRow') {
+  function showInTree(ids: readonly string[], focus: 'focusRow' | 'keepEditorFocus' = 'focusRow') {
     enqueueAction(async () => {
       await newPageName.current?.commit()
+      // Another action can move or remove a row while its notice is visible.
       const tree = latestTree.current
+      const valid = ids.length > 1 ? new Set(tree.map(node => node.id)) : null
+      const group = ids.filter(id => !valid || valid.has(id))
+      const id = group[0]
       const item = tree.find(node => node.id === id)
       if (!item) return
       if (focus === 'keepEditorFocus') {
         // The first click may have failed to activate the tab. Don't reveal a different note.
         if (navigationTab.current?.id !== id) return
         if (prefRef.current?.panelCollapsed) zoomAnchor.current = captureZoomAnchor(paperScroll.current)
-      }
-      revealInTree(tree, item, focus)
+      } else setFavoriteLocation(null)
+      revealInTree(tree, item, focus, group.length > 1 ? new Set(group) : undefined)
       if (focus === 'keepEditorFocus') followPage(id)
-      else setSelected([id])
+      else setSelected(group)
     })
   }
   useLayoutEffect(() => {
@@ -2625,13 +2697,27 @@ export function App({ api }: { api: DesktopAPI }) {
     window.addEventListener('pagehide', checkpoint)
     document.addEventListener('visibilitychange', onVisibility)
     const offSuspend = api?.onSuspend(checkpoint)
+    async function flushPlayback(reason?: 'backup') {
+      const tabs = [...sessions.current.values()].map(tab => tab.flushVideoPositions(reason))
+      const saved = await Promise.all([flushPropertyPlayback(), ...tabs])
+      return !saved.includes(false)
+    }
+    const offBackup = api?.onBeforeBackup(() => flushPlayback('backup'))
     let closing: symbol | undefined
     function resumeEditing() {
       if (!closing) return
       closing = undefined
-      active.current?.setPlaybackActive(true)
+      const saved = closingReading.current
+      closingReading.current = undefined
+      const current = active.current
+      current?.setPlaybackActive(true)
       for (const tab of displayedViews()) tab.editor.setEditable(!tab.readOnly, false)
       locked.current = false
+      const area = paperScroll.current
+      if (saved && current && area?.contains(current.editor.view.dom)) {
+        stopReadingAlignment.current?.()
+        stopReadingAlignment.current = restoreReadingPosition(area, current.editor.view, current.writer.savedRevision, saved)
+      }
     }
     const off = api?.onCloseRequest(async () => {
       if (locked.current || savingFootnotes.current || pendingLinkEdits.current || tagLibrary.pending.current || headers.pending.current) {
@@ -2646,11 +2732,11 @@ export function App({ api }: { api: DesktopAPI }) {
       try {
         await flushNotes()
         if (closing !== attempt) return false
-        rememberView(active.current)
+        rememberView(active.current, true)
         active.current?.setPlaybackActive(false)
         // Include any objects whose insertion finishes during shutdown.
         await flush()
-        await Promise.all([flushPropertyPlayback(), ...[...sessions.current.values()].map(tab => tab.flushVideoPositions())])
+        await flushPlayback()
         await Promise.all([...sessions.current.values()].map(tab => tab.flushHeadingFolds()))
         await favoriteWrites.current
         try {
@@ -2674,6 +2760,7 @@ export function App({ api }: { api: DesktopAPI }) {
       disposed = true
       off?.()
       offSuspend?.()
+      offBackup?.()
       window.removeEventListener('blur', checkpoint)
       window.removeEventListener('pagehide', checkpoint)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -2737,7 +2824,9 @@ export function App({ api }: { api: DesktopAPI }) {
       let timer: ReturnType<typeof setTimeout> | undefined
       const save = () => {
         clearTimeout(timer)
-        if (active.current === session) rememberView(session)
+        // Removing thumbnails on close shortens the note. Neither the
+        // debounced scroll event nor pagehide should save that layout.
+        if (!closingReading.current && active.current === session) rememberView(session)
       }
       const schedule = () => {
         clearTimeout(timer)
@@ -2849,19 +2938,24 @@ export function App({ api }: { api: DesktopAPI }) {
       t('Estrutura importada. Itens criados: {0}. Itens já existentes: {1}.', result.created, result.reused),
     )
   }
-  async function move(ids: string[], parent: string | null, index: number) {
+  async function move(roots: TreeItem[], parent: string | null, index: number, dropMode?: DropMode) {
     const before = latestTree.current
+    const ids = roots.map(node => node.id)
     await api.moveMany(ids, parent, index)
-    const roots = new Set(ids)
-    const relocated = before.filter(node => roots.has(node.id) && node.parentId !== parent)
-    if (relocated.length && prefRef.current?.showActionNotices) {
-      const counts = countLibrarySelection(before, new Set(relocated.map(node => node.id)))
-      const destination = parent ? t('para “{0}”', notebookPath(before, trail(before, parent))) : t('para a raiz da biblioteca')
-      notifyLibraryAction({ tone: 'move', message: libraryActionMessage(counts, 'move', destination) })
+    // A drag also offers to reveal items reordered within their original notebook.
+    const moved = dropMode ? ids : roots.filter(node => node.parentId !== parent).map(node => node.id)
+    if (moved.length && prefRef.current?.showActionNotices) {
+      const counts = countLibrarySelection(before, new Set(moved))
+      const path = parent && notebookPath(before, trail(before, parent))
+      const destination = !path ? t('para a raiz da biblioteca')
+        : dropMode === 'inside' ? t('para o fim de “{0}”', path) : t('para “{0}”', path)
+      notifyLibraryAction({
+        tone: 'move', dropIds: dropMode ? ids : undefined, message: libraryActionMessage(counts, 'move', destination),
+      })
     }
     await refreshLibrary()
   }
-  async function requestMove(ids: string[], parent: string | null, index: number) {
+  async function requestMove(ids: string[], parent: string | null, index: number, dropMode?: DropMode) {
     const tree = latestTree.current
     const invalid = validateMoveMany(tree, ids, parent)
     if (invalid) throw Error(invalid)
@@ -2874,10 +2968,10 @@ export function App({ api }: { api: DesktopAPI }) {
     }
     if (ids.length > 1 && prefRef.current?.confirmMoveMultiple) {
       const coveredCount = ids.length - roots.length
-      showForm({ type: 'confirmMove', targets: roots, parent, index, coveredCount, reorder })
+      showForm({ type: 'confirmMove', targets: roots, parent, index, coveredCount, reorder, dropMode })
       return
     }
-    await move(roots.map((node) => node.id), parent, index)
+    await move(roots, parent, index, dropMode)
     setForm(null)
   }
   async function stepSiblings(ids: string[], direction: SiblingDirection) {
@@ -3095,7 +3189,7 @@ export function App({ api }: { api: DesktopAPI }) {
       )
     }
   }
-  async function submit(form: Form, { term, videoTitle, preferences }: DialogValues) {
+  async function submit(form: Form, { term, videoTitle, videoTitleRequested, preferences }: DialogValues) {
     await exclusive(async () => {
       if (form.type === 'createNotebook') {
         await flush()
@@ -3118,7 +3212,7 @@ export function App({ api }: { api: DesktopAPI }) {
           siblings(items, term || null).filter((node) => !ids.includes(node.id)).length,
         )
       } else if (form.type === 'confirmMove') {
-        await move(form.targets.map((node) => node.id), form.parent, form.index)
+        await move(form.targets, form.parent, form.index, form.dropMode)
       } else if (form.type === 'confirmStep') {
         await stepSiblings(form.targets.map(node => node.id), form.direction)
       } else if (form.type === 'preferences') {
@@ -3141,14 +3235,10 @@ export function App({ api }: { api: DesktopAPI }) {
         const source = term.trim()
         const videoId = youtubeId(source)
         if (!videoId) throw Error(t('Informe um link válido de vídeo do YouTube.'))
-        editor
-          .chain()
-          .focus()
-          .insertContent({
-            type: 'youtubeCard',
-            attrs: youtubeCardAttrs(videoId, source, videoTitle.trim() || t('Vídeo do YouTube')),
-          })
-          .run()
+        const title = videoTitle.trim()
+        const attrs = youtubeCardAttrs(videoId, source, title || t('Vídeo do YouTube'))
+        const card = youtubeLinkCard(editor.schema, attrs, !title && !videoTitleRequested)
+        editor.chain().focus().insertContent(card).setMeta('insertYoutubeLink', true).run()
       }
       setForm(null)
     }, true)
@@ -3218,6 +3308,12 @@ export function App({ api }: { api: DesktopAPI }) {
       const pos = attachmentPosition.current!
       return pos > heading.pos && pos < heading.pos + editor.state.doc.nodeAt(heading.pos)!.nodeSize
     })
+  const subheadings = contextHeading && editor && subheadingFolds(editor.state, contextHeading.pos)
+  function foldSubheadings(collapse: boolean) {
+    if (!contextHeading || !editor || editor.isDestroyed) return
+    setSubheadingFolds(editor.view, contextHeading.pos, collapse)
+    focusSelection(editor.view)
+  }
   const mediaMenu = menu?.name === 'Opções da nota' || menu?.name === 'Exibição da mídia'
   const tableMenu = menu?.name === 'Opções da tabela' || (menu?.name === 'Opções da nota' && editor?.isActive('table'))
   const pasteBackLabel = menu?.tableTrigger ? t('Voltar à tabela') : t('Voltar à nota')
@@ -3348,6 +3444,7 @@ export function App({ api }: { api: DesktopAPI }) {
     add(<Puzzle />, t('Comandos de plugins'), t('Ferramentas'), () => showForm({ type: 'pluginCommands' }), 'pluginCommands')
     add(<Puzzle />, t('Gerenciar plugins'), t('Preferências'), () => showForm({ type: 'preferences', pluginsOpen: true }), undefined, t('extensões instalar'))
     add(<Link />, t('Revisar links'), t('Ferramentas'), () => showForm({ type: 'linkReview' }), undefined, t('vínculos quebrados pendentes'))
+    add(<SquarePlay />, t('Buscar títulos do YouTube'), t('Ferramentas'), () => showForm({ type: 'youtubeTitleBatch' }), undefined, 'Shorts')
     add(<Search />, t('Notas órfãs'), t('Ferramentas'), () => showForm({ type: 'orphanNotes' }), undefined, t('sem links'))
     add(<Replace />, t('Localizar e aplicar'), t('Busca'), () => openFindApply(), 'findApply', 'substituir')
     add(<LibraryBig />, t('Alternar biblioteca'), t('Arquivo'), () => libraries.picker())
@@ -3544,6 +3641,20 @@ export function App({ api }: { api: DesktopAPI }) {
   const outlineTableItem = outlineTable && session && <MenuItem label={t('Converter em tabela…')} icon={<Table2 />}
     disabled={!outlineTable.source} title={outlineTable.error}
     onClick={() => outlineTable.source && showForm({ type: 'outlineTable', pageId: session.id, source: outlineTable.source })} />
+  const foldAction = editor?.isEditable && (menu?.name === 'Editar' || menu?.name === 'Opções da nota')
+    ? paragraphFoldAction(editor.state) : null
+  const removeFold = foldAction === 'remove'
+  const foldDisabled = !removeFold && !prefs.showListFoldControls
+  const paragraphFoldItem = (menu?.name === 'Editar' || foldAction !== null) && choice(
+    removeFold ? t('Remover recolhimento do trecho') : t('Tornar trecho recolhível'),
+    () => {
+      if (!editor?.isEditable || paragraphFoldAction(editor.state) !== foldAction) return
+      if (applyParagraphFold(editor.view)) editor.view.focus()
+    },
+    removeFold ? <ChevronsUpDown /> : <ChevronsDownUp />, undefined, !foldAction || foldDisabled,
+    foldDisabled ? t('Ative “Expandir ou recolher listas e trechos” em Preferências.')
+      : !foldAction ? t('Selecione dois ou mais parágrafos comuns consecutivos.') : undefined,
+  )
   const insertMathItem = prefs.enableMath && <MenuItem label={t('Inserir fórmula…')} icon={<Sigma aria-hidden="true" />}
     shortcut={keyHint('insertMath')} disabled={!editor?.isEditable || !mathDraft(editor.state)} onClick={() => showMath()} />
   const insertFootnoteItem = prefs.enableFootnotes && <MenuItem label={t('Inserir nota de rodapé…')} icon={<FootnoteIcon aria-hidden="true" />}
@@ -3562,6 +3673,7 @@ export function App({ api }: { api: DesktopAPI }) {
       data-table-expand-buttons={prefs.showTableExpandButtons}
       data-auto-hide-library-scrollbars={prefs.autoHideLibraryScrollbars}
       data-auto-hide-horizontal-scrollbars={prefs.autoHideHorizontalScrollbars}
+      onPointerDownCapture={() => { resumedFromTree.current = null }}
       onKeyDown={event => {
         const target = event.target
         if (!event.defaultPrevented && target instanceof HTMLElement &&
@@ -3701,7 +3813,7 @@ export function App({ api }: { api: DesktopAPI }) {
                 location={favoriteLocation} close={() => setFavoriteLocation(null)}
                 change={updateFavorites}
                 openItem={openLibraryItem} openPages={openPageTabs}
-                revealItem={id => { setFavoriteLocation(null); revealTab(id) }}
+                revealItem={id => showInTree([id])}
                 pasteTargets={() => api.readFavoriteTargets()} notify={notify} />}
               setRecentOptions={prefer}
               selectRange={setSelected}
@@ -3785,7 +3897,7 @@ export function App({ api }: { api: DesktopAPI }) {
                 colors: prefs.splitColors, glyphs: prefs.splitGlyphs }}
               onShowInFolder={id => showInFolder(noteLink(id))}
               media={{ sessions: sessions.current, open: pageId => showForm({ type: 'openMedia', pageId }), ocr: noteOcr }}
-              select={selectTab} onCloseTabs={closeTabs} onReopen={reopenTab} onReveal={revealTab} onRename={renameItem}
+              select={selectTab} onCloseTabs={closeTabs} onReopen={reopenTab} onReveal={(id, focus) => showInTree([id], focus)} onRename={renameItem}
               tabGroupBasis={prefs.tabGroupBasis} colorTabGroups={prefs.colorTabGroups}
               tabCountMode={prefs.showTabCount ? prefs.tabCountMode : 'hidden'} onTabCountMode={setTabCountMode}
               onOrganize={organizeTabs} onToggleTabColors={toggleTabColors}
@@ -3962,8 +4074,10 @@ export function App({ api }: { api: DesktopAPI }) {
                         event.stopPropagation()
                         const at = { x: event.clientX, y: event.clientY }
                         const { view } = editor
+                        const markerHead = clickedMarker(event.nativeEvent)
                         contextCopyTarget.current = copyTargetAt(view, event.target)
-                        attachmentPosition.current = view.posAtCoords({ left: at.x, top: at.y })?.pos ?? view.state.selection.head
+                        attachmentPosition.current = markerHead ? view.posAtDOM(markerHead, 0)
+                          : view.posAtCoords({ left: at.x, top: at.y })?.pos ?? view.state.selection.head
                         setMenu({ name: 'Opções da nota', at, ...contextLinks(tab, event.target) })
                         return
                       }
@@ -4000,7 +4114,8 @@ export function App({ api }: { api: DesktopAPI }) {
                       event.stopPropagation()
                       if (card && !inSelection && !editor.state.selection.eq(card))
                         editor.view.dispatch(editor.state.tr.setSelection(card))
-                      attachmentPosition.current = card?.from ?? editor.state.selection.head
+                      attachmentPosition.current = card?.from ??
+                        editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? editor.state.selection.head
                       setMenu({ name: 'Opções da nota', at: { x: event.clientX, y: event.clientY },
                         ...contextLinks(tab, event.target) })
                     }}
@@ -4034,6 +4149,9 @@ export function App({ api }: { api: DesktopAPI }) {
                       setMenu({ name: 'Opções da nota', at, marker: at.marker, tableReference, ...links })
                     }}
                     onPointerDownCapture={() => { restoreCaretOnFocus.current = false }}
+                    onBlurCapture={() => { resumedFromTree.current = null }}
+                    onInputCapture={() => { resumedFromTree.current = null }}
+                    onCompositionStartCapture={() => { resumedFromTree.current = null }}
                     onFocusCapture={(event) => {
                       if (restoreCaretOnFocus.current && event.target === editor.view.dom) {
                         // A freshly remounted contenteditable can receive keyboard
@@ -4116,6 +4234,12 @@ export function App({ api }: { api: DesktopAPI }) {
           focusVisible={menu.expansion || menu.math || menu.name === 'Opções da nota' || menu.name === 'Tabelas selecionadas' ? !!menu.keyboard : undefined}
           keepMarkerSelection={!!menu.moveTarget || mediaMenu || menu.name === 'Editar' || colorMenu || menu.name === 'Colar tabela' || menu.name === 'Opções de colagem' || menu.name === 'Tabelas selecionadas'}
           focusFirst={!!bookmark || !!menu.math || !!menu.moveTarget || !!menu.expansion || colorMenu || ['Arquivo', 'Editar', 'item', 'Nota de rodapé', 'Colar tabela', 'Opções de colagem', 'Opções da tabela', 'Tabelas selecionadas', 'Opções da nota recente', 'Opções dos Favoritos', 'Encontrar nos Favoritos', 'Expandir ou recolher títulos'].includes(menu.name) || mediaMenu}>
+          {contextHeading && <h3>{t('Título {0}', contextHeading.level)}</h3>}
+          {subheadings && <>
+            {choice(t('Expandir subtítulos'), () => foldSubheadings(false), <ChevronsUpDown />, undefined, !subheadings.canExpand)}
+            {choice(t('Recolher subtítulos'), () => foldSubheadings(true), <ChevronsDownUp />, undefined, !subheadings.canCollapse)}
+            <hr />
+          </>}
           {menu.name === 'Opções da nota' && card && <StorageIndicator summary {...mediaReference(card.node)} />}
           {menu.math && editor && <MathMenu draft={menu.math} readOnly={readOnly || !prefs.enableMath}
             activate={action => {
@@ -4276,6 +4400,8 @@ export function App({ api }: { api: DesktopAPI }) {
             }, <SquarePlay />)}
             {editor.isEditable && choice(t('Editar início…'),
               () => showForm({ type: 'youtubeStart', pageId: session.id, card }), <Pencil />)}
+            {editor.isEditable && choice(t('Editar título…'),
+              () => showForm({ type: 'youtubeTitle', pageId: session.id, card }), <Pencil />)}
           </>}
           {menu.name === 'Opções da nota' && editor && preview && choice(
             preview.pdf ? t('Exibir documento na nota') : t('Abrir site na nota'),
@@ -4366,6 +4492,7 @@ export function App({ api }: { api: DesktopAPI }) {
           {menu.name === 'Opções da nota' && editor?.isEditable && <>
             {!tableMenu && !hasSelection(editor.state) && choice(t('Inserir tabela…'), showTableDialog, <Table2 />)}
             {outlineTableItem}
+            {paragraphFoldItem}
             {!tableMenu && <TaskCheckboxAction editor={editor} close={() => setMenu(null)} />}
           </>}
           {menu.name === 'Opções da nota' && editor?.isEditable && !contextLink && !mediaItems.length &&
@@ -4493,6 +4620,7 @@ export function App({ api }: { api: DesktopAPI }) {
               )}
               {organizeLinesItem}
               {outlineTableItem}
+              {paragraphFoldItem}
               {choice(t('Apagar linhas em branco…'), () => setFormatOperation({ kind: 'blankLines' }), <Eraser />,
                 undefined, busy || !items.some(item => item.kind === 'page'))}
               {insertMathItem}
@@ -4540,16 +4668,16 @@ export function App({ api }: { api: DesktopAPI }) {
           )}
           {menu.name === 'Expandir ou recolher títulos' && prefs.showHeadingFoldControls && editor && <>
             {choice(t('Expandir todas as seções'), () => {
-              restoreHeadingFolds(editor.view, [])
+              restoreHeadingFolds(editor.view, closedNonHeadingFolds(editor.state))
               editor.view.focus()
-            }, undefined, undefined, !readHeadingFolds(editor.state).length)}
+            }, undefined, undefined, readHeadingFolds(editor.state).length === closedNonHeadingFolds(editor.state).length)}
             <hr />
             {[1, 2, 3, 4, 5, 6].map(level => {
               const positions = headingSectionsFromLevel(editor.state, level)
               return <MenuItem key={level} label={t('Recolher a partir de H') + level} disabled={!positions.length}
                 onClick={() => {
                   setMenu(null)
-                  restoreHeadingFolds(editor.view, positions)
+                  restoreHeadingFolds(editor.view, [...closedNonHeadingFolds(editor.state), ...positions])
                   editor.view.focus()
                 }} />
             })}
@@ -4564,6 +4692,7 @@ export function App({ api }: { api: DesktopAPI }) {
                 undefined,
                 !editor?.isEditable,
               )}
+              {choice(t('Buscar títulos do YouTube…'), () => showForm({ type: 'youtubeTitleBatch' }), <SquarePlay />)}
               {choice(t('Revisar links…'), () => showForm({ type: 'linkReview' }), <Link />)}
               {choice(t('Adicionar tag…'), () => showForm({ type: 'tagEntry', pageId: session!.id }), <TagGlyph />, keyHint('addTag'), !session || readOnly)}
               {choice(t('Gerenciar tags…'), () => showForm({ type: 'tagManager' }), <TagGlyph />)}
@@ -4815,6 +4944,11 @@ export function App({ api }: { api: DesktopAPI }) {
           }} />
       ) : form?.type === 'youtubeStart' ? editor && session?.id === form.pageId && (
         <YoutubeStartDialog view={editor.view} card={form.card} close={closeEditorForm} />
+      ) : form?.type === 'youtubeTitle' ? editor && session?.id === form.pageId && (
+        <YoutubeTitleDialog api={api} view={editor.view} card={form.card} lookup={form.lookup} close={closeEditorForm} />
+      ) : form?.type === 'youtubeTitleBatch' ? (
+        <YoutubeTitleBatchDialog api={api} sessions={sessions.current} items={items} page={page} prefs={prefs}
+          exclusive={exclusive} result={setFormatResult} close={closeEditorForm} />
       ) : form?.type === 'previewLink' ? editor && session?.id === form.pageId && (
         <EditPreviewLinkDialog editor={editor} card={form.card} visitedUrl={form.visitedUrl} close={closeEditorForm} />
       ) : form?.type === 'pageEmbed' ? (
@@ -4939,6 +5073,7 @@ export function App({ api }: { api: DesktopAPI }) {
       ) : form && form.type !== 'link' && (
         <WorkspaceDialog
           settingsApi={api}
+          youtubeApi={api}
           ocrApi={api}
           backupSettings={<BackupPreference api={api} open={openBackups} />}
           removalReferences={form.type === 'delete' && <RemovalReferences api={api} items={items} targets={form.targets}

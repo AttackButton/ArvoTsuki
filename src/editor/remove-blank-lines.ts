@@ -4,6 +4,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { Mapping, StepMap } from '@tiptap/pm/transform'
 import { inlineLineBreaks } from './line-selection'
 import { branchOffset, isList, isMovableHead } from './list-depth'
+import { gutterMeasures } from './marker-gutter'
 import { relocate } from './relocate-outline'
 
 // Each gap includes the redundant separators. Keep the separator following
@@ -126,7 +127,7 @@ export function removeBlankLinesTransaction(state: EditorState): { tr: Transacti
       if (node.attrs.markerGutter && (head.type.name === 'paragraph' || head.type.name === 'heading')) {
         // A previously removed marker may have occupied more than one
         // standard step. Let the first continuation carry its measured width.
-        const attrs = { markerGutter: node.attrs.markerGutter, itemIndent: base - depth - 1, lineIndent: head.attrs.indent }
+        const attrs = { markerGutter: gutterMeasures(node.attrs.markerGutter), itemIndent: base - depth - 1, lineIndent: head.attrs.indent }
         if (head.attrs.indent) children[0] = head.type.create({ ...head.attrs, indent: 0 }, head.content, head.marks)
         const row = node.type.create(attrs, children)
         wrappers.appendMap(new StepMap([destination, 0, 1, destination + row.content.size, 0, 1]))

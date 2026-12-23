@@ -15,6 +15,8 @@ export interface LiveMedia {
   pos: number
   pause?(): void
   resume?(): void
+  /** A retry may reload the provider. Only offer it on the affected occurrence. */
+  retry?(): void
   /** Only an individual request may navigate back to resume this occurrence. */
   resumeInNote?: boolean
   close(): void
