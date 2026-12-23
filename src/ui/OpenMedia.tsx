@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { useMemo, useState } from 'react'
 import {
-  AudioLines, CirclePlay, FileText, Film, Globe, ImagePlay, ListVideo, Pause, Play, Search, X, SquarePlay,
+  AudioLines, CirclePlay, FileText, Film, Globe, ImagePlay, ListVideo, Pause, Play, RotateCw, Search, X, SquarePlay,
   type LucideIcon,
 } from 'lucide-react'
 import type { TreeItem } from '../shared/api'
@@ -14,6 +14,7 @@ import { useOpenItems, actionTargets, runMediaAction, type MediaCommand, type So
 import './open-media.css'
 
 type Filter = LiveKind | 'all' | 'playing' | 'paused'
+export type OpenMediaTarget = { element: HTMLElement; resume?: boolean }
 const types: Record<LiveKind, { label: string; icon: LucideIcon; name: string }> = {
   youtube: { label: 'YouTube', icon: SquarePlay, name: 'YouTube' },
   video: { label: t('Vídeos'), icon: Film, name: t('Vídeo') },
@@ -40,7 +41,7 @@ export function OpenMediaDialog({ items, activeId, pageId, close, go, ...sources
   activeId?: string
   pageId?: string
   close(): void
-  go(id: string, element: HTMLElement): void
+  go(id: string, target: OpenMediaTarget): void
 }) {
   const all = useOpenItems(sources)
   const media = pageId ? all.filter(item => item.pageId === pageId) : all
@@ -133,19 +134,24 @@ export function OpenMediaDialog({ items, activeId, pageId, close, go, ...sources
               const checked = chosen.has(item.element)
               const occurrence = totals.get(item.key)! > 1 ? (' ' + t('· {0}ª ocorrência', item.index)) : ''
               const detail = type.name + ' · ' + item.status + occurrence
-              const control = item.playing ? item.pause : item.resume
-              const command = item.playing ? t('Pausar') : t('Retomar')
+              const control = item.pause ?? (item.resumeInNote ?
+                () => go(id, { element: item.element, resume: true }) : item.resume)
+              const command = item.pause ? t('Pausar') : item.resumeInNote ? t('Retomar na nota:') : t('Retomar')
               return <div key={item.pos} className="open-media-row" data-checked={checked} data-playing={item.playing}>
                 <input type="checkbox" aria-label={t('Selecionar {0}', item.title)} aria-description={detail}
                   checked={checked} onChange={() => choose(item.element)} />
                 <button type="button" className="open-media-jump" aria-label={t('Ir para {0}', item.title)}
-                  aria-description={detail} title={t('Ir para {0}', item.title)} onClick={() => go(id, item.element)}>
+                  aria-description={detail} title={t('Ir para {0}', item.title)} onClick={() => go(id, { element: item.element })}>
                   <type.icon aria-hidden="true" />
                   <span><strong>{item.title}</strong><small>{detail}</small></span>
                 </button>
+                {item.retry && <button type="button" className="tool" aria-label={t('Tentar novamente') + ' ' + item.title}
+                  aria-description={detail} title={t('Tentar novamente')} onClick={item.retry}>
+                  <RotateCw />
+                </button>}
                 {control && <button type="button" className="tool" aria-label={command + ' ' + item.title}
-                  aria-description={detail} title={command} onClick={() => control()}>
-                  {item.playing ? <Pause /> : <Play />}
+                  aria-description={detail} title={item.resumeInNote ? command + ' ' + item.title : command} onClick={() => control()}>
+                  {item.pause ? <Pause /> : <Play />}
                 </button>}
                 <button type="button" className="tool" aria-label={t('Fechar {0}', item.title)} aria-description={detail}
                   title={item.kind === 'animation' ? t('Parar animação') : t('Fechar mídia')}

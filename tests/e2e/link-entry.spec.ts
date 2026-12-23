@@ -17,6 +17,7 @@ async function prepare(page: Page, markdown = 'Escreva aqui.') {
   return body
 }
 test('sugestões explícitas e em prosa respeitam Enter, Esc e o lote de destinos em ordem', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ linkSuggestionsProse: true }))
   const body = await prepare(page)
   const panel = popup(page)
   await page.keyboard.type('Estud')

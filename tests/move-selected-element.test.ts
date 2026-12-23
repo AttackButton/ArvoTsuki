@@ -54,6 +54,21 @@ it.each(['cells', 'node'])('move a tabela inteira via Alt+setas com seleção %s
   expect(editor.state.selection.eq(top.selection)).toBe(true)
 })
 
+it('mantém a seleção invertida da grade inteira ao criar espaço no fim da nota', () => {
+  open(grid)
+  selectGrid()
+  const before = editor.state
+  expect(moveLine(editor, 1)).toBe(true)
+  const { doc, selection } = editor.state
+  expect(doc.firstChild!.eq(editor.schema.nodes.paragraph.create())).toBe(true)
+  expect(doc.lastChild).toBe(before.doc.lastChild)
+  expect(selection).toBeInstanceOf(CellSelection)
+  expect((selection as CellSelection).$anchorCell.pos).toBeGreaterThan((selection as CellSelection).$headCell.pos)
+  expect(editor.commands.undo()).toBe(true)
+  expect(editor.state.doc.eq(before.doc)).toBe(true)
+  expect(editor.state.selection.eq(before.selection)).toBe(true)
+})
+
 it('move a tabela entre continuações no mesmo item e mantém a legenda e a numeração', () => {
   open('<ol start="6"><li><p>Legenda</p>' + grid + '<p>Descrição</p></li></ol>')
   selectGrid()

@@ -225,7 +225,7 @@ test('a caixa que substitui o número ocupa um passo e o número reaparece ao ap
   await expect(editor.getByRole('checkbox')).toHaveCount(1)
 })
 
-test('Shift+Home em uma linha quebrada pela largura não alcança o início do item', async ({ page }) => {
+test('Home e Shift+Home em uma linha quebrada pela largura não alcançam o início do item', async ({ page }) => {
   const text = 'Palavra '.repeat(80) + 'Fim'
   const editor = await openNote(page, '- ' + text)
   const item = editor.locator('li')
@@ -242,6 +242,17 @@ test('Shift+Home em uma linha quebrada pela largura não alcança o início do i
   await page.keyboard.press('Shift+ArrowLeft')
   await expect(item).not.toHaveClass(/text-marker-selected/)
   expect(await page.evaluate(() => getSelection()!.toString().length)).toBeGreaterThan(selected.length)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Home')
+  await expect.poll(() => page.evaluate(() => getSelection()?.anchorOffset)).toBe(text.length - selected.length)
+  await page.keyboard.press('Control+Shift+Home')
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe(text.slice(0, -selected.length))
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.type('X')
+  await expect(line).toHaveText('X' + text)
+  await page.keyboard.press('Control+z')
+  await expect(line).toHaveText(text)
 })
 
 test('Shift+Home e Shift+End não copiam a coluna herdada na continuação após Shift+Enter', async ({ page, app }) => {
@@ -258,4 +269,8 @@ test('Shift+Home e Shift+End não copiam a coluna herdada na continuação após
   await page.keyboard.press('Control+v')
   await expect(editor.locator(':scope > p > em')).toHaveText('Segunda')
   await expect(editor.locator('p').last()).not.toHaveAttribute('data-indent')
+  await editor.locator('li em').click()
+  await page.keyboard.press('Home')
+  await page.keyboard.insertText('Antes de ')
+  await expect(editor.locator('li p')).toHaveText('Primeira\nAntes de Segunda', { useInnerText: true })
 })

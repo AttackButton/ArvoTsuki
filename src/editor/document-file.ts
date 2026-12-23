@@ -17,10 +17,14 @@ import { figureSizeAttributes, mediaSizeHTML, readMediaSize } from './media-size
 import { addKeepCopyControl, type CopyControls } from './keep-copy-control'
 import './document-file.css'
 import { pdfCard } from './pdf-card'
+import type { PdfPoint } from './pdf-point'
+import type { PdfReturns } from './pdf-return'
+import type { openPDF } from './pdf-preview'
 import { pdfIcon } from './pdf-icon'
 import { updatePreviewSize } from './preview-size'
 
 export interface DocumentViewOptions extends CopyControls, Partial<Pick<DesktopAPI, 'projectInfo' | 'openMediaInDefaultApp' | 'showInFolder' | 'copyAttachmentPath'>> {
+  pdfReturns?: PdfReturns
   changeAttachmentFile?(pos: number, node: PMNode, action: Parameters<DesktopAPI['changeAttachmentFile']>[1]): Promise<void>
   attachmentDocument?: DesktopAPI['attachmentDocument']
   preferences(): Partial<Pick<Preferences, 'previewPdf' | 'previewMarkdown' | 'previewText' | 'previewAseprite' | 'pdfExpand'>>
@@ -97,8 +101,10 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
   preview.tabIndex = 0
   preview.setAttribute('aria-label', t('Prévia de {0}', name))
   let request: string | undefined
-  let disposePDF: (() => void) | undefined
+  let reader: ReturnType<typeof openPDF> | undefined
+  let pendingPoint: PdfPoint | undefined
   let loading: Promise<void> | undefined
+  const pdfReturns = format === 'pdf' ? options.pdfReturns : undefined
   const pdf = format === 'pdf' ? pdfCard(dom, controls, status, preview, action, original,
     attachmentReference(node), view, getPos, openPreview) : undefined
 
@@ -106,7 +112,9 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
     action.hidden = options!.preferences()[pref] === false
     if (action.hidden && request) collapse()
     const expanded = !!request
-    action.textContent = expanded ? t('Recolher documento') : t('Abrir {0} na nota', label)
+    const resume = pdfReturns?.get(node)
+    action.textContent = expanded ? t('Recolher documento') :
+      resume ? t('Retomar') + t(' · página {0}', resume.page) : t('Abrir {0} na nota', label)
     action.setAttribute('aria-label', action.textContent + ' · ' + name)
     action.setAttribute('aria-expanded', String(expanded))
     if (pdf) {
@@ -126,13 +134,18 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
     } : undefined)
   }
   function collapse() {
+    pdfReturns?.clear(node)
+    releaseReader()
+  }
+  function releaseReader() {
     pdf?.exit()
     const id = request
     request = undefined
     loading = undefined
     if (id) void options!.cancelRead?.(id).catch(() => {})
-    disposePDF?.()
-    disposePDF = undefined
+    reader?.destroy()
+    reader = undefined
+    pendingPoint = undefined
     preview.replaceChildren()
     status.textContent = ''
     refresh()
@@ -148,9 +161,13 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       if (data.format === 'pdf') {
         const { openPDF } = await import('./pdf-preview')
         if (request !== id) return
-        const pdf = openPDF(preview, data.bytes, readingFor(node, options!.attachmentDocument))
-        disposePDF = pdf.destroy
-        await pdf.ready
+        reader = openPDF(preview, data.bytes, readingFor(node, options!.attachmentDocument), {
+          resume: pdfReturns?.get(node),
+          onRead: point => pdfReturns?.set(node, point),
+        })
+        if (pendingPoint) reader.showPoint(pendingPoint)
+        pendingPoint = undefined
+        await reader.ready
       } else if (data.format === 'md') {
         const { renderMarkdownPreview } = await import('./markdown-preview')
         if (request !== id) return
@@ -170,8 +187,12 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       refresh()
     }
   }
-  function openPreview(usePreference = true): Promise<void> | undefined {
+  function openPreview(usePreference = true, point?: PdfPoint): Promise<void> | undefined {
     if (action.hidden) return
+    if (point) {
+      if (reader) reader.showPoint(point)
+      else pendingPoint = point
+    }
     if (!request) {
       loading = expand()
       if (usePreference && options!.preferences().pdfExpand) pdf?.fill()
@@ -194,6 +215,7 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       if (top && next.attrs.halfSize !== node.attrs.halfSize)
         preview.scrollTop = top * (next.attrs.halfSize ? .5 : 2)
       sizing?.update(next)
+      pdfReturns?.resize(node, next)
       node = next
       return true
     },
@@ -204,7 +226,7 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       dom.removeEventListener('open-preview', open)
       dom.removeEventListener('close-preview', collapse)
       dom.removeEventListener('document-preferences', refresh)
-      collapse()
+      releaseReader()
       copy?.destroy()
     },
   }

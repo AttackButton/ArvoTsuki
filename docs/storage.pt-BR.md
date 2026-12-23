@@ -39,7 +39,7 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `pages/.recovery/` | Gravações pendentes e cópias temporárias anteriores a limpezas e grandes alterações |
 | `assets/<uuid>.<ext>` | Anexos de imagem (PNG, JPEG, GIF, WebP, SVG), vídeo (MP4, MKV, WebM), áudio (MP3, M4A), documentos (PDF, Markdown, TXT) e cópias de outros arquivos, como ASE, ASEPRITE, LDTK, PSD e XLSX |
 | `project_links` em `library.sqlite` | Relaciona o UUID de um arquivo vinculado ao caminho absoluto do arquivo original. O backup inclui esse registro e as cópias em `assets/`. Os arquivos externos e suas dependências precisam de backup próprio. |
-| `library.sqlite` | Hierarquia, datas e posição dos itens, cabeçalhos e modelos, tags das notas, títulos recolhidos, documentos e cópias independentes, marcações de PDF, progresso de reprodução, marcadores de tempo, velocidades por mídia e última cópia válida por arquivo de configuração |
+| `library.sqlite` | Hierarquia, datas e posição dos itens, cabeçalhos e modelos, tags das notas, títulos, ramos de lista e trechos recolhidos, documentos e cópias independentes, marcações de PDF, progresso de reprodução, marcadores de tempo, velocidades por mídia e última cópia válida por arquivo de configuração |
 | `ocr_reviews` em `library.sqlite` | Até cinco revisões explícitas por SHA-256 do conteúdo da imagem. Cada revisão guarda até 4 MiB com a leitura de origem, as áreas aplicadas, os trechos recuperados, as edições por ordem de leitura e as células alteradas. |
 | `ocr_dictionary` e `ocr_templates` em `library.sqlite` | Até 500 pares de texto e correção e 50 modelos de áreas por biblioteca. Cada modelo aceita até 16 retângulos relativos ao tamanho da imagem. |
 | [Templates de notas](manual.pt-BR.md#templates-de-notas) em `library.sqlite` | A biblioteca guarda o Markdown, o cabeçalho opcional e os identificadores das tags manuais de cada modelo pessoal. Os padrões gerais e por caderno usam identificadores estáveis. Os quatro modelos incluídos acompanham o aplicativo. Cada nova nota ganha seu próprio arquivo em `pages/`. |
@@ -65,6 +65,7 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `text-colors.json` | Até seis cores de texto distintas em hexadecimal, da mais recente para a mais antiga. A barra e o menu de contexto compartilham esse histórico. A cor de cada trecho fica no Markdown da nota. |
 | `task-appearance.json` | Posição da caixa de tarefa em relação ao marcador |
 | `task-shape.json` | Formato das tarefas em todas as notas. O padrão é quadrado e a alternativa é circular. |
+| `leading-spaces.json` | As três opções para [impedir espaços iniciais](lists.pt-BR.md#impedir-espaços-no-início-do-texto) em títulos, bullets e numeração valem por biblioteca. Na ausência do arquivo, ficam desativadas. |
 | `task-markers.json` | Marcadores que a caixa de tarefa substitui. O padrão é substituir somente bullets. |
 | `links.json` | Preferência para abrir links da nota com um clique |
 | `web-url-linking.json` | `autoLinkWebUrls` controla o reconhecimento automático de endereços web no editor. Ativado por padrão. |
@@ -72,7 +73,8 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `link-rename-review.json` | `reviewLinksOnRename` oferece a revisão de links após renomear uma nota. Ativada por padrão, inclusive em perfis anteriores. |
 | `tag-preferences.json` | `showPageTags` exibe as tags no [cabeçalho da nota](page-date.pt-BR.md). `showTagCounts` exibe a quantidade de notas em cada tag. Ambas vêm ativadas. `typedTags` define o destino de uma tag digitada com `#`. O padrão `inline` inclui a tag no texto e no cabeçalho. `header` inclui só no cabeçalho e `off` mantém texto comum. |
 | `tag-style.json` | `tagStyle` define o fundo dos botões de tags nos dois temas. As opções são neutro (`neutral`, padrão), colorido (`colored`) e colorido com contorno (`outlined`). |
-| `heading-folds.json` | Visibilidade das setas para recolher e expandir seções em todas as notas |
+| `heading-folds.json` | Recolhimento de títulos, inclusive com marcador. Mantém a escolha da versão anterior |
+| `fold-controls.json` | Recolhimento de listas e trechos (desativado por padrão) e exibição de setas ao passar o mouse (ativada por padrão) |
 | `recent-items.json` | Até 30 UUIDs de notas visitadas, da mais recente para a mais antiga, e preferência de exibição do caminho. Ao abrir um histórico antigo, o ArvoTsuki conserva a ordem das notas ativas e remove os cadernos da lista. |
 | `search-preferences.json` | `searchScope` guarda a última escolha entre nota atual (`page`, padrão) e biblioteca inteira (`library`). Os termos e filtros da busca ficam apenas na memória. |
 | `image-ocr.json` | Preferência desta biblioteca para reconhecer localmente texto em anexos de imagem. O padrão é desativado. |
@@ -86,8 +88,10 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `media-controls.json` | Preferências de velocidade e avanço quadro a quadro. Por padrão, os atalhos de teclado estão ativos. O uso da roda do mouse para mudar de quadro e a memorização da velocidade são opcionais. |
 | `playback-continuity.json` | Cinco opções independentes, ativadas por padrão, para manter PDFs, sites, vídeos, YouTube e animações ao trocar de aba. A reprodução de todos os GIFs ao entrar na nota vem desligada. |
 | `video-thumbnails.json` | Miniaturas de vídeo por origem. Os anexos exibem um quadro por padrão. A leitura de miniaturas de links é opcional. |
+| `youtube-title-lookup.json` | `fetchYoutubeTitleOnInsert` controla a busca automática ao inserir cartões do YouTube sem título. Vem ativada por padrão. Os títulos ficam no Markdown da nota. |
 | `document-previews.json` | Permite ler PDF, Markdown e TXT na nota. Cada formato vem habilitado e o documento abre ao clicar no cartão. |
 | `pdf-reader.json` | Guarda as quatro cores de destaque em `pdfColors` (valores `#RRGGBB`). Por padrão, o leitor retoma a leitura (`pdfResume` ativo), abre no cartão (`pdfExpand` desativado) e dispensa a confirmação ao excluir uma única marcação sem vínculos (`pdfConfirmDelete` desativado). |
+| `pdf-selection-links.json` | `pdfSelectionLinks` permite exibir a opção de criar links com a ferramenta de seleção de texto. Vem desativada. Os destinos escolhidos valem apenas no leitor aberto. |
 | `file-associations.json` | `fileAssociations` relaciona cada extensão, em minúsculas e sem ponto, a `copy`, `link` ou `ask`. O mapa salvo é completo. Extensões removidas continuam sem regra ao reiniciar e voltam a gerar uma pergunta na próxima inserção. `storageIndicators` controla a exibição dos indicadores de armazenamento com `external` (padrão), `always`, `hover` ou `hidden`. Arquivos indisponíveis sempre recebem um aviso. |
 | `project-files.json` | A opção anterior `projectImport` inicializa as regras `.ase`, `.aseprite` e `.ldtk` em perfis sem mapa de associações. `previewAseprite` ativa a miniatura do último quadro e vem ligada. |
 | `embed-preferences.json` | Guarda os padrões de incorporação ao colar links e as exceções por UUID de nota. Sites começam como links e PDFs como cartões. Cada formato pode seguir o padrão ou ter uma escolha própria na nota. |
@@ -99,7 +103,7 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `plugin-settings.json` | Ativação e ajustes por identificador. Cada instalação local recebe uma nova identificação para que um projeto com o mesmo nome ou ID precise de nova ativação. |
 | `calendar-dates.json` | Datas vinculadas às notas pelo [Calendário](plugins.pt-BR.md#calendário). O arquivo participa do backup e da recuperação de preferências. |
 | `preferences.json` | Tema, estado dos painéis, cadernos expandidos, última nota aberta, última nota visitada de cada caderno, confirmações de movimentação e exclusão, realce, fonte, zoom geral e por nota e atalhos |
-| `window.json` | Dimensões e posição normal da janela |
+| `window.json` | Tamanho e posição da janela em modo normal e campo opcional `maximized`. A troca de biblioteca preserva essas três informações. Ao reiniciar, o aplicativo usa os dados salvos na biblioteca que abrir. |
 | `trash/<uuid>.md` | Markdown de notas removidas pelo usuário |
 
 Para restaurar uma biblioteca isolada, use uma [cópia completa do backup](your-files.pt-BR.md#conferir-um-backup-completo). Uma cópia manual da pasta do perfil pode incluir outras bibliotecas e uma lista com caminhos que ainda apontam para os originais. Ao testar uma cópia manual, feche o aplicativo, preserve os arquivos auxiliares do SQLite e deixe o arquivo de lista fora da cópia.
@@ -259,6 +263,14 @@ Cada backup completo contém arquivos independentes. A transferência confere o 
 
 A verificação inclui os registros de documentos e de progresso no SQLite. Mesmo sem mudanças no Markdown, editar um comentário no PDF pode gerar um novo backup. Se o volume de destino suportar clonagem de arquivos por cópia na escrita, o ArvoTsuki tenta clonar um anexo da pasta anterior e confere o resultado com os bytes da captura atual. Caso contrário, copia o arquivo integralmente. Uma pasta datada concluída pode ser restaurada mesmo após a remoção das anteriores.
 
+### Restauração da biblioteca
+
+Os novos backups incluem `arvotsuki-backup.json`, com a versão do formato, a data e uma soma de verificação calculada a partir dos caminhos relativos em ordem e do conteúdo conferido de cada arquivo. Ela permite detectar alterações desde a criação da cópia. Quem pode substituir os arquivos também pode trocar esse manifesto. Restaure apenas backups de origem conhecida.
+
+**Arquivo → Restaurar backup…** lê o catálogo sem escrever na origem. O aplicativo copia os dados para uma nova pasta, confere os arquivos e o banco e só então registra a biblioteca com outro identificador. As notas, os anexos e as leituras conservam seus identificadores. Nos backups anteriores ao manifesto, o aplicativo ainda confere a estrutura e a cópia, mas não tem uma soma de verificação da data original para comparar o conteúdo.
+
+O agendamento de backups e a instalação de plugins ficam separados. A primeira sessão adia a limpeza por idade de versões automáticas e cópias de recuperação. Os limites de espaço continuam valendo. Se ocorrer uma falha ao salvar as edições atuais depois do registro, a biblioteca atual continua aberta e a restaurada fica disponível em **Arquivo → Bibliotecas**.
+
 ## Salvamento e falhas
 
 A nota aberta mantém uma revisão SHA-256 dos bytes lidos. O Main serializa os pedidos de escrita. Uma revisão divergente causa erro e o editor mantém as alterações pendentes para que o usuário possa copiá-las. O hash é verificado ao receber o pedido e ao concluir a escrita do temporário. Como o sistema de arquivos não oferece uma operação universal de comparação e troca, dois editores independentes que gravem exatamente durante a última renomeação ainda podem conflitar.
@@ -279,7 +291,9 @@ A aplicação carrega o conteúdo de cada aba ao ativá-la e termina o salvament
 
 O histórico de **Voltar** e **Avançar** fica em memória durante a sessão. Cada visita associa o UUID da nota à aba em que ocorreu. Reordenar abas preserva essa associação. Mover ou renomear uma nota atualiza o caminho mostrado no histórico. Excluir a nota remove suas visitas. Abrir uma aba em segundo plano só registra uma visita quando você a ativa.
 
-O SQLite guarda os títulos recolhidos por UUID da nota e revisão do Markdown. O estado acompanha a nota ao renomeá-la, movê-la ou restaurá-la da lixeira. Se um editor externo mudar o arquivo, a nova revisão abre com as seções expandidas.
+Ao [tornar um trecho recolhível](manual.pt-BR.md#tornar-um-trecho-recolhível), o editor grava o mesmo UUID no atributo `data-fold-group` de cada parágrafo `<p>` selecionado no Markdown da nota. Dois ou mais parágrafos consecutivos com esse UUID formam o trecho. Remover o recolhimento apaga o atributo e preserva o texto e a formatação.
+
+Expandir ou recolher um trecho mantém o Markdown intacto. A tabela `heading_folds` de `library.sqlite` guarda as posições dos títulos, itens de lista e trechos recolhidos por UUID da nota e revisão do Markdown. O estado acompanha a nota ao renomeá-la, movê-la ou restaurá-la da lixeira. Se um editor externo mudar o arquivo, a nova revisão abre com tudo expandido.
 
 O mesmo JSON guarda até 20 abas fechadas recentemente, da mais recente à mais antiga. O histórico usa o UUID da nota para acompanhar renomeações e mudanças de caderno. Ao reabrir a biblioteca, o menu mostra o caminho atual de cada nota. Notas já abertas ou enviadas à lixeira saem do histórico. Perfis anteriores começam com esse histórico vazio.
 
@@ -327,9 +341,13 @@ Para SVG, o ArvoTsuki valida o documento XML e conserva o arquivo vetorial. Na n
 
 Links HTTP e HTTPS abrem no navegador padrão por meio do processo Main. Um link `mailto:` com destinatário válido pode abrir o cliente de e-mail, incluindo os campos opcionais de assunto e texto. Os cartões do YouTube carregam miniaturas remotas e, ao iniciar a reprodução, usam o player oficial em um frame isolado.
 
+Com a opção **Buscar o título no YouTube ao inserir um vídeo** ativada, o ArvoTsuki consulta cada vídeo sem título uma vez por inserção, mesmo ao colar vários links. O processo Main monta uma URL apenas com o ID do vídeo e a envia ao serviço oEmbed do YouTube. Os títulos salvos podem ser pesquisados sem conexão. Reabrir a nota não dispara outra consulta de título.
+
 Os cartões de sites usam uma sessão de navegação em memória, compartilhada entre os cartões e separada da biblioteca. A página não recebe a API do ArvoTsuki. O programa bloqueia novas janelas, downloads e solicitações de permissão do site. Se um site precisar desses recursos, use **Abrir no navegador**. O histórico do cartão e as URLs digitadas na barra de navegação ficam fora do Markdown. Para alterar os dados salvos, use **Editar link original…** no menu do cartão.
 
 A navegação no site, a página do PDF e os reprodutores de vídeo e animações podem permanecer em memória enquanto a aba da nota estiver aberta. O ArvoTsuki libera esses recursos ao fechar ou substituir a aba. A opção **Reproduzir todos os GIFs ao abrir a nota** também inclui WebPs animados. Ela suspende a continuidade das animações e preserva a escolha anterior.
+
+Ao substituir uma nota na aba, o ArvoTsuki guarda junto ao cursor a posição de cada cartão de PDF aberto, a página e o identificador do arquivo fornecido pelo PDF.js. Esse registro vale para a sessão atual e é descartado se a revisão da nota mudar. A conferência do identificador só acontece ao abrir o cartão. Assim, voltar à nota por si só não baixa um PDF da web. Nos anexos, a posição de leitura continua salva entre sessões.
 
 Para o YouTube, a tabela `youtube_positions` guarda o último segundo assistido por nota, vídeo, instante inicial do link e ordem de ocorrência entre cartões iguais. Cartões com início em zero conservam a chave usada pelas versões anteriores. A posição acompanha a nota ao mudar o nome, movê-la ou restaurá-la da lixeira. Ao chegar ao fim do vídeo, o próximo play volta ao início definido no cartão. Desativar **Retomar de onde parei** preserva o progresso já guardado e suspende as atualizações dessa posição.
 
@@ -343,7 +361,7 @@ O arquivo `media-controls.json` também guarda os atalhos para mudar de quadro (
 
 Ao pedir um passo em vídeo local MP4, MKV ou WebM, o ArvoTsuki pode consultar o `ffprobe` para ler os tempos de apresentação próximos à posição atual. No caso de MKV convertido para reprodução, a consulta usa a cópia em uso. Os tempos ficam apenas em memória. Se a consulta estiver indisponível ou se o vídeo vier de um link direto, o passo é aproximado.
 
-Por padrão, o vídeo do YouTube em reprodução permanece visível em um player flutuante quando se muda de aba. **Retomar o vídeo ao voltar à aba** vem desligada. Se ativada, permite a retomada depois de minimizar a janela ou trocar de aba com o player flutuante desativado.
+Por padrão, o vídeo do YouTube em reprodução permanece visível em um player flutuante quando se muda de aba. Minimizar a janela pausa o vídeo e mantém o player aberto. **Retomar o vídeo ao voltar à aba** vem desligada. Se ativada, permite retomar o vídeo interrompido pela minimização ou pela troca de aba com o player flutuante desativado. Pelo menos metade do player precisa estar visível.
 
 O arquivo `preferences.json` registra qual cartão ficou expandido em cada nota. Ao reiniciar o aplicativo, ele reaparece pausado, com os controles disponíveis. **Recolher vídeo** guarda a escolha de mostrar a miniatura.
 

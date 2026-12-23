@@ -52,7 +52,7 @@ test('localizar a aba realça a página mesmo com o ramo fechado e respeita movi
     await expect(row).toBeFocused()
   }
   const animations = () => row.evaluate(element => element.getAnimations().filter(animation => animation.id === 'tree-reveal').length)
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'none' })
   await treeRow(page, 'Estudos').getByRole('button', { name: 'Recolher Estudos' }).click()
   await expect(row).toHaveCount(0)
   await locate()
@@ -60,4 +60,8 @@ test('localizar a aba realça a página mesmo com o ramo fechado e respeita movi
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await locate()
   expect(await animations()).toBe(0)
+  const border = () => row.evaluate(el => getComputedStyle(el, '::before').borderTopWidth)
+  expect(await border()).toBe('2px')
+  await expect.poll(border).toBe('0px')
+  await expect(row).toBeFocused()
 })

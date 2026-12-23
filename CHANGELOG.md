@@ -1,7 +1,78 @@
 # ArvoTsuki changes
 
-## Unreleased
+## 0.22.0-rc.2
 
+[Download and verify the pre-release](README.md#install-and-update) for Linux and Windows x64. Both packages are unsigned.
+
+**Known issues on Windows.** With the same YouTube video open in two tabs, **Resume in note** can return to the saved position but leave the video loading without sound. Minimizing the window with automatic resume off can collapse the floating player.
+
+- Press **F2** right after clicking a note in the tree to rename it, even when the editor automatically restores the cursor or text selection.
+- Drop anywhere along the bottom edge of an open notebook’s header to insert before its first item. If scrolling has hidden the start, this edge adds items at the end, like the highlighted center. To drop after the notebook, use the top edge of the next item at the same level or collapse the notebook and use its bottom edge. Choose **Show in tree** in the notification beside the sidebar to find the moved items without switching notes.
+- Drag a note or notebook toward the top or bottom of the sidebar to scroll. Continue up to the menu bar or down to the status bar to scroll faster. Return to the tree to drop the item. Nested lists pause before scrolling the enclosing list at a shared edge. Scrollbars stay visible and the mouse wheel takes priority.
+- Right-click a heading to expand or collapse its subheadings at every level, including in read-only mode. Other sections keep their fold settings.
+- Drag a collapsed section, an object or a selection into the free space at the bottom of a note. Dropping adds only the missing lines. **Alt+↓** adds one blank line per step past the last line.
+- Select across collapsed sections with **Shift+arrow keys** or the mouse in either direction. Copying a whole collapsed heading includes all hidden lines. You can edit part of the heading without opening the section.
+- Indented headings align with body text at the same level after a paste or a move with the drag handle.
+
+- Keep writing between collapsed headings. Trailing blank lines stay editable, and new text stays visible until you expand and collapse the section again. **Enter** at either end of a collapsed heading inserts a line above or below the section. Drag in either direction to select and move a section without opening it.
+
+- The toolbar can collapse or expand every heading in the current note or just one level. Adjusting a heading inside a collapsed section leaves its parent closed.
+
+- On an empty line, **Ctrl+V** adds the destination indent to each line of a copied or cut outline. Automatic markers adjust to their new levels. Manual marker choices stay in place. To keep the original layout, right-click and choose **Paste options → Paste as copied**.
+
+- Fold arrows stay under the pointer when you collapse or expand a section, even near the end of a note.
+- Right-click a heading to see its level at the top of the note menu, including in read-only mode.
+- After **Enter** on an indented list item, **Tab** advances one level and **Shift+Tab** returns to the previous level. The marker preview stays aligned with the text you type.
+- Heading numbers align to the left. Heading arrows share a column at the left margin, even in nested lists.
+- Collapsing a heading stops at the next heading of equal or higher rank, with or without a list marker. Adding, changing or removing a marker keeps the section collapsed.
+- **Preferences** now has separate controls for headings (on by default) and lists and passages (off by default). Expanded sections show their arrows on hover or keyboard focus by default. Collapsed sections keep their arrows visible.
+
+- **Tools → Get YouTube titles…** finds older cards with generic captions, including Shorts. Select the videos to look up, then review and edit each title before saving. You can undo the batch. Custom titles and read-only notes are skipped.
+- New links without a title get one lookup per video on insertion. You can disable this under **Preferences → Images and videos**. Long titles fit on one line and stay searchable in full, including offline.
+
+- Choose **⋯ → Edit title…** on a YouTube card, including Shorts. Type a name or get a suggestion from YouTube before saving. Titles are searchable offline and editing keeps the current playback position. You can also look up a title when inserting a card.
+- **Ctrl+T** selects a line, then its branch or section. **Ctrl+C** copies and **Ctrl+X** cuts a collapsed section without opening it. Pasting preserves nested folds within a note and across notes.
+- When you select a whole collapsed heading or include hidden lines, typing reveals the content and inserts text before the original. **Ctrl+Z** undoes the insertion. **Delete**, **Backspace** and paste first reveal the content and keep the selection. Repeat the command to apply it.
+- Move a collapsed heading one visible line at a time with **Alt+↑**, **Alt+↓** or the move handle. The preview shows two orange guides and counts only visible lines. You can drop a section between paragraphs or blank lines and expand it there.
+- Collapsed lists and passages move as a group even with **Include subitems** off. **Tab** and **Alt+→** check the space for the visible line and count hidden descendants toward the 16-level limit.
+- Removing a bullet or number with the list button, shortcut or context menu preserves the paragraph or heading style and restores its original indent. Subitems and neighboring items stay in their columns. At the start of a paragraph, **Backspace** still removes the marker first and reduces the indent one step at a time.
+- At the start of a heading, **Backspace** removes any number or bullet first, keeping the heading style and text in place. Press it again, or once on a heading without a marker, to edit the level as in `##Plan`. **Space** confirms and **Esc** or **Ctrl+Z** cancels the preview. Removing the last `#` switches to a paragraph before further presses reduce the indent or join lines. Applying a style directly keeps the list marker.
+- List markers scale with headings and return to normal size with **Paragraph**. Numbers align with the first line’s baseline and bullets center on its capital letters. Markers also center vertically beside standalone images, video, audio and file cards, and formulas.
+- When **Delete** joins a heading to text above it, the merged line keeps the upper line’s style and marker. Bold and italic words keep their formatting. Deleting an empty line above a marked item still preserves the item’s marker.
+- Choose **Tools → Preferences → Prevent leading spaces** for headings, bulleted items and numbered items independently. All three options are off by default. Once enabled, they affect only lines you create or edit. Other lines keep their original spacing.
+- Select two or more consecutive paragraphs and choose **Edit → Make passage collapsible**, even without indentation. The first paragraph stays visible when collapsed. Reopening the note restores each passage’s state, and **Ctrl+F** reveals hidden matches.
+- Collapse a bulleted or numbered list item with the arrow beside its marker. Reopening a note preserves numbering and collapsed branches. Find expands the path to a match.
+
+- Link suggestions now open by default when you type `[[`. Suggestions during ordinary typing are off by default. Saved preferences are preserved.
+- Ctrl+End now places the caret before you type, even just after a reload. It respects collapsed sections and reaches the bottom-right cell when a note ends with a table.
+- Ctrl+Home now keeps the caret at the start of the note even immediately after returning from a link or switching tabs. Typing there no longer changes text at the previous caret position.
+- At either end of a sidebar list, the next wheel turn scrolls the notebook under the pointer or the nearest enclosing list with room left. Reversing the wheel immediately follows the pointer, even while a notebook is moving past it.
+- Trash and the backup preview now show both the number of groups and the total number of items, including the contents of deleted notebooks. Restore backup opens the library’s configured backup folder when available.
+- Automatic backups now save playback positions in all open tabs before checking for changes, including when a backup is overdue at startup.
+- Manual backups now save playback progress in open tabs after you confirm the destination. If a position cannot be saved, you can retry without replacing the last complete backup.
+- Opening a second card for the same local video or audio in a note now resumes where the first player paused. Independent copies keep their own progress.
+- Resuming YouTube in another note stops the previous player while the video loads. Open media now shows loading and muted states. If playback is blocked or stops advancing, retry from the same position in the card or in Open media.
+- Minimizing ArvoTsuki pauses YouTube. When you restore the window, the video waits for you to press play unless automatic resume is on.
+- Reopening a note or switching tabs keeps your place inside a video thumbnail as the previews load. Cancelling a window close also restores the passage you were reading.
+- Drag adjacent PDFs, images and videos together after selecting them with **Ctrl+click**. If you skip a line, the handle explains how to move just the selected lines or the whole range. Clearing the selection also clears the outlines on moved cards.
+- PDF citations follow a card when you move it to another note. If the PDF is missing from all active notes or the saved location is gone, the citation shows why it is unavailable. Pasting the card or undoing the change restores the link.
+- Text typed into a new heading above existing content now survives editing, folding the section and reopening the note.
+
+## 0.22.0-rc.1
+
+- Use **File → Restore backup** to preview a complete backup and open an independent library. You can also review and apply just its settings. Choosing the backup or its `pages/` folder while importing notes or opening a library takes you to the same preview.
+- Select a formula with one click and press **Enter** to edit it. Use its menu to switch between an inline formula and a block.
+- Press **Home** and switch notes in the tree. The cursor stays at the start when you return. Moving right and back over the first letter of a heading also keeps the cursor where you put it.
+- When you choose **Resume in note** for a YouTube video, the other tab’s floating player closes before playback starts. This prevents a brief overlap in audio.
+- When you switch libraries, the current window stays visible while the next library loads. The new window opens in the same place and keeps its size and maximized state.
+- Follow a PDF citation from a separate pane and use **Back to source note** to return to the citation without losing your place in the PDF. **Cited by** also uses the open references pane.
+- Click a GIF or animated WebP to select it, then use **Tab** and **Shift+Tab** to change its line’s indent. When you reach the image from a playback control using the keyboard, the same keys continue moving focus between controls.
+- In **Open media**, choose **Resume in note** to return to a suspended YouTube video or a paused video or animation that needs its own tab. Clicking the title keeps the item paused.
+- GIFs and animated WebPs now keep their current frame when you switch tabs with playback across tabs turned off.
+- Drag the video timeline to seek without moving the card. Dragging from text above or below the player still selects the video along with the surrounding lines.
+- Select text in a PDF and choose **Copy** from the right-click menu, including in full screen. Opening the PDF or clicking inside it clears the note’s selection around the card.
+- After clicking a video’s thumbnail, play button or picture, press `[` or `]` to pause and step one frame in either direction.
+- **Back to source note** stays in place when you switch tabs. Double-clicking a tab to reveal its note in the sidebar no longer moves the close button under your pointer.
 - Export your settings from **Tools → Preferences** or use `arvotsuki-settings.json` from a new library backup. Choose which groups to restore in this library or another one and review the changes before saving.
 - Click the library name at the bottom of the sidebar to create, open or switch local libraries. Each keeps its own notes, preferences and backup settings.
 - Open **Tools → About ArvoTsuki** to see the app version, credits and both project licenses offline.

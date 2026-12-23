@@ -43,6 +43,14 @@ dialog:has(> .backup-settings) {
 .backup-settings strong {
   font-weight: 600;
 }
+.backup-settings .backup-restore {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.backup-restore svg { width: 16px; height: 16px; }
 .backup-suggestion {
   display: flex;
   align-items: start;

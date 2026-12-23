@@ -37,7 +37,7 @@ test('insere arquivos do seletor filtrado na posição do clique e mantém o lot
   await open()
   await choose.click()
   await expect(editor).toBeFocused()
-  await expect(editor.locator('img,figure.media-file,figure.document-file')).toHaveCount(0)
+  await expect(editor.locator('img[data-page-image],figure.media-file,figure.document-file')).toHaveCount(0)
   await open()
   const all = dialog.getByRole('button', { name: 'Selecionar todos', exact: true })
   const none = dialog.getByRole('button', { name: 'Desmarcar todos', exact: true })

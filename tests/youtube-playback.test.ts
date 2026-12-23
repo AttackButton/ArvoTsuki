@@ -1,16 +1,18 @@
 import { Editor } from '@tiptap/core'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { editorExtensions } from '../src/editor/schema'
 import { YoutubePlayback } from '../src/editor/youtube-playback'
+import { commitYoutubeTitle } from '../src/editor/youtube-start'
 
 const videoId = 'M7lc1UVf-VE'
 
-async function openCards(settings: { start: number; resume?: boolean }[], values: Map<string, number>) {
+async function openCards(settings: { start: number; resume?: boolean }[], values: Map<string, number>, resumeOnReturn = false) {
   const openVideo = vi.fn()
   const setExpandedCard = vi.fn()
   const savePosition = vi.fn((key: string, seconds: number) => { values.set(key, seconds) })
   const playback = new YoutubePlayback({
-    position: key => values.get(key) ?? 0, savePosition, openVideo, setExpandedCard, resumeOnReturn: () => false,
+    position: key => values.get(key) ?? 0, savePosition, openVideo, setExpandedCard, resumeOnReturn: () => resumeOnReturn,
+    showPage: vi.fn(),
   })
   const element = document.body.appendChild(document.createElement('div'))
   const editor = new Editor({
@@ -24,8 +26,8 @@ async function openCards(settings: { start: number; resume?: boolean }[], values
   const external = cards[0].querySelector<HTMLAnchorElement>('.youtube-title')!
   const frame = () => cards[0].querySelector<HTMLIFrameElement>('.youtube-player')!
   const start = () => new URL(frame().src).searchParams.get('start')
-  const progress = (seconds: number, state = 1) => window.dispatchEvent(new MessageEvent('message', {
-    origin: 'folio-player://youtube', source: frame().contentWindow,
+  const progress = (seconds: number, state = 1, source = frame().contentWindow) => window.dispatchEvent(new MessageEvent('message', {
+    origin: 'folio-player://youtube', source,
     data: { type: 'folio-youtube-progress', seconds, state },
   }))
   await Promise.resolve()
@@ -35,6 +37,311 @@ async function openCards(settings: { start: number; resume?: boolean }[], values
     destroy() { editor.destroy(); playback.destroy(); element.remove() },
   }
 }
+
+describe('início e nova tentativa de reprodução do YouTube', () => {
+  const origin = 'folio-player://youtube'
+  const resume = expect.objectContaining({ type: 'folio-youtube-resume' })
+  let note: Awaited<ReturnType<typeof openCards>>
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    note = await openCards([{ start: 6 }], new Map())
+    note.play.click()
+  })
+  afterEach(() => {
+    note.destroy()
+    vi.useRealTimers()
+  })
+
+  const media = () => note.playback.liveMedia()!
+  const signal = (event: 'ready' | 'blocked', source = note.frame().contentWindow) =>
+    window.dispatchEvent(new MessageEvent('message', { origin, source, data: { type: 'folio-youtube-' + event } }))
+
+  test('renomear atualiza o cartão, a mídia aberta e o flutuante sem interromper a retomada', () => {
+    const needsMove = !Element.prototype.moveBefore
+    if (needsMove) Object.defineProperty(Element.prototype, 'moveBefore', {
+      configurable: true, value: Node.prototype.insertBefore,
+    })
+    try {
+      signal('ready')
+      note.progress(38)
+      const original = note.frame()
+      const { view } = note.editor
+      const changed = vi.fn()
+      view.dom.addEventListener('live-media-change', changed)
+      const title = 'Curso de botânica'
+      expect(commitYoutubeTitle(view, { node: view.state.doc.firstChild!, pos: 0 }, title)).toBe(true)
+      expect(changed).toHaveBeenCalled()
+      expect(media()).toMatchObject({ title, playing: true })
+      expect(note.external.textContent).toBe(title)
+      expect(note.external.getAttribute('aria-label')).toContain(title)
+      expect(note.play.getAttribute('aria-label')).toContain(title)
+      expect(note.frame()).toBe(original)
+      expect(original.title).toContain(title)
+      note.progress(51)
+      expect(note.savePosition).toHaveBeenLastCalledWith(videoId + '@6:0', 51)
+      note.playback.setActive(false, true)
+      const heading = document.querySelector<HTMLElement>('.floating-youtube strong')!
+      expect(heading.title).toBe(title)
+      expect(note.editor.commands.undo()).toBe(true)
+      expect(heading.textContent).toBe('Aula')
+      expect(media().title).toBe('Aula')
+      expect(note.editor.commands.redo()).toBe(true)
+      expect(heading.textContent).toBe(title)
+      expect(media().title).toBe(title)
+      note.playback.setActive(true)
+      expect(note.frame()).toBe(original)
+      expect(note.playback.cardTime(note.cards[0])).toBe(51)
+    } finally {
+      if (needsMove) Reflect.deleteProperty(Element.prototype, 'moveBefore')
+    }
+  })
+
+  test('o pedido fica carregando até a primeira confirmação de reprodução', () => {
+    const post = vi.spyOn(note.frame().contentWindow!, 'postMessage')
+    expect(media().playing).toBe(false)
+    expect(media().status).toContain('Carregando')
+    vi.advanceTimersByTime(9000)
+    signal('ready')
+    expect(post).toHaveBeenCalledWith(resume, origin)
+    note.progress(6, 3)
+    vi.advanceTimersByTime(2000)
+    expect(media().playing).toBe(false)
+    expect(media().status).toContain('Carregando')
+    expect(media().pause).toBeTypeOf('function')
+    note.progress(6)
+    expect(media().playing).toBe(true)
+    expect(media().status).toContain('Em reprodução')
+  })
+
+  test.each(['antes', 'depois'])('pausar %s de a ponte ficar pronta cancela o início', when => {
+    const post = vi.spyOn(note.frame().contentWindow!, 'postMessage')
+    if (when === 'depois') {
+      signal('ready')
+      note.progress(6, 3)
+      post.mockClear()
+    }
+    media().pause!()
+    if (when === 'antes') signal('ready')
+    else {
+      expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-pause' }, origin)
+      note.progress(6, 2)
+    }
+    vi.advanceTimersByTime(30000)
+    expect(post).not.toHaveBeenCalledWith(resume, origin)
+    expect(media().playing).toBe(false)
+    expect(media().status).toContain('Pausado')
+    expect(media().retry).toBeUndefined()
+  })
+
+  test.each(['pedido sem resposta', 'carregamento contínuo', 'relógio parado'])(
+    'oferece nova tentativa após dez segundos sem avanço em caso de %s', scenario => {
+      signal('ready')
+      for (let second = 0; second < 10; second++) {
+        if (scenario === 'carregamento contínuo') note.progress(6, 3)
+        if (scenario === 'relógio parado') note.progress(6)
+        vi.advanceTimersByTime(second === 9 ? 999 : 1000)
+      }
+      expect(media().retry).toBeUndefined()
+      vi.advanceTimersByTime(1)
+      expect(media().playing).toBe(false)
+      expect(media().status).toContain('O vídeo não avançou.')
+      expect(media().retry).toBeTypeOf('function')
+    },
+  )
+
+  test('o avanço real renova o prazo e a nova tentativa ignora a ponte anterior', () => {
+    const original = note.frame()
+    const previous = original.contentWindow!
+    signal('ready')
+    note.progress(6)
+    vi.advanceTimersByTime(9000)
+    note.progress(47.75)
+    vi.advanceTimersByTime(9999)
+    expect(media().playing).toBe(true)
+    expect(media().retry).toBeUndefined()
+    vi.advanceTimersByTime(1)
+    media().retry!()
+    expect(original.isConnected).toBe(false)
+    expect(note.start()).toBe('47')
+    const post = vi.spyOn(note.frame().contentWindow!, 'postMessage')
+    signal('ready', previous)
+    signal('blocked', previous)
+    note.progress(92, 1, previous)
+    expect(media().status).toContain('Carregando')
+    expect(media().retry).toBeUndefined()
+    expect(note.playback.cardTime(note.cards[0])).toBe(47)
+    expect(post).not.toHaveBeenCalledWith(resume, origin)
+    signal('ready')
+    expect(post).toHaveBeenCalledWith(resume, origin)
+    note.progress(48)
+    expect(media().playing).toBe(true)
+    expect(media().retry).toBeUndefined()
+  })
+
+  test('o bloqueio de reprodução automática oferece nova tentativa sem aguardar o prazo', () => {
+    signal('ready')
+    signal('blocked')
+    expect(media().playing).toBe(false)
+    expect(media().retry).toBeTypeOf('function')
+    vi.advanceTimersByTime(11000)
+    expect(media().status).toContain('O YouTube bloqueou a reprodução automática.')
+    media().retry!()
+    expect(note.start()).toBe('6')
+    expect(media().status).toContain('Carregando')
+  })
+
+  test('pausar um pedido sem resposta permite retomar mesmo sem confirmação da pausa', () => {
+    signal('ready')
+    const post = vi.spyOn(note.frame().contentWindow!, 'postMessage')
+    media().pause!()
+    vi.advanceTimersByTime(12000)
+    expect(media().status).toBe('Pausado')
+    expect(media().retry).toBeUndefined()
+    media().resume!()
+    expect(post).toHaveBeenCalledWith(resume, origin)
+    expect(media().status).toBe('Carregando…')
+    note.progress(6.5)
+    expect(media().playing).toBe(true)
+  })
+
+  test('a ponte pode terminar de carregar depois do aviso, sem duplicar o pedido', () => {
+    const original = note.frame()
+    const post = vi.spyOn(original.contentWindow!, 'postMessage')
+    vi.advanceTimersByTime(11000)
+    const retry = media().retry!
+    expect(retry).toBeTypeOf('function')
+    expect(media().playing).toBe(false)
+    signal('ready')
+    signal('ready')
+    note.progress(6.5)
+    retry()
+    expect(post).toHaveBeenCalledExactlyOnceWith(resume, origin)
+    expect(note.frame()).toBe(original)
+    expect(media().playing).toBe(true)
+    expect(media().retry).toBeUndefined()
+  })
+
+  test.each(['pausa', 'fim', 'fechamento'])('o prazo não acusa falta de avanço após %s', action => {
+    signal('ready')
+    note.progress(47)
+    vi.advanceTimersByTime(9000)
+    if (action === 'fechamento') media().close()
+    else note.progress(47, action === 'pausa' ? 2 : 0)
+    vi.advanceTimersByTime(30000)
+    if (action === 'fechamento') {
+      expect(note.frame()).toBeNull()
+      expect(note.playback.liveMedia()).toBeUndefined()
+    } else {
+      expect(media().status).toContain(action === 'pausa' ? 'Pausado' : 'Encerrado')
+      expect(media().retry).toBeUndefined()
+    }
+  })
+})
+
+test.each(['pendente', 'progresso atrasado', 'cancelada', 'pausa manual'])(
+  'restaurar antes de abrir a nota de destino, troca de aba %s', async scenario => {
+    const { playback, play, frame, progress, destroy } = await openCards([{ start: 0 }], new Map())
+    const hidden = vi.spyOn(document, 'hidden', 'get')
+    const hide = (value: boolean) => {
+      hidden.mockReturnValue(value)
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    // jsdom lacks moveBefore. Only check the choice of player here. Electron
+    // also verifies that its browsing context survives the move.
+    const needsMove = !Element.prototype.moveBefore
+    if (needsMove) Object.defineProperty(Element.prototype, 'moveBefore', {
+      configurable: true, value: Node.prototype.insertBefore,
+    })
+    try {
+      play.click()
+      const original = frame()
+      window.dispatchEvent(new MessageEvent('message', {
+        source: original.contentWindow, origin: 'folio-player://youtube', data: { type: 'folio-youtube-ready' },
+      }))
+      progress(6.25)
+      const finish = playback.beginTabSwitch()!
+      hide(true)
+      if (scenario === 'pausa manual') playback.liveMedia()!.pause!()
+      if (scenario === 'progresso atrasado') {
+        hide(false)
+        progress(6.25, 1)
+        progress(6.25, 2)
+      } else {
+        progress(6.25, 2)
+        hide(false)
+      }
+      if (scenario === 'cancelada') finish()
+      playback.setActive(false, true)
+      if (scenario !== 'cancelada') finish()
+      const kept = scenario === 'pendente' || scenario === 'progresso atrasado'
+      expect(playback.isFloating).toBe(kept)
+      expect(original.isConnected).toBe(kept)
+      expect(playback.liveMedia()?.playing).toBe(false)
+    } finally {
+      hidden.mockRestore()
+      if (needsMove) Reflect.deleteProperty(Element.prototype, 'moveBefore')
+      destroy()
+    }
+  },
+)
+
+test.each([false, true])('minimizar durante o carregamento impede o áudio em segundo plano (retomar = %s)', async resume => {
+  const { frame, play, playback, progress, collapse, destroy } = await openCards([{ start: 12 }], new Map(), resume)
+  const hidden = vi.spyOn(document, 'hidden', 'get')
+  const hide = (value: boolean) => {
+    hidden.mockReturnValue(value)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  let visible: ((ratio: number) => void) | undefined
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private callback: (entries: { intersectionRatio: number }[], observer: unknown) => void) {}
+    observe() { visible = ratio => this.callback([{ intersectionRatio: ratio }], this) }
+    disconnect() {}
+  })
+  try {
+    play.click()
+    const original = frame()
+    expect(new URL(original.src).searchParams.get('autoplay')).toBe('0')
+    const source = original.contentWindow!
+    const post = vi.spyOn(source, 'postMessage')
+    const origin = 'folio-player://youtube'
+    hide(true)
+    window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-ready' } }))
+    expect(post).not.toHaveBeenCalled()
+    expect(playback.liveMedia()?.playing).toBe(false)
+    hide(false)
+    expect(frame()).toBe(original)
+    visible?.(0.49)
+    expect(post).not.toHaveBeenCalled()
+    visible?.(0.5)
+    if (resume) expect(post).toHaveBeenCalledExactlyOnceWith({ type: 'folio-youtube-resume' }, origin)
+    else expect(post).not.toHaveBeenCalled()
+
+    progress(13)
+    playback.liveMedia()!.pause!()
+    hide(true)
+    progress(14, 2)
+    hide(false)
+    post.mockClear()
+    visible?.(1)
+    expect(post).not.toHaveBeenCalled()
+
+    progress(16)
+    hide(true)
+    progress(17, 2)
+    hide(false)
+    collapse.click()
+    post.mockClear()
+    visible?.(1)
+    expect(post).not.toHaveBeenCalled()
+    expect(frame()).toBeNull()
+  } finally {
+    hidden.mockRestore()
+    vi.unstubAllGlobals()
+    destroy()
+  }
+})
 
 test('o instante do link permanece disponível ao retomar e volta a valer quando o vídeo termina', async () => {
   const values = new Map([[videoId + ':0', 20], [videoId + '@30:0', 43]])

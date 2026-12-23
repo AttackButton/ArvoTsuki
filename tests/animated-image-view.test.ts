@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core'
 import { liveMedia } from '../src/editor/live-media'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { editorExtensions } from '../src/editor/schema'
-import { refreshAnimationViews, type AnimationOptions } from '../src/editor/animated-image-view'
+import { refreshAnimationPlayback, refreshAnimationViews, type AnimationOptions } from '../src/editor/animated-image-view'
 import { precisionAt } from '../src/editor/precision'
 import { setSelectedImageInfo } from '../src/editor/image-properties'
 import { serializeMarkdown } from '../src/editor/codec'
@@ -33,9 +33,15 @@ afterEach(() => {
 })
 function setup(src: string, animated = true, detached = false, keepCopy?: AnimationOptions['keepCopy']) {
   const prefs = { localAnimationMode: 'auto' as AnimationMode, webAnimationMode: 'click' as AnimationMode,
-    playAnimationsOnOpen: false }
+    playAnimationsOnOpen: false, keepAnimationPlaying: true }
   const read = vi.fn<DesktopAPI['readAnimation']>().mockResolvedValue({ bytes, mime: 'image/gif', animated, ...original })
-  const options: AnimationOptions = { preferences: () => prefs, read, openLink: vi.fn(), openFile: vi.fn(), keepCopy }
+  let background = false
+  const options: AnimationOptions = { preferences: () => prefs, inBackground: () => background,
+    read, openLink: vi.fn(), openFile: vi.fn(), keepCopy }
+  function setBackground(value: boolean) {
+    background = value
+    refreshAnimationPlayback(editor.view)
+  }
   host = document.createElement('div')
   if (!detached) document.body.append(host)
   editor = new Editor({ element: host, extensions: editorExtensions(undefined, undefined, undefined, options),
@@ -45,7 +51,7 @@ function setup(src: string, animated = true, detached = false, keepCopy?: Animat
   const card = editor.view.dom.querySelector<HTMLElement>('.animation-card')!
   const img = card.querySelector('img')!
   const button = card.querySelector('button')!
-  return { prefs, options, read, card, img, button }
+  return { prefs, options, read, card, img, button, setBackground }
 }
 
 function supportAnimationFrames() {
@@ -68,7 +74,7 @@ function supportAnimationFrames() {
 
 it('um passo abre a animação remota em pausa e mantém o quadro, o foco e a nota ao navegar', async () => {
   supportAnimationFrames()
-  const { read, card, img, button, prefs } = setup(web)
+  const { read, card, img, button, prefs, setBackground } = setup(web)
   const original = editor.state.doc
   const control = precisionAt(card)!.controller
   control.setRate(.1)
@@ -84,11 +90,22 @@ it('um passo abre a animação remota em pausa e mantém o quadro, o foco e a no
   await vi.waitFor(() => expect(control.state()).toMatchObject({ frame: 2, paused: true, seconds: 1.001 }))
   refreshAnimationViews(editor.view, true)
   expect(control.state().frame).toBe(2)
-  card.dispatchEvent(new Event('pause-animation'))
-  expect(card.querySelector('canvas')).toBeNull()
-  expect(control.state().frame).toBeUndefined()
+  const canvas = card.querySelector('canvas')
+  const resume = liveMedia(editor.view)[0].resume!
+  prefs.keepAnimationPlaying = false
+  setBackground(true)
+  expect(liveMedia(editor.view)[0]).toMatchObject({ paused: true, resumeInNote: true, resume: undefined })
+  resume()
+  expect(control.state()).toMatchObject({ frame: 2, paused: true })
+  setBackground(false)
+  expect(card.querySelector('canvas')).toBe(canvas)
+  expect(control.state()).toMatchObject({ frame: 2, paused: true, seconds: 1.001, rate: .1 })
+  liveMedia(editor.view)[0].resume!()
+  expect(control.state()).toMatchObject({ frame: 2, paused: false })
   prefs.webAnimationMode = 'file'
   refreshAnimationViews(editor.view)
+  expect(card.querySelector('canvas')).toBeNull()
+  expect(control.state().frame).toBeUndefined()
   expect(button.textContent).toBe('Abrir link')
   control.seek!(1.001)
   await vi.waitFor(() => expect(control.state()).toMatchObject({ frame: 2, paused: true, seconds: 1.001 }))
@@ -99,6 +116,43 @@ it('um passo abre a animação remota em pausa e mantém o quadro, o foco e a no
   expect(button.textContent).toBe('Abrir link')
   expect(editor.state.doc).toBe(original)
   expect(editor.can().undo()).toBe(false)
+})
+
+it.each([true, false])('pausa a leitura em andamento ao trocar de aba, mesmo se voltar antes da resposta (%s)', async early => {
+  supportAnimationFrames()
+  const { prefs, read, button, setBackground } = setup(web)
+  prefs.keepAnimationPlaying = false
+  setBackground(true)
+  setBackground(false)
+  expect(read).not.toHaveBeenCalled()
+  let finish!: (result: Awaited<ReturnType<DesktopAPI['readAnimation']>>) => void
+  read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  button.click()
+  setBackground(true)
+  if (early) setBackground(false)
+  finish({ bytes, animated: true, mime: 'image/gif', ...original })
+  await vi.waitFor(() => expect(liveMedia(editor.view)[0]).toMatchObject({ paused: true, resumeInNote: !early }))
+  if (!early) setBackground(false)
+  liveMedia(editor.view)[0].resume!()
+  expect(liveMedia(editor.view)[0].playing).toBe(true)
+  expect(read).toHaveBeenCalledOnce()
+})
+
+it('reavalia a retomada na aba inativa sem reproduzir automaticamente ao reativar a continuidade', async () => {
+  const { prefs, button, setBackground } = setup(local)
+  await vi.waitFor(() => expect(button.textContent).toBe('Parar'))
+  setBackground(true)
+  expect(liveMedia(editor.view)[0].playing).toBe(true)
+  prefs.keepAnimationPlaying = false
+  refreshAnimationPlayback(editor.view)
+  expect(liveMedia(editor.view)[0]).toMatchObject({ paused: true, resumeInNote: true, resume: undefined })
+  prefs.keepAnimationPlaying = true
+  refreshAnimationPlayback(editor.view)
+  expect(liveMedia(editor.view)[0]).toMatchObject({ paused: true, resumeInNote: false })
+  liveMedia(editor.view)[0].resume!()
+  expect(liveMedia(editor.view)[0].playing).toBe(true)
+  setBackground(false)
+  expect(liveMedia(editor.view)[0].playing).toBe(true)
 })
 
 it('ao descobrir uma imagem estática abandona o passo solicitado e mostra a imagem sem comandos de animação', async () => {

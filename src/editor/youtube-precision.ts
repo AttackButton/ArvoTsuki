@@ -18,13 +18,13 @@ export class YoutubePrecision implements PrecisionController {
   private registration: ReturnType<typeof registerPrecision>
 
   constructor(private dom: HTMLElement, videoId: string, api: SpeedAPI | undefined,
-    private options: { position(): number; open(play: boolean): void }) {
+    private options: { position(): number; open(play: boolean): void; control?(action: 'resume' | 'pause'): void }) {
     this.src = 'https://www.youtube.com/watch?v=' + videoId
     this.registration = registerPrecision(dom, this, api)
   }
 
   state() {
-    return { rate: this.rate, rates: this.rates, paused: this.paused, approximate: true,
+    return { rate: this.rate, rates: this.rates, paused: this.paused, approximate: true, requiresRemoteLoad: !this.frame,
       seconds: this.frame ? this.seconds : this.options.position() }
   }
 
@@ -63,6 +63,7 @@ export class YoutubePrecision implements PrecisionController {
 
   toggle() {
     if (!this.frame) this.options.open(true)
+    else if (this.options.control) this.options.control(this.paused ? 'resume' : 'pause')
     else this.send(this.paused ? 'resume' : 'pause')
   }
 

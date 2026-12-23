@@ -4,7 +4,7 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { MediaRangeSelection } from '../src/editor/media-range-selection'
-import { applyListFormat, applyMarkerStyle, changeIndent, cycleTaskState, hasTaskAtSelection, ListEditing, listKindAtSelection, moveLine, selectedMarkerStyle } from '../src/editor/lists'
+import { applyListFormat, applyMarkerStyle, changeIndent, cycleTaskState, hasTaskAtSelection, ListEditing, listKindAtSelection, moveLine, removeLineMarkers, selectedMarkerStyle } from '../src/editor/lists'
 import type { OutlineGesture } from '../src/editor/outline-movement'
 import { parseMarkdown, serializeMarkdown } from '../src/editor/codec'
 import { readHeadingFolds, restoreHeadingFolds } from '../src/editor/heading-fold'
@@ -1031,15 +1031,13 @@ describe('atalhos e listas semânticas', () => {
     }
   })
 
-  it('Shift+Tab consome a coluna larga de um título desmarcado e volta à margem', () => {
+  it('desligar uma numeração larga devolve o título à margem imediatamente', () => {
     open({
       ...numbered({ type: 'listItem', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Título' }] }] }),
       attrs: { start: 18888 },
     })
     caret('Título')
-    keys('Backspace')
-    expect(editor.state.doc.firstChild!.attrs.markerGutter).toBeTruthy()
-    keys('Tab', { shiftKey: true })
+    ctrl(';')
     expect(editor.state.doc.firstChild!.type.name).toBe('heading')
     expect(editor.state.doc.firstChild!.attrs.indent).toBe(0)
     checkCaret('Título', 0)
@@ -1061,8 +1059,10 @@ describe('atalhos e listas semânticas', () => {
       ctrl(';')
     }
     const doc = editor.state.doc
-    const width = Number(doc.child(1).attrs.markerGutter.split(' ')[0])
-    expect(doc.firstChild!.attrs.markerWidth).toBe(width)
+    const width = doc.firstChild!.attrs.markerWidth
+    expect(width).toBeGreaterThan(0)
+    if (mode === 'Backspace') expect(decodeMarkerGutter(doc.child(1).attrs.markerGutter)?.widthEm).toBe(width)
+    else expect(doc.child(1).eq(editor.schema.nodeFromJSON(p('Por extenso')))).toBe(true)
     expect(doc.child(2).attrs.markerWidth).toBe(width)
     expect(doc.child(2).attrs.start).toBe(21)
     expect(doc.lastChild!.attrs.markerWidth).toBeNull()
@@ -1299,7 +1299,7 @@ describe('edição estrutural', () => {
     expect(nodes()[2].attrs!.start).toBe(2)
     checkCaret('pronto', 3)
   })
-  it('bloqueia a digitação de espaços antes do conteúdo e mantém espaços internos', () => {
+  it('por padrão permite digitar espaços antes do conteúdo e mantém espaços internos', () => {
     open(bullets(item('a b')))
     function handlesSpace() {
       const pos = editor.state.selection.from
@@ -1308,7 +1308,7 @@ describe('edição estrutural', () => {
       )
     }
     caret('a b')
-    expect(handlesSpace()).toBe(true)
+    expect(handlesSpace()).toBe(false)
     caret('a b', 1)
     expect(handlesSpace()).toBe(false)
     editor.commands.insertContent(' ')
@@ -1588,19 +1588,22 @@ describe('movimentação por Alt e setas', () => {
     expect(editor.state.doc.textBetween(sel.from, sel.to, '|')).toBe(prev)
     expect(alt('ArrowDown')).toBe(true)
     expect(editor.state.doc.textContent).toBe('umquatrodoistrês')
+    expect(editor.state.doc.content.content.map(node => node.textContent)).toEqual(['um', 'quatro', '', 'dois', 'três'])
+    expect(editor.state.selection.anchor).toBeGreaterThan(editor.state.selection.head)
   })
-  it('consome o atalho nas extremidades da página', () => {
+  it('para no topo e abre uma linha comum antes do último parágrafo ao descer', () => {
     open(p('um'), bullets(item('dois', numbered(item('três')))), p('quatro'))
-    for (const [line, key] of [
-      ['um', 'ArrowUp'],
-      ['quatro', 'ArrowDown'],
-    ]) {
-      caret(line, 1)
-      const previous = editor.state.doc
-      expect(alt(key)).toBe(true)
-      expect(editor.state.doc).toBe(previous)
-      checkCaret(line, 1)
-    }
+    caret('um', 1)
+    const previous = editor.state.doc
+    expect(alt('ArrowUp')).toBe(true)
+    expect(editor.state.doc).toBe(previous)
+    checkCaret('um', 1)
+    caret('quatro', 1)
+    expect(alt('ArrowDown')).toBe(true)
+    expect(editor.state.doc.childCount).toBe(4)
+    expect(editor.state.doc.child(1).eq(previous.child(1))).toBe(true)
+    expect(editor.state.doc.child(2).eq(editor.schema.nodes.paragraph.create())).toBe(true)
+    checkCaret('quatro', 1)
   })
 
   describe('movimentação de um intervalo explícito', () => {
@@ -1704,10 +1707,15 @@ describe('movimentação por Alt e setas', () => {
       expect(textColumns()).toEqual([['Texto', 1], ['Detalhe', 3]])
       expect(editor.state.selection).toBeInstanceOf(AllSelection)
       alt('ArrowUp')
-      alt('ArrowDown')
       alt('ArrowLeft')
       expect(editor.state.doc.eq(original)).toBe(true)
       expect(editor.state.selection).toBeInstanceOf(AllSelection)
+      alt('ArrowDown')
+      expect(textColumns()).toEqual([['', 0], ['Texto', 0], ['Detalhe', 2]])
+      expect(editor.state.selection.from).toBe(editor.state.doc.firstChild!.nodeSize)
+      expect(editor.state.selection.to).toBe(editor.state.doc.content.size)
+      alt('ArrowLeft')
+      expect(textColumns()).toEqual([['', 0], ['Texto', 0], ['Detalhe', 2]])
     })
   })
   it.each(['parágrafo', 'título', 'numeral', 'bullet'])('o ramo de um %s inclui linhas soltas e marcadas pelo recuo', kind => {
@@ -1941,9 +1949,11 @@ describe('movimentação por Alt e setas', () => {
       ['Detalhes', 3], ['Filho', 4]])
     expect(editor.state.selection.$head.node(-1).content.eq(branch.content)).toBe(true)
     checkCaret('def', 2)
-    const moved = editor.state.doc
     alt('ArrowDown')
-    expect(editor.state.doc).toBe(moved)
+    expect(textColumns()).toEqual([['Topo', 1], ['abc', 2], ['ghi', 1], ['Fim', 0], ['', 0], ['def', 3],
+      ['Detalhes', 3], ['Filho', 4]])
+    checkCaret('def', 2)
+    const moved = editor.state.doc
     editor.commands.setContent(parseMarkdown(serializeMarkdown(moved)))
     expect(editor.state.doc.eq(moved)).toBe(true)
   })
@@ -2116,9 +2126,9 @@ describe('linha sem marcador entre duas sublistas', () => {
     caret('B', 1)
     ctrl('.')
     keys('Tab')
-    expect(nodes()[0].content![0].content![2].attrs!.indent).toBe(2)
-    keys('Tab', { shiftKey: true })
     expect(nodes()[0].content![0].content![2].attrs!.indent).toBe(1)
+    keys('Tab', { shiftKey: true })
+    expect(nodes()[0].content![0].content![2].attrs!.indent).toBe(0)
     checkCaret('B', 1)
   })
 })
@@ -2285,6 +2295,41 @@ it('mantém o recuo de parágrafo usado nos grupos desmarcados anteriores ao off
   checkCaret('pai', 1)
 })
 
+it.each([0, 1, 2])('o menu restaura o recuo %i sem acumular deslocamentos após trocar de marcador', indent => {
+  open({ ...p('Linha'), attrs: { indent } })
+  caret('Linha', 2)
+  const original = editor.state.doc
+  ctrl('.')
+  ctrl(';')
+  const marked = editor.state.doc
+  editor.commands.setContent(parseMarkdown(serializeMarkdown(marked)))
+  caret('Linha', 2)
+  expect(removeLineMarkers(editor)).toBe(true)
+  expect(editor.state.doc.eq(original)).toBe(true)
+  checkCaret('Linha', 2)
+  ctrl('z')
+  expect(editor.state.doc.eq(marked)).toBe(true)
+  ctrl('y')
+  expect(editor.state.doc.eq(original)).toBe(true)
+})
+
+it.each([-1, 0, 1])('alternar o marcador preserva o ajuste individual %i e a coluna de todos os descendentes', lineIndent => {
+  open(bullets({ ...item('Pai', p('Continuação'), numbered(item('Filha', bullets(item('Neto'))))),
+    attrs: { itemIndent: 1, lineIndent } }, item('Irmão')))
+  const original = editor.state.doc
+  for (let i = 0; i < 2; i++) {
+    caret('Pai', 2)
+    ctrl('.')
+    expect(textColumns()).toEqual([['Pai', 1 + lineIndent], ['Continuação', 2], ['Filha', 3], ['Neto', 4], ['Irmão', 1]])
+    const saved = serializeMarkdown(editor.state.doc)
+    editor.commands.setContent(parseMarkdown(saved))
+    caret('Pai', 2)
+    ctrl('.')
+    expect(editor.state.doc.eq(original)).toBe(true)
+    checkCaret('Pai', 2)
+  }
+})
+
 it('um título recebe e perde o marcador sem inserir uma linha antes dele', () => {
   open({ ...p('Cabeçalho'), type: 'heading', attrs: { level: 2 } })
   caret('Cabeçalho', 4)
@@ -2294,10 +2339,7 @@ it('um título recebe e perde o marcador sem inserir uma linha antes dele', () =
   expect(listKindAtSelection(editor.state)).toBe('bulletList')
   checkCaret('Cabeçalho', 4)
   ctrl('.')
-  const unmarked = editor.state.doc.firstChild!
-  expect(unmarked.type.name).toBe('unmarkedItem')
-  expect(unmarked.firstChild!.eq(original.firstChild!)).toBe(true)
-  expect(unmarked.attrs.markerGutter).toBeTruthy()
+  expect(editor.state.doc.eq(original)).toBe(true)
   checkCaret('Cabeçalho', 4)
 })
 
@@ -2629,6 +2671,22 @@ describe('limite do recuo', () => {
     expect(currentDepth()).toBe(limit)
     expect(changeIndent(editor, 1)).toBe(false)
     expect(editor.state.selection.$from.node(-1).attrs.checked).toBe(true)
+  })
+
+  it('desconta o recuo do item e do parágrafo ao aninhar no último nível de uma lista de outro tipo', () => {
+    open(numbered({ ...item('Pai'), attrs: { itemIndent: limit - 2 } }), bullets({
+      type: 'listItem', attrs: { itemIndent: 1 },
+      content: [{ ...p('Filho'), attrs: { indent: limit - 2 } }],
+    }))
+    caret('Filho', 2)
+    const original = editor.state.doc
+    expect(currentDepth()).toBe(limit - 1)
+    expect(changeIndent(editor, 1)).toBe(true)
+    expect(currentDepth()).toBe(limit)
+    expect(changeIndent(editor, 1)).toBe(false)
+    expect(runEditorAction(editor, 'undo')).toBe(true)
+    expect(editor.state.doc.eq(original)).toBe(true)
+    checkCaret('Filho', 2)
   })
 
   it('confere a profundidade herdada do novo pai em listas de tipos diferentes', () => {

@@ -116,7 +116,7 @@ export function cardFullscreen(card: HTMLElement, actions: HTMLElement, status: 
     unbindSize = undefined
     menu.replaceChildren()
   }
-  function contextMenu(x: number, y: number, extra: PreviewAction[] = []) {
+  function contextMenu(x: number, y: number, extra: PreviewAction[] = [], primary?: PreviewAction) {
     clearMenu()
     function command([name, run, tooltip]: PreviewAction) {
       const item = menu.appendChild(document.createElement('button'))
@@ -126,6 +126,7 @@ export function cardFullscreen(card: HTMLElement, actions: HTMLElement, status: 
       if (tooltip) item.title = tooltip
       item.onclick = () => { menu.hidePopover(); run() }
     }
+    if (primary) command(primary)
     command([label(), toggle, active() ? t('Voltar à visualização dentro da nota') : fullscreenTooltip])
     if (view.editable) unbindSize = addSizeMenu(menu, view, getPos, run => {
       menu.hidePopover()

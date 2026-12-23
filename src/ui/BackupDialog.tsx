@@ -1,6 +1,6 @@
 import { getLanguage, t } from '../i18n'
 import { useEffect, useState } from 'react'
-import { CalendarClock, ChevronRight, CircleAlert, CircleCheck, FolderOpen, HardDrive, X } from 'lucide-react'
+import { ArchiveRestore, CalendarClock, ChevronRight, CircleAlert, CircleCheck, FolderOpen, HardDrive, X } from 'lucide-react'
 import type { BackupStatus, DesktopAPI } from '../shared/api'
 import { settingsFileName } from '../shared/settings-file'
 import { Dialog, Tool } from './Controls'
@@ -88,7 +88,9 @@ export function BackupPreference({ api, open }: { api: StatusApi; open: () => vo
   </button>
 }
 
-export function BackupDialog({ api, close, intro = false }: { api: DesktopAPI; close: () => void; intro?: boolean }) {
+export function BackupDialog({ api, close, restore, intro = false }: {
+  api: DesktopAPI; close: () => void; restore?: () => void; intro?: boolean
+}) {
   const [welcome, setWelcome] = useState(intro)
   const { status, error, setError, refresh } = useBackupStatus(api)
   const [action, setAction] = useState<Action>()
@@ -131,12 +133,15 @@ export function BackupDialog({ api, close, intro = false }: { api: DesktopAPI; c
   const unavailable = !!status?.destinationError
   const failed = !!status?.folder && (!!status.error || unavailable)
   const problem = error || (!busy && (status?.error || status?.destinationError))
+  const restoreButton = restore && <button type="button" className="backup-restore" disabled={busy}
+    onClick={() => { close(); restore() }}><ArchiveRestore />{t('Restaurar backup…')}</button>
   if (welcome) return <Dialog key="intro" title={t('Proteja suas anotações')} close={close}>
     <div className="backup-settings">
       <p>{t('Escolha uma pasta para fazer o primeiro backup das suas notas, anexos locais e preferências. Com o {app} aberto, a cópia se repete a cada 24 horas se houver alterações.')}</p>
       <p className="backup-suggestion"><HardDrive /><span><strong>{t('Prefira uma pasta privada em outro disco.')}</strong>
         {' '}{t('Assim, se a unidade da biblioteca falhar, você ainda terá uma cópia.')}</span></p>
       <p className="backup-later">{t('Você pode configurar depois em')} <strong>{t('Arquivo → Backup da biblioteca')}</strong>.</p>
+      {restoreButton}
       {problem && <div className="backup-error" role="alert">{problem}</div>}
     </div>
     <div className="dialog-actions backup-actions">
@@ -199,6 +204,7 @@ export function BackupDialog({ api, close, intro = false }: { api: DesktopAPI; c
           </div>}
           <p>{t('Cada subpasta datada contém a biblioteca completa, incluindo os cadernos, as notas e seus identificadores, os anexos locais, as preferências e a lixeira.')}</p>
           <p>{t('Cada backup da biblioteca inclui uma cópia das configurações salvas em {0}.', settingsFileName)}</p>
+          {restoreButton}
           <p className="backup-tip"><HardDrive /><span>{t('Prefira uma pasta privada em outra unidade. Quem tiver acesso a ela poderá ler suas notas. Verifique o espaço disponível, pois o {app} mantém todas as cópias, mesmo após desativar os backups.')}</span></p>
           {copying && !error && <p role="status">{t('Backup em andamento… Você pode fechar esta janela sem interromper a cópia.')}</p>}
         </> : !error && <p role="status">{t('Consultando o backup…')}</p>}

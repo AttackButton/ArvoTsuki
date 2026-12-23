@@ -28,6 +28,14 @@
   padding: 9px;
   color: var(--accent);
 }
+.floating-youtube .youtube-error {
+  grid-column: 1 / -1;
+}
+.youtube-error button {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 3px 5px;
+}
 @media print { .floating-youtube { display: none } }
 
 .youtube-poster {
@@ -209,6 +217,9 @@
 .media-file video { width: min(32rem, 100%); max-height: 60vh; background: #141414 }
 .media-file audio { width: min(22rem, 100%) }
 .media-file:has(video) { width: min(32rem, 100%) }
+/* A drag starting on the player belongs to its native controls. Otherwise
+   Chromium drags the enclosing figure and cancels the seek. */
+.media-file:has(> video:active) { -webkit-user-drag: none }
 .media-file:has(audio) { width: min(22rem, 100%) }
 .media-video-thumbnail:not([hidden]) {
   position: relative;

@@ -1,5 +1,6 @@
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model'
 import { thumbnailURL, youtubeCardAttrs, youtubeId } from './schema'
+import { youtubeLinkCard } from './youtube-title'
 import { linkPastedWebAddresses } from './pasted-web-links'
 import { attachmentNodeType } from './attachment-node'
 import { webAddress } from '../shared/web-links'
@@ -100,7 +101,7 @@ function promotePastedMediaLines(content: Fragment, schema: Schema, cards: Paste
       } else if (video && (video.attachment || cards.pasteYoutubeCards !== false)) {
         flush()
         blocks.push(video.attachment ? schema.nodes[video.attachment].create({ src: video.href, name: video.title })
-          : schema.nodes.youtubeCard.create(youtubeCardAttrs(video.id, video.href, video.title)))
+          : youtubeLinkCard(schema, youtubeCardAttrs(video.id, video.href, video.title)))
       } else {
         if (pending && line.separator) pending.push(line.separator)
         pending ??= []

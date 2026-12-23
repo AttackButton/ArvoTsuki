@@ -5,6 +5,28 @@
   inherits: true;
   initial-value: 0px;
 }
+/* Resolve lengths on the list or item, before the heading marker changes
+   its own em. Siblings still share one column and the same text gap. */
+@property --folio-marker-gutter {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --folio-marker-gap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --folio-task-space {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --folio-head-line {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 /* Resolve the leading space in the marker's font even when the first block
    is a heading with a different font size. */
 @property --folio-task-head-space {
@@ -89,6 +111,33 @@
 }
 .tiptap li {
   padding-inline-start: var(--folio-marker-gap);
+  anchor-scope: --list-item, --marker-object, --marker-head;
+  --folio-head-line: 1lh;
+  --folio-marker-center: anchor(--marker-object center, calc(anchor(--marker-head top, 0px) + var(--folio-head-line) / 2));
+}
+.tiptap li[data-marker-heading] {
+  --folio-head-line: calc(var(--folio-marker-size) * var(--folio-heading-leading));
+  & > :first-child, & > label + div > :first-child { anchor-name: --marker-head; }
+}
+/* Follow the object's real border box through loading, zoom and resizing.
+   A nested list, later block or tall document viewer cannot move this anchor. */
+.tiptap :is(li, li > label + div) {
+  & > [data-marker-object] :is(img[data-page-image], .math-inline),
+  & > [data-media-head] + :is(.media-file, .youtube-card, .document-file:not(.pdf-card), .math-block) {
+    anchor-name: --marker-object;
+  }
+  /* When text shares a line with tall inline content, an empty inline box
+     tracks the first text baseline even if the object wraps to a later row. */
+  & > :is(p, h1, h2, h3, h4, h5, h6):first-child:not([data-marker-object]):has(img[data-page-image], .math-inline) {
+    &:not([data-heading-prefix])::before { content: ''; }
+    &::before {
+      anchor-name: --marker-object;
+      pointer-events: none;
+    }
+  }
+}
+.tiptap li [data-marker-object] .animation-card:has(> canvas) > img {
+  anchor-name: --animation-image, --marker-object;
 }
 .tiptap li::marker {
   font-variant-numeric: tabular-nums;
@@ -102,8 +151,8 @@
 .tiptap ul[data-type='taskList'] > li > label {
   position: absolute;
   inset-inline-end: 100%;
-  inset-block-start: 0;
-  height: calc(1em * var(--folio-line-height));
+  inset-block-start: calc(var(--folio-marker-center) - var(--folio-head-line) / 2);
+  height: var(--folio-head-line);
   display: grid;
   align-items: center;
   user-select: none;
@@ -178,9 +227,11 @@
 .tiptap [data-line-continuation]:not([data-notarium='unmarked-item']) {
   margin-inline-start: calc(-1 * var(--folio-parent-line-indent) * var(--folio-line-step) + var(--folio-parent-overhang, 0px));
 }
-.tiptap [data-marker-gutter] > :is(p, h1, h2, h3, h4, h5, h6):first-child,
+/* Only a task wraps its head in a div. A nested unmarked item can carry
+   its own indentation and a pending marker. */
+.tiptap [data-marker-gutter]:not([data-marker-gutter^="children "]) > :is(p, h1, h2, h3, h4, h5, h6):first-child,
 .tiptap li[data-indented-marker] > :is(p, h1, h2, h3, h4, h5, h6):first-child,
-.tiptap li[data-indented-marker] > div > :is(p, h1, h2, h3, h4, h5, h6):first-child {
+.tiptap :where(ul[data-type='taskList']) > li[data-indented-marker] > div > :is(p, h1, h2, h3, h4, h5, h6):first-child {
   padding-inline-start: 0;
 }
 .tiptap [data-saved-head-space]:not([data-pending-marker]) {
@@ -225,15 +276,15 @@
 .tiptap .list-task-checkbox {
   position: absolute;
   inset-inline-start: 0;
-  inset-block-start: max(0px, calc((1lh - var(--folio-task-size)) / 2));
+  inset-block-start: max(0px, calc(var(--folio-marker-center) - var(--folio-task-size) / 2));
 }
 .tiptap[contenteditable=false] .task-marker-gap { display: none }
 .tiptap .task-marker-gap {
   position: absolute;
   inset-inline-end: 100%;
-  inset-block-start: 0;
+  inset-block-start: calc(var(--folio-marker-center) - var(--folio-head-line) / 2);
   inline-size: max(2px, var(--folio-marker-gap));
-  block-size: 1lh;
+  block-size: var(--folio-head-line);
   cursor: text;
   user-select: none;
 }
@@ -296,6 +347,23 @@
   font-variant-emoji: text;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  inset-block-start: calc(var(--folio-marker-center) - .5lh);
+}
+.tiptap li[data-marker-heading][data-list-marker] {
+  &::before, &::after {
+    font-size: var(--folio-marker-size);
+    line-height: var(--folio-heading-leading);
+    font-weight: 620;
+  }
+}
+.tiptap ol > li[data-marker-heading][data-list-marker] {
+  &::before, &::after { font-family: inherit; }
+  &::before { text-align: left; }
+}
+/* The standard dot and our symbol font are centered about .29em above
+   the baseline. Raise them toward the middle of the capitals (.36em). */
+.tiptap ul > li[data-marker-heading][data-list-marker] {
+  &::before, &::after { inset-block-start: calc(var(--folio-marker-center) - .5lh - .07em); }
 }
 .tiptap ul > li[data-list-marker]::before {
   color: var(--muted);
@@ -325,7 +393,8 @@
 .tiptap li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::before {
   width: max-content;
 }
-.tiptap [data-marker-align='left'] > li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::before {
+.tiptap [data-marker-align='left'] > li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::before,
+.tiptap ol > li[data-marker-heading][data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::before {
   inset-inline-start: var(--folio-marker-start);
   inset-inline-end: auto;
 }
@@ -333,7 +402,6 @@
 .tiptap li[data-list-marker]:not([data-long-list-marker]):is(.text-marker-selected, :has(> .marker-line-picked))::after {
   content: '';
   position: absolute;
-  inset-block-start: 0;
   inset-inline-end: calc(100% + var(--folio-marker-end));
   width: var(--folio-label-width);
   height: 1lh;

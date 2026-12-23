@@ -53,6 +53,7 @@ beforeEach(async () => {
     saveHeadingFolds: library.saveHeadingFolds.bind(library), copyDraft: vi.fn(async () => {}),
     changedLinkPages: library.changedLinkPages.bind(library), indexLinkPages: library.indexLinkPages.bind(library),
     queryLinks: library.queryLinks.bind(library),
+    headers: library.headers.bind(library), attachmentDocument: vi.fn(library.attachmentDocument.bind(library)),
   } as unknown as DesktopAPI
   workspace = createPdfWorkspace({
     api, sessions, pages: () => pages, current: () => first, preferences: () => preferences,
@@ -65,6 +66,47 @@ afterEach(async () => {
   sessions.clear()
   await library.close()
   await rm(root, { recursive: true, force: true })
+})
+
+it('exige o cartão real da leitura antes de consultar a marcação, inclusive durante o recorte', async () => {
+  const entry = mark()
+  await workspace.edit(reading, send(entry, { pageId: second, at: 'end' }))
+  const [citation] = await links(second)
+  const dest = pdfDestination(citation.href)!
+  const card = '<figure data-notarium="document"><a href="' + reading.ref.src + '">Livro.pdf</a></figure>'
+  const save = async (text: string) => library.savePage(first, text, (await library.readPage(first)).revision)
+  await save(['~~~html', card, '~~~'].join('\n'))
+  await expect(workspace.locate(dest)).rejects.toThrow('nenhuma nota ativa')
+  expect(api.attachmentDocument).not.toHaveBeenCalled()
+  await save(card)
+  await expect(workspace.locate({ ...dest, file: randomUUID() })).rejects.toThrow('nenhuma nota ativa')
+  expect(api.attachmentDocument).not.toHaveBeenCalled()
+  await expect(workspace.locate(dest)).resolves.toMatchObject({ pages: [{ id: first, property: false }], mark: entry })
+  const tab = await open(first)
+  tab.editor.commands.clearContent()
+  await expect(workspace.locate(dest)).rejects.toThrow('nenhuma nota ativa')
+  tab.editor.commands.undo()
+  await expect(workspace.locate(dest)).resolves.toMatchObject({ mark: entry })
+  await tab.writer.flush()
+  await library.remove(first)
+  await expect(workspace.locate(dest)).rejects.toThrow('nenhuma nota ativa')
+  await library.restore(first, null)
+  await expect(workspace.locate(dest)).resolves.toMatchObject({ mark: entry })
+  expect(await links(second)).toEqual([citation])
+})
+
+it('distingue a marcação apagada e volta ao destino exato ao desfazer sem mudar o link', async () => {
+  const entry = mark()
+  await workspace.edit(reading, send(entry, { pageId: second, at: 'end' }))
+  const dest = pdfDestination((await links(second))[0].href)!
+  const snapshot = await library.readPage(first)
+  const card = '<figure data-notarium="document"><a href="' + reading.ref.src + '">Livro.pdf</a></figure>'
+  await library.savePage(first, card, snapshot.revision)
+  await workspace.edit(reading, { before: [entry], after: [] })
+  await expect(workspace.locate(dest)).rejects.toThrow('Esta marcação não existe mais no PDF.')
+  await workspace.undo(reading)
+  await expect(workspace.locate(dest)).resolves.toMatchObject({ mark: entry })
+  expect(pdfDestination((await links(second))[0].href)).toEqual(dest)
 })
 
 it('preserva os destinos internos no Markdown e rejeita caminhos, páginas e estilos inválidos', () => {

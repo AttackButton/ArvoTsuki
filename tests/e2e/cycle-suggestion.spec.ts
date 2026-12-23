@@ -180,7 +180,7 @@ test('a volta imediata preserva a escolha de inserir só no cabeçalho', async (
 })
 
 test('a tecla personalizada vale apenas na sugestão explícita', async ({ page }) => {
-  const { line, tags, links, toTag } = await prepare(page, { shortcuts: { cycleSuggestion: 'F8' } })
+  const { line, tags, links, toTag } = await prepare(page, { linkSuggestionsProse: true, shortcuts: { cycleSuggestion: 'F8' } })
   await page.keyboard.type('ArcoV')
   await expect(links).toBeVisible()
   await expect(toTag).toBeHidden()

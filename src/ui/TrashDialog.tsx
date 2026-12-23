@@ -6,7 +6,7 @@ import { hasOriginalTrashLocation } from '../shared/tree'
 import { Dialog } from './Controls'
 import { LibraryIcon } from './LibraryIcon'
 import { trail } from './Library'
-import { libraryActionMessage } from './library-action-summary'
+import { describeItemCounts, describeTrashCounts, describeTrashItems, libraryActionMessage } from './library-action-summary'
 import type { LibraryNotice } from './LibraryNotices'
 import { ReferenceLinks, type ReferenceContext, useReferenceCounts } from './RemovalReferences'
 
@@ -23,7 +23,7 @@ interface Props extends ReferenceContext {
 type Operation = 'restore' | 'purge' | 'empty'
 type Confirmation = { kind: Operation; entries: TrashEntry[]; hasOriginals: boolean }
 const date = new Intl.DateTimeFormat(getLanguage(), { dateStyle: 'short', timeStyle: 'short' })
-const countItems = (count: number) => count === 1 ? t('1 item') : t('{0} itens', count)
+const itemCount = (entries: TrashEntry[]) => entries.reduce((sum, entry) => sum + entry.notebookCount + entry.pageCount, 0)
 const message = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 
 function originalOrder(entries: TrashEntry[]) {
@@ -181,7 +181,8 @@ export function TrashDialog({ api, items, close, onRestore, onNotice, notices, f
   const target = action?.entries.length === 1 ? action.entries[0] : null
   const archivedParent = action?.kind === 'restore' && target && !action.hasOriginals
     ? entries?.find(entry => entry.id === (target.parentEntryId ?? target.parentId)) : null
-  const subject = target ? '“' + target.name + '”' : countItems(action?.entries.length ?? 0)
+  const affected = action ? describeTrashItems(itemCount(action.entries)) : ''
+  const subject = target ? '“' + target.name + '”' : affected
   return (
     <>
       <Dialog title={t('Lixeira')} close={() => { if (!locked.current && !action) close() }}>
@@ -206,12 +207,15 @@ export function TrashDialog({ api, items, close, onRestore, onNotice, notices, f
                   onChange={() => setSelected(allSelected ? new Set() : new Set(entries.map(entry => entry.id)))} />
                 {t('Selecionar todos')}</label>
               <span className="trash-count" aria-live="polite">
-                {selectedEntries.length ? t('{0} de {1}', selectedEntries.length, countItems(entries.length)) : countItems(entries.length)}
+                {describeTrashCounts(entries.length, itemCount(entries))}
               </span>
               <button type="button" className="trash-empty-action" disabled={busy}
                 onClick={() => confirm('empty', entries)}>{t('Esvaziar lixeira')}</button>
             </div>
             {!!selectedEntries.length && <div className="trash-selection-actions">
+              <span className="trash-count" aria-live="polite">
+                {t('Seleção')} · {describeTrashCounts(selectedEntries.length, itemCount(selectedEntries))}
+              </span>
               <button type="button" disabled={busy} onClick={() => confirm('restore', selectedEntries)}>{t('Restaurar selecionados')}</button>
               <button type="button" disabled={busy} onClick={() => confirm('purge', selectedEntries)}>{t('Excluir selecionados')}</button>
             </div>}
@@ -229,6 +233,7 @@ export function TrashDialog({ api, items, close, onRestore, onNotice, notices, f
                       label={entry.kind === 'page' ? t('Nota') : t('Caderno')} />
                     <div className="trash-details">
                       <strong>{entry.name}</strong>
+                      {entry.kind === 'notebook' && <small>{describeItemCounts(entry)}</small>}
                       <small>{entry.parentPath || (entry.parentId === null && hasOriginalTrashLocation(entry) ? t('Raiz da biblioteca') : t('Origem desconhecida'))}</small>
                       {Number.isFinite(deletedAt) && <time dateTime={entry.deletedAt!}>{date.format(deletedAt)}</time>}
                       {groups && count && count.links > 0 && <ReferenceLinks api={api} sessions={sessions}
@@ -267,7 +272,7 @@ export function TrashDialog({ api, items, close, onRestore, onNotice, notices, f
               </select>
             </label>
           </> : <>
-            <p>{action.kind === 'empty' ? t('Excluir permanentemente todos os itens da Lixeira ({0})?', countItems(action.entries.length)) :
+            <p>{action.kind === 'empty' ? t('Excluir permanentemente todos os itens da Lixeira ({0})?', affected) :
               t('Excluir {0} permanentemente?', subject)}</p>
             {action.entries.some(entry => entry.kind === 'notebook') && <p>{t('Os subcadernos e notas arquivados nesses cadernos também serão excluídos.')}</p>}
             {references.status}

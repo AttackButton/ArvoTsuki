@@ -2,8 +2,9 @@ import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { getLanguage, t } from '../src/i18n'
-import type { LibraryAction, LibraryCatalogState, LibraryEntry } from '../src/shared/api'
+import type { LibraryAction, LibraryActionResult, LibraryEntry } from '../src/shared/api'
 import type { LibraryCatalog } from './library-catalog'
+import { RestoreSession } from './restore-session'
 import { Library } from './storage'
 
 // Electron locks the profile directory. A second profile (or a CLI import)
@@ -28,10 +29,10 @@ export async function lockLibrary(root: string) {
   return () => lock.close()
 }
 
-export async function openLibrarySession(entry: LibraryEntry) {
+export async function openLibrarySession(entry: LibraryEntry, reviewingBackup = false) {
   const release = await lockLibrary(entry.path)
   try {
-    const library = await Library.open(entry.path, getLanguage(), { examples: entry.original })
+    const library = await Library.open(entry.path, getLanguage(), { examples: entry.original, reviewingBackup })
     return {
       library,
       async close(interactive: boolean) {
@@ -48,21 +49,26 @@ export async function openLibrarySession(entry: LibraryEntry) {
 export type LibrarySession = Awaited<ReturnType<typeof openLibrarySession>>
 
 interface Picker {
-  chooseFolder(create: boolean): Promise<string | undefined>
+  chooseFolder(create: boolean | 'restore'): Promise<string | undefined>
   confirmOpen(path: string): Promise<boolean>
   showFolder(path: string): Promise<void>
-  switchTo(entry: LibraryEntry): Promise<void>
+  switchTo(entry: LibraryEntry, reviewingBackup: boolean): Promise<void>
   checkReady(switching: boolean): void
 }
 
 // Never accept a path from the renderer. List actions refer to an existing ID,
 // and creating/opening an external directory requires a fresh native choice.
-export function libraryActions(catalog: LibraryCatalog, picker: Picker) {
+export function libraryActions(catalog: LibraryCatalog, picker: Picker,
+  restores = new RestoreSession(catalog, () => () => {})) {
   let busy = false
-  return async (action: LibraryAction): Promise<LibraryCatalogState | null> => {
+  return async (action: LibraryAction): Promise<LibraryActionResult | null> => {
     if (!action || typeof action !== 'object') throw Error(t('Operação inválida.'))
+    if (action.type === 'cancelRestore') {
+      restores.cancel(action.token)
+      return null
+    }
     if (busy) throw Error(t('Aguarde a troca de biblioteca.'))
-    const switching = action.type === 'create' || action.type === 'open' || action.type === 'switch'
+    const switching = action.type === 'create' || action.type === 'open' || action.type === 'switch' || action.type === 'restoreBackup'
     picker.checkReady(switching)
     busy = true
     try {
@@ -84,10 +90,21 @@ export function libraryActions(catalog: LibraryCatalog, picker: Picker) {
           entry = await catalog.create(action.name, parent)
           break
         }
+        case 'restoreBackup': {
+          const restored = await restores.restore(action.token, action.name, action.trusted)
+          if (!restored) return null
+          entry = restored
+          break
+        }
+        case 'previewBackup':
         case 'open': {
-          const path = await picker.chooseFolder(false)
+          const opening = action.type === 'open'
+          const path = await picker.chooseFolder(opening ? false : 'restore')
           if (!path) return null
-          picker.checkReady(true)
+          picker.checkReady(opening)
+          const restore = await restores.preview(path, opening)
+          if (restore) return { ...catalog.state(), restore }
+          if (!opening) return null
           const selected = await catalog.register(path, async folder => {
             if (!await picker.confirmOpen(folder)) return false
             picker.checkReady(true)
@@ -103,7 +120,7 @@ export function libraryActions(catalog: LibraryCatalog, picker: Picker) {
         default: throw Error(t('Operação inválida.'))
       }
       picker.checkReady(true)
-      if (entry.id !== catalog.current.id) await picker.switchTo(entry)
+      if (entry.id !== catalog.current.id) await picker.switchTo(entry, action.type === 'restoreBackup')
       return catalog.state()
     } finally {
       busy = false

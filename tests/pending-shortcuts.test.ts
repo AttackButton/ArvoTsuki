@@ -1,7 +1,9 @@
 import { Editor } from '@tiptap/core'
 import { afterEach, expect, it } from 'vitest'
-import { parseMarkdown } from '../src/editor/codec'
+import { parseMarkdown, serializeMarkdown } from '../src/editor/codec'
+import { lineDepth } from '../src/editor/list-depth'
 import { ListEditing, listKindAtSelection, markerOrdinal, refreshListFormat } from '../src/editor/lists'
+import { beginOutlinePaste } from '../src/editor/pending-list'
 import { editorExtensions } from '../src/editor/schema'
 import { EditorShortcuts } from '../src/editor/shortcuts'
 
@@ -32,6 +34,33 @@ function press(key: string, ctrlKey = false, shiftKey = false) {
 
 const preview = () => editor.view.dom.querySelector<HTMLElement>('[data-pending-marker]')?.dataset.pendingMarker
 const pendingTask = () => editor.view.dom.querySelector<HTMLElement>('[data-pending-task]')?.dataset.pendingTask
+
+it.each([['-', 2], ['-', 3], ['7.', 2], ['7.', 3]] as const)(
+  'Tab após Enter avança um nível na sugestão de %s com recuo local %i e Shift+Tab volta ao inicial',
+  (marker, indent) => {
+    start(`${marker} <p data-indent="${indent}">Alvo</p>\n\n<p></p>`, 'Alvo')
+    const level = () => {
+      const { $from } = beginOutlinePaste(editor.state).selection
+      return lineDepth($from.doc.resolve($from.before()), $from.parent)
+    }
+    const initial = preview()
+    expect(initial).toBeTruthy()
+    expect(level()).toBe(indent)
+    press('Tab')
+    expect(preview()).toBeTruthy()
+    expect(level()).toBe(indent + 1)
+    press('Tab', false, true)
+    expect(preview()).toBe(initial)
+    expect(level()).toBe(indent)
+    press('Tab')
+    press('Enter', true)
+    expect(preview()).toBeUndefined()
+    expect(level()).toBe(indent + 1)
+    editor.commands.insertContent('Filho')
+    const doc = editor.state.doc
+    expect(editor.schema.nodeFromJSON(parseMarkdown(serializeMarkdown(doc))).eq(doc)).toBe(true)
+  },
+)
 
 it('Ctrl+Enter aceita até uma sugestão vazia com tarefa e mantém os filhos e o histórico', () => {
   start('7. [x] Pai\n   - Filho\n8. Seguinte', 'Pai')

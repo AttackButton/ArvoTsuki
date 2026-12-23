@@ -48,8 +48,9 @@ test('arquivos arrastados aceitam velocidade antes da abertura e o áudio não o
   await movie.getByRole('button', { name: /^Reproduzir vídeo/ }).click()
   await expect(video).toHaveJSProperty('playbackRate', .1)
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
-  await video.press('BracketRight')
+  await page.keyboard.press('BracketRight')
   await expect(video).toHaveJSProperty('paused', true)
+  if (canProbe) await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(.25, 4)
   await speed(movie, '4×')
   await expect(video).toHaveJSProperty('playbackRate', 4)
   const audio = card('audio.mp3')
@@ -58,6 +59,38 @@ test('arquivos arrastados aceitam velocidade antes da abertura e o áudio não o
   await expect(audio.locator('audio')).toHaveJSProperty('playbackRate', .5)
   await expect((await menu(audio)).getByRole('button', { name: /quadro/i })).toHaveCount(0)
 })
+
+for (const control of ['miniatura', 'centro', 'botão nativo']) {
+  test(`os colchetes pausam e mudam um quadro após iniciar pelo controle de vídeo (${control})`, async ({ page }) => {
+    const card = (await drop(page, ['video.mp4']))('video.mp4')
+    await speed(card, '0,1×')
+    const video = card.locator('video')
+    const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime)
+    if (control === 'miniatura') await card.locator('.media-video-thumbnail').click()
+    else {
+      await card.getByRole('button', { name: /^Reproduzir vídeo/ }).click()
+      await expect.poll(time).toBeGreaterThan(0)
+      await video.evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 0 })
+      await expect(video).toHaveJSProperty('seeking', false)
+      if (control === 'centro') await video.click()
+      else {
+        await video.hover()
+        const box = (await video.boundingBox())!
+        await page.mouse.click(box.x + 24, box.y + box.height - 32)
+      }
+    }
+    await expect.poll(time).toBeGreaterThan(0)
+    // Locator.press() would move focus away from the control under test.
+    await page.keyboard.press('BracketRight')
+    await expect(video).toHaveJSProperty('paused', true)
+    if (canProbe) {
+      await expect.poll(time).toBeCloseTo(.25, 4)
+      await page.keyboard.press('BracketLeft')
+      await expect.poll(time).toBeCloseTo(0, 4)
+      await expect(video).toHaveJSProperty('paused', true)
+    }
+  })
+}
 
 test('os comandos de quadro mostram o instante decodificado no MP4, MKV e WebM e preservam a pausa', async ({ page }) => {
   test.skip(!canProbe, 'Este teste requer o protocolo fd do FFprobe.')
@@ -164,7 +197,7 @@ test('o ajuste fino lembra a velocidade e respeita os atalhos e a roda escolhido
   const video = card.locator('video')
   await expect(video).toHaveJSProperty('playbackRate', 1.1)
   await expect(video).toHaveJSProperty('paused', false)
-  await video.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
   await expect(video).toHaveJSProperty('paused', true)
   if (canProbe) {
     const current = () => video.evaluate((v: HTMLVideoElement) => v.currentTime)
@@ -177,4 +210,24 @@ test('o ajuste fino lembra a velocidade e respeita os atalhos e a roda escolhido
     await page.mouse.wheel(0, 80)
     await expect.poll(current).toBeCloseTo(now, 3)
   }
+})
+
+test('o botão nativo de pausa devolve o atalho de quadro ao vídeo', async ({ page }) => {
+  const card = (await drop(page, ['video.mp4']))('video.mp4')
+  await speed(card, '0,1×')
+  await card.getByRole('button', { name: /^Reproduzir vídeo/ }).click()
+  const video = card.locator('video')
+  const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime)
+  await expect.poll(time).toBeGreaterThan(0)
+  await video.hover()
+  const box = (await video.boundingBox())!
+  // Chromium sets paused before dispatching the native pause event.
+  await video.evaluate(v => v.addEventListener('pause', () => { v.dataset.pause = 'received' }, { once: true }))
+  await page.mouse.click(box.x + 24, box.y + box.height - 32)
+  await expect(video).toHaveAttribute('data-pause', 'received')
+  const paused = await time()
+  await page.keyboard.press('BracketRight')
+  await expect.poll(time).toBeGreaterThan(paused)
+  if (canProbe) expect(await time()).toBeCloseTo(.25, 4)
+  await expect(video).toHaveJSProperty('paused', true)
 })

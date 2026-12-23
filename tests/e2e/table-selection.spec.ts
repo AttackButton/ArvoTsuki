@@ -17,6 +17,27 @@ async function openTable(page: Page, lastCell = 'D') {
   return { id, editor, table: editor.locator('table') }
 }
 
+test('o nível no menu acompanha o clique dentro de uma seleção que atravessa duas linhas da célula', async ({ page }) => {
+  const { table } = await openTable(page, '<h4>Etapa</h4><p>Descrição</p>')
+  const cell = table.locator('td').last()
+  const menu = page.getByRole('group', { name: 'Opções da nota', exact: true })
+  const label = menu.getByRole('heading', { name: 'Título 4', exact: true })
+  const selected = () => page.evaluate(() => getSelection()?.toString().replace(/\s+/g, ' '))
+  for (const heading of [true, false]) {
+    const line = cell.locator(heading ? 'h4' : 'p')
+    await line.click()
+    await page.keyboard.press(heading ? 'Home' : 'End')
+    await page.keyboard.press(heading ? 'Shift+ArrowDown' : 'Shift+ArrowUp')
+    await page.keyboard.press(heading ? 'Shift+End' : 'Shift+Home')
+    await expect.poll(selected).toBe('Etapa Descrição')
+    await line.click({ button: 'right', position: { x: 20, y: 12 } })
+    await expect(menu).toBeVisible()
+    await expect(label).toHaveCount(heading ? 1 : 0)
+    await page.keyboard.press('Escape')
+    await expect.poll(selected).toBe('Etapa Descrição')
+  }
+})
+
 for (const [key, cells] of [
   ['Control+t', ['C', 'D']],
   ['Control+Shift+t', ['A', 'C']],

@@ -104,7 +104,7 @@ dialog:has(> .library-manager) { width: min(594px, 92vw); }
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.library-manager .library-forget:hover { color: var(--danger); }
+.library-manager .library-forget:hover:enabled { color: var(--danger); }
 .library-manager-actions { flex-wrap: wrap; }
 .library-manager-actions button {
   display: inline-flex;
@@ -129,3 +129,30 @@ dialog:has(> .library-manager) { width: min(594px, 92vw); }
 .library-forget-message,
 .library-action-error { overflow-wrap: anywhere; }
 .library-action-error { color: var(--danger); }
+
+dialog:has(.restore-backup) { width: min(536px, 92vw); }
+.restore-backup fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.restore-backup p { margin: 0; line-height: 1.45; }
+.restore-backup small { color: var(--muted); line-height: 1.45; }
+.restore-modes { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.restore-counts {
+  margin: 0;
+  padding: 10px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr 1fr;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--faint-line);
+}
+.restore-counts dt { font-size: 12px; color: var(--muted); }
+.restore-counts dd { margin: 4px 0 0; font-weight: 550; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .restore-counts { grid-template-columns: 1fr 1fr; }
+}

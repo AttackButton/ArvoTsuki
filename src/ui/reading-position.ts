@@ -2,9 +2,17 @@ import { NodeSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type { ReadingPosition } from '../shared/api'
 
+// A reader can switch tabs or close the window while the first frame is
+// still loading. Keep the intended anchor only at the provisional scrollTop.
+const waitingForFrame = new WeakMap<HTMLElement, { top: number; anchor: NonNullable<ReadingPosition['anchor']> }>()
+
 export function captureReadingPosition(area: HTMLElement, view: EditorView, revision: string | null): ReadingPosition {
   const top = Math.max(0, area.scrollTop)
   const left = Math.max(0, view.dom.scrollLeft)
+  const pending = waitingForFrame.get(area)
+  if (pending && pending.top === top && pending.anchor.revision === revision)
+    return { top, left, anchor: pending.anchor }
+  waitingForFrame.delete(area)
   const anchor = top && revision ? visiblePassage(area, view) : undefined
   return anchor && revision ? { top, left, anchor: { ...anchor, revision } } : { top, left }
 }
@@ -17,21 +25,49 @@ export function visiblePassage(area: HTMLElement, view: EditorView) {
   const x = (Math.max(visible.left, text.left) + Math.min(visible.right, text.right)) / 2
   const hit = view.posAtCoords({ left: x, top: y })
   if (!hit) return
+  // The midpoint can be to the right of a narrow video. ProseMirror then
+  // returns the boundary after it, whose coordinates follow the next line.
+  // Use the actual card under the top edge, including between adjacent videos.
+  const at = view.state.doc.resolve(hit.pos)
+  if (!at.parent.inlineContent) {
+    for (const before of [true, false]) {
+      const node = before ? at.nodeBefore : at.nodeAfter
+      if (node?.type.name !== 'mediaFile') continue
+      const pos = before ? hit.pos - node.nodeSize : hit.pos
+      const card = view.nodeDOM(pos)
+      if (!(card instanceof Element)) continue
+      const box = card.getBoundingClientRect()
+      if (box.top <= y && y < box.bottom) return { pos, offset: box.top - visible.top }
+    }
+  }
   const offset = view.coordsAtPos(hit.pos).top - visible.top
   return { pos: hit.pos, offset }
 }
 
 export function restoreReadingPosition(area: HTMLElement, view: EditorView, revision: string | null, saved?: ReadingPosition) {
   const text = view.dom
+  waitingForFrame.delete(area)
   text.scrollLeft = saved?.left ?? 0
   area.scrollTop = saved?.top ?? 0
   if (!saved) return () => {}
   const { top, left, anchor } = saved
   return keepPassageInView(area, view, () => {
     text.scrollLeft = left
+    waitingForFrame.delete(area)
     if (anchor && anchor.revision === revision && anchor.pos <= view.state.doc.content.size) {
-      const lineTop = view.coordsAtPos(anchor.pos).top
-      area.scrollTop += lineTop - area.getBoundingClientRect().top - anchor.offset
+      const card = view.state.doc.nodeAt(anchor.pos)?.type.name === 'mediaFile' && view.nodeDOM(anchor.pos)
+      if (card instanceof Element) {
+        // A video starts as a short caption. Leave it in the viewport so
+        // IntersectionObserver can request its frame. On resize, align the
+        // original pixel inside the card as soon as it exists.
+        const box = card.getBoundingClientRect()
+        const offset = Math.max(anchor.offset, 2 - box.height)
+        area.scrollTop += box.top - area.getBoundingClientRect().top - offset
+        if (offset !== anchor.offset) waitingForFrame.set(area, { top: area.scrollTop, anchor })
+      } else {
+        const lineTop = view.coordsAtPos(anchor.pos).top
+        area.scrollTop += lineTop - area.getBoundingClientRect().top - anchor.offset
+      }
     } else area.scrollTop = top
   })
 }
@@ -78,10 +114,12 @@ export function positionSearchResult(view: EditorView, element?: HTMLElement) {
 export function keepPassageInView(area: HTMLElement, view: EditorView, align: () => void, watchPane = false) {
   let restoring = true
   let appliedTop = area.scrollTop
+  let appliedHeight = area.scrollHeight
   function restore() {
     if (!restoring || !view.dom.isConnected) return
     align()
     appliedTop = area.scrollTop
+    appliedHeight = area.scrollHeight
   }
   const observer = new ResizeObserver(restore)
   function stop() {
@@ -91,7 +129,13 @@ export function keepPassageInView(area: HTMLElement, view: EditorView, align: ()
       document.removeEventListener(event, stop, true)
     area.removeEventListener('scroll', moved)
   }
-  function moved() { if (Math.abs(area.scrollTop - appliedTop) > 1) stop() }
+  function moved() {
+    if (Math.abs(area.scrollTop - appliedTop) <= 1) return
+    // Chromium can adjust scrollTop for a layout change before ResizeObserver
+    // runs. Explicit wheel, pointer and keyboard input already stops us.
+    if (area.scrollHeight !== appliedHeight) restore()
+    else stop()
+  }
   for (const event of ['wheel', 'pointerdown', 'keydown', 'beforeinput'])
     document.addEventListener(event, stop, { passive: true, capture: true })
   area.addEventListener('scroll', moved)

@@ -46,6 +46,7 @@ test('a escrita combina nome e tags e mantém títulos, foco, Esc e Enter', asyn
 })
 
 test('prosa e colchetes fechados permitem selecionar uma nota por tag sem reservar um destino', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ linkSuggestionsProse: true }))
   const { editor, panel, href } = await prepare(page)
   await page.keyboard.type('revisao')
   await expect(panel.getByRole('status')).toBeEmpty()

@@ -203,6 +203,7 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   previewPdf: boolean
   pdfColors: string[]
   pdfConfirmDelete: boolean
+  pdfSelectionLinks: boolean
   pdfResume: boolean
   pdfExpand: boolean
   previewMarkdown: boolean
@@ -213,6 +214,7 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   storageIndicators: 'always' | 'external' | 'hover' | 'hidden'
   pageEmbedOverrides: Record<string, Partial<EmbedPreferences>>
   pasteYoutubeCards: boolean
+  fetchYoutubeTitleOnInsert: boolean
   includeYoutubeSourceLink: boolean
   resumeYoutubeOnReturn: boolean
   keepPdfOpen: boolean
@@ -247,6 +249,8 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   treeIconColors: Record<string, string>
   showPageOutline: boolean
   showHeadingFoldControls: boolean
+  showListFoldControls: boolean
+  foldControlsOnHover: boolean
   enableFootnotes: boolean
   enableMath: boolean
   footnoteCopyPageIds: string[]
@@ -269,6 +273,9 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   includeListDescendants: boolean
   listMarkersByLevel: boolean
   autoRenumberFollowing: boolean
+  preventHeadingLeadingSpaces: boolean
+  preventBulletLeadingSpaces: boolean
+  preventNumberLeadingSpaces: boolean
   applyNumericMarkerFormatToFollowing: boolean
   listFormat: ListFormat
   taskCheckboxPosition: 'after' | 'before'
@@ -302,14 +309,19 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   shortcuts: Record<string, string>
 }
 
-export interface PageSnapshot {
+export interface PageFolds {
+  /** Positions of collapsed headings and list items in this exact revision of the note. */
+  headingFolds?: number[]
+  /** Exclusive ends for closed headings with newer, still visible text after them. */
+  headingFoldEnds?: Record<number, number>
+}
+
+export interface PageSnapshot extends PageFolds {
   createdAt: string
   markdown: string
   revision: string
   /** Last watched second by video ID and its occurrence in this note. */
   youtubePositions?: Record<string, number>
-  /** Positions of collapsed headings in this exact revision of the note. */
-  headingFolds?: number[]
 }
 
 export interface TagFilter {
@@ -382,17 +394,39 @@ export interface LibraryCatalogState {
   warning?: string
 }
 
+export interface BackupPreview {
+  token: string
+  source: string
+  parent: string
+  name: string
+  date: number
+  notebooks: number
+  notes: number
+  /** All archived notebooks and notes, including descendants. */
+  trash: number
+  /** Top-level entries displayed as rows in Trash. */
+  trashGroups: number
+  attachments: number
+  settings: boolean
+}
+
+export type LibraryActionResult = LibraryCatalogState & { restore?: BackupPreview }
+
 // Only Main may accept a new filesystem location, through the native folder picker.
 export type LibraryAction =
   | { type: 'create'; name: string; chooseParent?: boolean }
   | { type: 'open' }
+  | { type: 'previewBackup' }
+  | { type: 'restoreBackup'; token: string; name: string; trusted: boolean }
+  | { type: 'cancelRestore'; token: string }
   | { type: 'switch' | 'forget' | 'show'; id: string }
   | { type: 'rename'; id: string; name: string }
 
 export interface DesktopAPI {
   readonly interfaceLanguage: Language
+  libraryReady(): void
   libraryCatalog(): Promise<LibraryCatalogState>
-  libraryAction(action: LibraryAction): Promise<LibraryCatalogState | null>
+  libraryAction(action: LibraryAction): Promise<LibraryActionResult | null>
   list(): Promise<TreeItem[]>
   headers(): Promise<HeaderState>
   updateHeaders(revision: number, action: HeaderAction): Promise<HeaderState>
@@ -453,6 +487,7 @@ export interface DesktopAPI {
   recheckBackupFolder(): Promise<BackupStatus>
   dismissBackupFolderWarning(): Promise<void>
   disableBackup(): Promise<BackupStatus>
+  onBeforeBackup(callback: () => Promise<boolean>): () => void
   onBackupStatus(callback: (status: BackupStatus) => void): () => void
   onBackupError(callback: (message: string) => void): () => void
   checkpointPage(id: string, markdown: string, revision: string): Promise<void>
@@ -460,21 +495,22 @@ export interface DesktopAPI {
   readRecovery(id: string): Promise<string>
   restoreRecovery(id: string): Promise<TreeItem>
   discardRecovery(id: string): Promise<void>
-  saveHeadingFolds(id: string, revision: string, positions: number[]): Promise<void>
+  saveHeadingFolds(id: string, revision: string, positions: number[], ends?: Record<number, number>): Promise<void>
   saveYoutubePositions(id: string, changes: Record<string, number>): Promise<void>
+  fetchYoutubeTitle(videoId: string): Promise<string | null>
   mediaBookmarks(src: string, action?: MediaBookmarkAction): Promise<MediaBookmark[]>
   mediaSpeed(src: string, rate?: number): Promise<number | null>
   /** Captures the previous session once per window, before reading the current tabs. */
   beginTabSession(): Promise<TabSession>
   preferences(): Promise<Preferences>
   exportSettings(settings: PortableSettings): Promise<boolean>
-  importSettings(): Promise<SettingsImport | null>
+  importSettings(backupToken?: string): Promise<SettingsImport | null>
   preferenceWarning(): Promise<string | null>
   setPreferences(patch: Partial<Preferences>): Promise<void>
   listPlugins(): Promise<PluginCatalog>
   installPlugin(): Promise<PluginCatalog | null>
   uninstallPlugin(id: string): Promise<PluginCatalog | null>
-  previewNoteTransfer(request: TransferRequest): Promise<TransferPreview | null>
+  previewNoteTransfer(request: TransferRequest): Promise<TransferPreview | { restore: BackupPreview } | null>
   finishNoteTransfer(token: string, confirm: boolean): Promise<TransferResult | null>
   importTreeFile(): Promise<{ created: number; reused: number } | null>
   pickConversationHTML(): Promise<{ html: string; name: string; token: string } | null>

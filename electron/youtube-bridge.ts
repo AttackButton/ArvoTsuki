@@ -6,6 +6,10 @@ interface Player {
   pauseVideo(): void
   getDuration(): number
   seekTo(seconds: number, allowSeekAhead: boolean): void
+  isMuted?(): boolean
+  mute?(): void
+  getVolume?(): number
+  setVolume?(volume: number): void
   getPlaybackRate?(): number
   getAvailablePlaybackRates?(): number[]
   setPlaybackRate?(rate: number): void
@@ -15,6 +19,7 @@ interface PlayerEvent { target: Player; data: number }
 interface PlayerEvents {
   onReady(event: PlayerEvent): void
   onStateChange(event: PlayerEvent): void
+  onAutoplayBlocked(): void
   onPlaybackRateChange(event: PlayerEvent): void
   onError(event: PlayerEvent): void
 }
@@ -26,6 +31,28 @@ let hasPosition = !resumeFrom
 let player: Player | undefined
 let timer: number | undefined
 let browserRequest: number | undefined
+
+// The SDK has no volume-change event. Sample while paused too, and send
+// only changes. A muted player can still have a nonzero volume setting.
+let lastMuted: boolean | undefined
+let lastVolume: number | undefined
+function reportAudio() {
+  const muted = player?.isMuted?.()
+  const volume = player?.getVolume?.()
+  if (muted === lastMuted && volume === lastVolume) return
+  lastMuted = muted
+  lastVolume = volume
+  parent.postMessage({ type: 'folio-youtube-audio', muted, volume }, '*')
+}
+
+function restoreAudio(target: Player) {
+  // Never unmute or raise a zero volume chosen in the YouTube player.
+  const initial = target.getVolume?.()
+  const volume = Number(params.get('volume'))
+  if (params.has('volume') && Number.isInteger(volume) && volume >= 0 && volume <= 100 &&
+      initial !== 0 && volume !== initial && (!target.isMuted?.() || volume === 0)) target.setVolume?.(volume)
+  if (params.get('muted') === '1') target.mute?.()
+}
 
 function position(state: number) {
   const seconds = player?.getCurrentTime()
@@ -138,16 +165,23 @@ Object.assign(window, {
     new YT.Player(document.getElementById('player')!, { events: {
       onReady({ target }) {
         player = target
+        restoreAudio(target)
+        reportAudio()
         parent.postMessage({ type: 'folio-youtube-ready' }, '*')
         rates()
         if (browserRequest !== undefined) pauseForBrowser(target.getPlayerState())
         else if (params.get('autoplay') !== '0') target.playVideo()
         timer = window.setInterval(() => {
+          reportAudio()
           if (player?.getPlayerState() === 1) report(1)
         }, 1000)
       },
       onPlaybackRateChange() { rates() },
+      onAutoplayBlocked() {
+        parent.postMessage({ type: 'folio-youtube-blocked' }, '*')
+      },
       onStateChange({ data }) {
+        reportAudio()
         if (data === 2) {
           settling = false
           if (afterPause != null) { seekPaused(); return }
@@ -166,4 +200,5 @@ Object.assign(window, {
     } })
   },
 })
+window.addEventListener('blur', reportAudio)
 window.addEventListener('pagehide', stopTimer)

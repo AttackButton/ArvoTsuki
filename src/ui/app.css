@@ -112,6 +112,7 @@ svg {
   vertical-align: middle;
 }
 .app {
+  --library-width: min(var(--sidebar-width), 55vw);
   height: 100dvh;
   min-height: 300px;
   display: flex;
@@ -196,6 +197,16 @@ svg {
   gap: 4px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+/* Size the label to the widest translated line without adding height or
+   measuring the toolbar again on every editor selection. */
+.stable-tool-label::before {
+  content: attr(data-labels);
+  display: block;
+  white-space: pre;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 .toolbar {
   height: 48px;
@@ -361,7 +372,7 @@ select option {
 }
 .library {
   container: library / inline-size;
-  width: min(var(--sidebar-width), 55vw);
+  width: var(--library-width);
   flex-shrink: 0;
   min-width: 0;
   display: flex;
@@ -567,7 +578,7 @@ select option {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: -1;
+  z-index: 1000;
   width: max-content;
   padding: 16px 0 0 12px;
   pointer-events: none;
@@ -602,13 +613,23 @@ select option {
 .tree-insertion.below {
   bottom: 0;
 }
+/* Crossing the edge on the way to a notebook's center should not flash a
+   line past its entire subtree. Only the paint waits, never the drop. */
+.tree-row[data-kind='notebook'] ~ .tree-insertion {
+  animation: tree-edge-marker 0s 85ms backwards;
+}
+@keyframes tree-edge-marker {
+  from { visibility: hidden; }
+}
 .tree-insertion::before {
   content: '';
   position: absolute;
   top: 50%;
   left: 0;
-  width: 6px;
-  height: 6px;
+  /* Paint the 6px dot without extending the scroll range below the last row. */
+  width: 2px;
+  height: 2px;
+  box-shadow: 0 0 0 2px var(--accent);
   border-radius: 50%;
   background: var(--accent);
   transform: translate(-50%, -50%);
@@ -621,18 +642,24 @@ select option {
 .tree-row.invalid {
   outline: 1px dashed var(--danger);
 }
-.root-drop,
-.empty-add {
+.root-drop {
   padding: 10px;
   font-size: 11px;
   color: var(--muted);
 }
+.tree-scroll:has(> .empty-add) {
+  display: flex;
+}
 .empty-add {
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 5px;
-  text-align: left;
+  margin: auto;
+  gap: 6px;
+  max-width: calc(100% - 8px);
+  text-wrap: balance;
+}
+.empty-add:focus-visible {
+  outline-offset: 2px;
 }
 .drop-hint {
   min-width: 0;
@@ -687,6 +714,9 @@ select option {
   gap: 5px;
 }
 .paper-scroll {
+  /* Keep anchored controls in this pane's scroll coordinates. Focusing a
+     fold arrow below the viewport should scroll its line into view. */
+  contain: layout;
   overflow-y: auto;
   flex: 1;
   scrollbar-width: thin;
@@ -702,9 +732,25 @@ select option {
   display: none;
 }
 @media screen {
+  .paper-scroll {
+    scrollbar-gutter: stable;
+  }
+  /* Overlap the paper instead of adding space after it. Shortening the
+     note can then keep the clicked fold arrow at its previous height. */
+  .paper-scroll::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    block-size: var(--fold-scroll-top, 0px);
+    inline-size: 1px;
+    overflow-anchor: none;
+    pointer-events: none;
+  }
   .paper {
     zoom: var(--page-zoom);
-    --paper-outline-offset: calc(9px / var(--page-zoom));
+    /* Keep the outline just outside the arrows in the left margin. */
+    --paper-outline-offset: calc(13px / var(--page-zoom));
   }
   .paper .page-width-handle {
     zoom: calc(1 / var(--page-zoom));
@@ -774,8 +820,9 @@ select option {
 .page-width-handle.right {
   left: calc(100% + 4px);
 }
+/* Leave the center of the left handle outside the folding controls. */
 .page-width-handle.left {
-  right: calc(100% + 4px);
+  right: calc(100% + 8px);
 }
 .page-width-handle:is(:hover, :focus-visible, :active)::after {
   content: '';
@@ -783,6 +830,9 @@ select option {
   inset: 0 5px;
   background: var(--accent);
   opacity: 0.8;
+}
+.page-width-handle.right:is(:hover, :focus-visible, :active)::after {
+  inset-inline: 9px 1px;
 }
 .reading-slider {
   display: grid;
@@ -858,6 +908,7 @@ select option {
 }
 .tiptap {
   --folio-line-gap: 0.35em;
+  --folio-heading-leading: max(1.1, calc(var(--folio-line-height, 1.6) * 0.8));
   min-height: calc(100vh - 350px);
   outline: none;
   overflow-wrap: anywhere;
@@ -877,7 +928,7 @@ select option {
 .tiptap h5,
 .tiptap h6 {
   font-weight: 620;
-  line-height: max(1.1, calc(var(--folio-line-height, 1.6) * 0.8));
+  line-height: var(--folio-heading-leading);
   letter-spacing: -0.035em;
   color: var(--text);
 }
@@ -1074,11 +1125,21 @@ select option {
   gap: 3px 8px;
   padding: 10px 27px 10px 14px;
 }
-.youtube-card figcaption strong {
-  overflow-wrap: anywhere;
+.youtube-caption-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
 }
+.youtube-card figcaption strong { min-width: 0; }
 .youtube-card .youtube-title {
+  display: block;
+  max-width: 100%;
   width: fit-content;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.6;
   font-weight: 650;
   color: var(--text);
   text-decoration: none;
@@ -1087,6 +1148,21 @@ select option {
 .youtube-card .youtube-title:focus-visible {
   text-decoration: underline;
 }
+.youtube-card .youtube-get-title {
+  flex: none;
+  max-width: 60%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 7px;
+  line-height: 1.8;
+  color: var(--text);
+  background: var(--accent-soft);
+  font-size: .8em;
+  font-weight: 500;
+  border-radius: 5px;
+}
+.tiptap[contenteditable='false'] .youtube-get-title { display: none; }
 .youtube-card .youtube-source {
   grid-column: 1 / -1;
   grid-row: 2;
@@ -1161,13 +1237,17 @@ select option {
 }
 .youtube-start-fields label { flex: 1 1 130px; margin: 0; min-width: 0; }
 .youtube-start-fields input { font-variant-numeric: tabular-nums; }
-.youtube-start-fields button {
+.youtube-start-fields button,
+.youtube-title-field button {
   padding: 9px 12px;
   font-size: 13px;
   border-radius: 5px;
   color: var(--accent);
   background: var(--accent-soft);
 }
+dialog:has(.youtube-title-field) { width: min(536px, 90vw); }
+.youtube-title-field button { margin: 0 8px 4px 0; }
+.youtube-title-field [role=alert] { margin-bottom: 0; font-size: 13px; }
 .youtube-start-form .pref-note { margin: 5px 0 0; line-height: 1.5; }
 .youtube-start-form .pref-check { margin: 20px 0 0; font-size: 14px; }
 .youtube-start-form [role=alert] { font-size: 13px; }
@@ -1606,6 +1686,11 @@ button.destructive {
   }
   .toolbar {
     padding-inline: 4px;
+  }
+}
+@media (max-width: 1280px) {
+  .choose-heading .stable-tool-label {
+    display: none;
   }
 }
 .library-panel {

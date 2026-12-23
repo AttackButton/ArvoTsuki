@@ -3,6 +3,15 @@ import type { TrashEntry, TreeItem } from '../shared/api'
 
 type ItemCounts = Pick<TrashEntry, 'notebookCount' | 'pageCount'>
 
+export function describeTrashItems(items: number) {
+  return items === 1 ? t('1 item') : t('{0} itens', items)
+}
+
+export function describeTrashCounts(groups: number, items: number) {
+  const rows = groups === 1 ? t('1 grupo') : t('{0} grupos', groups)
+  return rows + ' · ' + describeTrashItems(items)
+}
+
 export function countLibrarySelection(items: TreeItem[], selected: ReadonlySet<string>): ItemCounts {
   const byId = new Map(items.map(item => [item.id, item]))
   let notebookCount = 0

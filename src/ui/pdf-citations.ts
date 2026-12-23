@@ -3,11 +3,11 @@ import type { Transaction } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { t } from '../i18n'
 import { parseDocument, serializeMarkdown } from '../editor/codec'
-import { mapHeadingFolds } from '../editor/heading-fold'
 import { documentLinks, linkDraftRevision } from '../editor/link-occurrences'
 import { citationText } from '../editor/pdf-citation-edit'
 import type { PdfEdit, PdfPosition, PdfWorkspace, PdfSend } from '../editor/pdf-workspace'
 import type { Reading } from '../editor/attachment-reading'
+import type { PageFolds } from '../shared/api'
 import { pdfDestination, pdfHref } from '../shared/pdf-link'
 import { attachmentId } from '../shared/attachment-identity'
 import type { ReadingMark } from '../shared/attachment-state'
@@ -15,12 +15,14 @@ import type { LibraryOccurrence } from '../shared/link-occurrences'
 import { resolveOccurrence } from '../shared/link-occurrences'
 import { readOnlyMessage } from '../shared/read-only'
 import { refreshLinkIndex } from './use-link-index'
+import { pdfLocations } from './pdf-locations'
 import { readPageForEdit, type PageEditSnapshot } from './page-edit'
+import { mapPageFolds, savePageFolds } from './page-folds'
 import type { PageSession } from './PageSession'
 
-type Host = Omit<PdfWorkspace, 'edit' | 'undo' | 'links' | 'positions'> & { sessions: Map<string, PageSession> }
+type Host = Omit<PdfWorkspace, 'edit' | 'undo' | 'links' | 'positions' | 'locate'> & { sessions: Map<string, PageSession> }
 type Change = { page: PageEditSnapshot; tr: Transaction; revision?: string }
-type Reverse = { pageId: string; expected: PMNode; steps: unknown[]; headingFolds?: number[] }
+type Reverse = PageFolds & { pageId: string; expected: PMNode; steps: unknown[] }
 type Undo = { before: ReadingMark[]; after: ReadingMark[]; pages: Reverse[] }
 const stale = () => Error(t('A nota mudou durante a operação. Confira a versão atual antes de repetir.'))
 
@@ -88,7 +90,8 @@ function insert(change: Change, target: PdfPosition, entries: unknown[][]) {
 
 function reverse({ page, tr }: Change): Reverse {
   const steps = tr.steps.map((step, i) => step.invert(tr.docs[i]).toJSON()).reverse()
-  return { pageId: page.item.id, expected: tr.doc, steps, headingFolds: page.headingFolds }
+  return { pageId: page.item.id, expected: tr.doc, steps,
+    headingFolds: page.headingFolds, headingFoldEnds: page.headingFoldEnds }
 }
 
 // Validate the complete plan before writing. Every write goes through the
@@ -117,7 +120,7 @@ export function createPdfWorkspace(host: Host): PdfWorkspace {
     for (const step of reverse.steps) tr.step(Step.fromJSON(schema, step))
     return { page, tr }
   }
-  async function write(change: Change, onSaved?: () => void, restoreFolds?: number[]) {
+  async function write(change: Change, onSaved?: () => void, restoreFolds?: PageFolds) {
     const { page, tr } = change
     const id = page.item.id
     if (sessions.get(id) !== page.session || host.preferences()?.readOnlyPageIds.includes(id)) throw stale()
@@ -131,10 +134,7 @@ export function createPdfWorkspace(host: Host): PdfWorkspace {
     // the Markdown already contains the citation and must also be rolled back.
     change.revision = revision
     onSaved?.()
-    if (!page.session) {
-      const folds = restoreFolds ?? (page.headingFolds?.length ? mapHeadingFolds(tr, page.headingFolds) : undefined)
-      if (folds) await api.saveHeadingFolds(id, revision, folds)
-    }
+    if (!page.session) await savePageFolds(api, id, revision, restoreFolds ?? mapPageFolds(tr, page))
   }
   async function apply(
     reading: Reading,
@@ -167,7 +167,7 @@ export function createPdfWorkspace(host: Host): PdfWorkspace {
             () => {
               restored = true
             },
-            inverse.headingFolds
+            inverse
           )
         } catch {
           failed = true
@@ -264,6 +264,11 @@ export function createPdfWorkspace(host: Host): PdfWorkspace {
         blocks.push({ at: pos + node.nodeSize, label: String(label).slice(0, 140) })
       })
       return { revision, blocks }
+    },
+    async locate(dest) {
+      await refreshLinkIndex(api)
+      const locate = await pdfLocations(api, sessions)
+      return locate(dest)
     },
     async links(pdfId) {
       await refreshLinkIndex(api)

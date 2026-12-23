@@ -14,6 +14,7 @@ import { writeOrdinals } from './list-ordinals'
 import { indentHistoryPlugin, recordSuggestedIndent } from './indent-history'
 import { pickedLinePositions } from './line-selection'
 import { dismissMarkerAtCursor } from './dismiss-marker'
+import { hasHeadGutter } from './marker-gutter'
 import { rememberSuggestedPrefix, suggestedPrefixPlugin } from './suggested-prefix'
 import { editorBindings, keyboardAction } from './shortcut-map'
 import { decorateCellListPreview, watchCellListPreview } from './table-list-preview'
@@ -23,6 +24,7 @@ interface Suggestion {
   // Preserve this paragraph (including pasted content) when restoring the
   // original list, its start, item attributes and independent neighbours.
   wrap: ReplaceAroundStep
+  kind: ListKind
   byLevel: boolean
   marker: string
   level: number
@@ -138,8 +140,9 @@ function listWithParagraphSlot($head: ResolvedPos, keepHead = false) {
 function describeSuggestion(editor: Editor, $head: ResolvedPos, wrap: ReplaceAroundStep,
   insidePrevious: boolean, originalMarker: Suggestion['originalMarker'], source: Suggestion['source'] = 'enter'): Suggestion {
   const byLevel = listMarkersByLevel(editor.state)
-  const { format, marker, widestEm, long } = listPreviewAt($head, getListFormat(editor, $head), undefined, byLevel)
+  const { format, marker, widestEm, long } = listPreviewAt($head, getListFormat(editor, $head), editor.state)
   return {
+    kind: $head.node(-2).type.name as ListKind,
     wrap, marker, byLevel, level: markerLevel($head), widestEm, long, insidePrevious, originalMarker, source, confirm: false,
     task: $head.node(-1).type.name === 'taskItem' ? 'standalone'
       : $head.node(-1).attrs.taskChecked == null ? null : $head.node(-2).type.name === 'bulletList' ? 'bullet' : 'number',
@@ -281,7 +284,7 @@ export function suggestAfterIndent(editor: Editor, tr: Transaction, allowParent 
   if (sameLevel && reference.style) trial.setNodeAttribute(head.before(-1), 'markerStyle', reference.style)
   const marked = trial.selection.$from
   const wrap = wrapMarkerChoice($from, marked, true)
-  const outside = !$from.parent.attrs.indent || ($from.depth > 1 && $from.index(-1) === 0 && !!$from.node(-1).attrs.markerGutter)
+  const outside = !$from.parent.attrs.indent || ($from.depth > 1 && $from.index(-1) === 0 && hasHeadGutter($from.node(-1).attrs.markerGutter))
   return tr.setMeta(pending, describeSuggestion(editor, marked, wrap, outside, markerContext(marked),
     hasContent(doc, wrap.gapFrom, wrap.gapTo) ? 'indent-text' : 'indent-empty'))
 }
@@ -594,6 +597,7 @@ export const PendingList = Extension.create({
           const inset = Number(value.source !== 'enter')
           const decorations = [Decoration.node(gapFrom - inset, gapTo + inset, {
             'data-pending-marker': value.marker, style: value.style,
+            ...(value.kind === 'orderedList' && { 'data-pending-number': '' }),
             ...(value.task && { 'data-pending-task': value.task, 'data-pending-align': value.align }),
             ...(value.insidePrevious && { 'data-pending-continuation': '' }),
             ...(value.long && { 'data-long-pending-marker': '' }),
@@ -628,10 +632,6 @@ export const PendingList = Extension.create({
             }
             return false
           },
-        },
-        handleTextInput(view, _from, _to, text) {
-          const value = pending.getState(view.state)
-          return !!value && value.source !== 'indent-text' && /^[ \u00a0]+$/.test(text)
         },
         handleKeyDown(view, event) {
           if (event.isComposing) return false

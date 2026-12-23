@@ -14,6 +14,16 @@ it('os padrões de comandos no mesmo contexto não entram em conflito', () => {
   expect(shortcutConflicts('insertFootnote', 'Ctrl+Enter', {})).toEqual(['confirmMarker', 'tableInsertRow'])
 })
 
+it('uma tecla de função sem identificação usa o código físico e respeita a configuração da árvore', () => {
+  const key = (extra: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: 'Unidentified', code: 'F2', ...extra })
+  expect(keyboardAction(key(), {}, 'library')).toBe('treeRename')
+  expect(keyboardAction(key(), { treeRename: '' }, 'library')).toBeNull()
+  expect(keyboardAction(key({ code: 'F8' }), { treeRename: 'F8' }, 'library')).toBe('treeRename')
+  expect(keyboardAction(key({ key: 'AudioVolumeDown' }), {}, 'library')).toBeNull()
+  expect(keyboardAction(key({ isComposing: true }), {}, 'library')).toBeNull()
+  expect(keyboardAction(key({ shiftKey: true }), {}, 'library')).toBeNull()
+})
+
 it('o modo noturno usa Ctrl+Shift+D, preserva o atalho de rodapé e respeita teclas personalizadas', () => {
   const key = new KeyboardEvent('keydown', { key: 'D', ctrlKey: true, shiftKey: true })
   expect(keyboardAction(key)).toBe('toggleNightMode')

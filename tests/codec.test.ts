@@ -30,6 +30,17 @@ function stable(doc: JSONContent) {
   }
 }
 
+it('a colagem de texto interno preserva espaços sem importar o contexto do esquema', () => {
+  const html = sanitizeClipboardHTML('<p data-pm-slice="1 1 []">  Um  dois</p>' +
+    '<h2 data-pm-slice="1 1 []">  Título</h2>' +
+    '<p data-pm-slice=\'1 1 ["heading",{"level":3}]\'>Outro</p>' +
+    '<span data-pm-slice="1 1 []">Fora</span>')
+  const body = new DOMParser().parseFromString(html, 'text/html').body
+  expect([...body.querySelectorAll('[data-pm-slice]')].map(node => node.textContent))
+    .toEqual(['  Um  dois', '  Título'])
+  expect(body.textContent).toBe('  Um  dois  TítuloOutroFora')
+})
+
 describe('Markdown canônico', () => {
   it('lê chamadas repetidas de rodapé e grava uma única definição ao fim da nota', () => {
     const input = '[^fonte]: Veja a primeira edição.\n\nTexto[^fonte] e outra menção[^fonte].'
@@ -661,15 +672,15 @@ describe('Markdown canônico', () => {
     expect(doc.content![1].attrs?.itemIndent).toBe(3)
     expect(stable(doc).trim()).toBe(source)
   })
-  it('preserva o ajuste da linha, as continuações e os marcadores ao salvar e colar', () => {
+  it.each(['3.57 0.2', 'children 3.57 0.2'])('preserva o ajuste da linha e a coluna %s ao salvar e colar', gutter => {
     const source = '<ol start="9"><li data-item-indent="2" data-line-indent="-1"><h2>Título</h2>' +
-      '<div data-notarium="unmarked-item" data-item-indent="-1" data-line-indent="1" data-marker-gutter="3.57 0.2" data-head-marker-space="2 1.125 0"><p>Continuação</p>' +
+      '<div data-notarium="unmarked-item" data-item-indent="-1" data-line-indent="1" data-marker-gutter="' + gutter + '" data-head-marker-space="2 1.125 0"><p>Continuação</p>' +
       '<ul data-type="taskList"><li data-checked="true" data-line-indent="2"><p>Tarefa</p>' +
       '<ul><li><p>Detalhe</p></li></ul></li></ul></div></li><li><p>Dez</p></li></ol>'
     const doc = parseMarkdown(source)
     expect(doc.content![0].type).toBe('orderedList')
     expect(doc.content![0].content![0].attrs).toMatchObject({ itemIndent: 2, lineIndent: -1 })
-    expect(doc.content![0].content![0].content![1].attrs).toMatchObject({ itemIndent: -1, markerGutter: '3.57 0.2' })
+    expect(doc.content![0].content![0].content![1].attrs).toMatchObject({ itemIndent: -1, markerGutter: gutter })
     expect(stable(doc).trim()).toBe(source.replace('<p>Tarefa', '<p><input type="checkbox" disabled checked>Tarefa'))
     const original = new Editor({ extensions: [...editorExtensions(), ListEditing], content: doc })
     const pasted = new Editor({ extensions: [...editorExtensions(), ListEditing] })
@@ -719,9 +730,12 @@ describe('Markdown canônico', () => {
   })
   it('preserva medidas de marcador desconhecidas como fonte e filtra a colagem fora do agrupamento', () => {
     const sources = ['', '0', '-1 0.2', '9.001 1', '0 1.001', '3.57em 0.2cm', '1e1 0.2', '1 0; color:red']
+      .flatMap(value => [value, 'children ' + value])
       .map(value => '<div data-notarium="unmarked-item" data-marker-gutter="' + value + '"><p>Texto</p></div>')
     sources.push('<ul><li data-marker-gutter="3.57 0.2"><p>Texto</p></li></ul>',
-      '<div data-marker-gutter="3.57 0.2"><p>Texto</p></div>')
+      '<div data-marker-gutter="3.57 0.2"><p>Texto</p></div>',
+      '<div data-marker-gutter="children 3.57 0.2"><p>Texto</p></div>',
+      '<div data-notarium="unmarked-item" data-marker-gutter="children children 3.57 0.2"><p>Texto</p></div>')
     for (const source of sources) {
       const doc = parseMarkdown(source)
       expect(doc.content![0].type).toBe('rawMarkdown')
@@ -739,7 +753,7 @@ describe('Markdown canônico', () => {
     expect(sanitizeClipboardHTML('<p data-line-indent="1">Texto</p>')).not.toContain('data-line-indent')
   })
   it('preserva medidas inválidas da cabeça como fonte e restringe a colagem ao agrupamento', () => {
-    for (const value of ['1', '-1 2 0', '0 2 0', '1 10 0', '2 3 2', '1 3em 0']) {
+    for (const value of ['1', '-1 2 0', '0 2 0', '1 10 0', '2 3 2', '1 3em 0', '1 children 3.57 0.2']) {
       const source = '<div data-notarium="unmarked-item" data-head-marker-space="' + value + '"><p>Texto</p></div>'
       const doc = parseMarkdown(source)
       expect(doc.content![0].type).toBe('rawMarkdown')
@@ -827,6 +841,18 @@ describe('Markdown canônico', () => {
     const doc = parseMarkdown(legacy)
     expect(doc.content![0].type).toBe('bulletList')
     expect(stable(doc).trim()).toBe('- [x] <!--notarium:bullet-->**Concluída**\n  - [ ] <!--notarium:bullet-->\n- Comum')
+  })
+  it.each(['bulletList', 'orderedList'])('reabre tarefas com marcador e recuo manual de um nível em %s', type => {
+    const doc = parseMarkdown('- Pai')
+    doc.content![0].content![0].content!.push({ type, content: [false, true].map(taskChecked => ({
+      type: 'listItem', attrs: { taskChecked }, content: [{
+        type: 'paragraph', attrs: { indent: 1 }, content: [{ type: 'text', text: taskChecked ? 'Feita' : 'Pendente' }],
+      }],
+    })) })
+    const markdown = stable(doc)
+    expect(markdown).toMatch(/^- Pai\n/)
+    expect(markdown).toContain('<p data-indent="1"><input type="checkbox" disabled>Pendente</p>')
+    expect(markdown).toContain('<p data-indent="1"><input type="checkbox" disabled checked>Feita</p>')
   })
   it('reabre as caixas vazias em listas simples e numeradas como tarefas GFM', () => {
     const source = '- [ ] <span></span>\n\n1. [x] <span></span>'

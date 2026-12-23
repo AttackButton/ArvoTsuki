@@ -1,6 +1,101 @@
 import { expect, test } from './studyFixture'
 import { treeRow } from './tree'
 
+test('F2 logo após o clique renomeia o caderno ou a nota mesmo quando o editor retoma o cursor', async ({ page }) => {
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  const article = treeRow(page, 'Artigo 5º')
+  const prompt = page.getByRole('dialog', { name: 'Renomear', exact: true })
+  const name = prompt.getByLabel('Nome')
+  async function checkRename(expected: string) {
+    // Locator.press would refocus the row and hide a lost shortcut.
+    await page.keyboard.press('F2')
+    await expect(name).toHaveValue(expected)
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(prompt).toBeHidden()
+  }
+
+  await editor.click()
+  await page.keyboard.type('Teste')
+  await article.click()
+  await expect(editor).toBeFocused()
+  await checkRename('Artigo 5º')
+
+  await treeRow(page, 'Administrativo').click()
+  await expect(editor).toHaveCount(0)
+  await checkRename('Administrativo')
+  const projects = treeRow(page, 'Projetos')
+  // Exercise a click for which Chromium didn't move focus on mousedown.
+  await projects.evaluate(row => row.addEventListener('mousedown', e => e.preventDefault(), { once: true }))
+  await projects.click()
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('ArcoVerde')
+  await expect(projects).toBeFocused()
+  await checkRename('Projetos')
+
+  await article.click()
+  await expect(editor).toBeFocused()
+  await expect(editor).toContainText('Teste')
+  await page.keyboard.press('F2')
+  await expect(name).toHaveValue('Artigo 5º')
+  await name.fill('Artigo revisado')
+  await name.press('Enter')
+  await expect(treeRow(page, 'Artigo revisado')).toHaveAttribute('aria-current', 'page')
+  await expect(editor).toContainText('Teste')
+})
+
+test('o primeiro gesto no editor encerra a renomeação pela árvore e preserva o atalho configurado', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ shortcuts: { treeRename: 'F8' } }))
+  await page.reload()
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  const prompt = page.getByRole('dialog', { name: 'Renomear', exact: true })
+  async function resume() {
+    await treeRow(page, 'Artigo 5º').click()
+    await expect(editor).toBeFocused()
+  }
+  await editor.locator('h1').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Home')
+  await resume()
+  await page.keyboard.press('F8')
+  await expect(prompt.getByLabel('Nome')).toHaveValue('Artigo 5º')
+  await page.keyboard.press('Escape')
+  await expect(prompt).toBeHidden()
+  await resume()
+  await page.keyboard.press('F2')
+  await expect(prompt).toHaveCount(0)
+  await resume()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('F8')
+  await expect(prompt).toHaveCount(0)
+  await resume()
+  await editor.click()
+  await page.keyboard.press('F8')
+  await expect(prompt).toHaveCount(0)
+  await resume()
+  await page.keyboard.insertText('Continuação')
+  await page.keyboard.press('F8')
+  await expect(prompt).toHaveCount(0)
+  await expect(editor).toContainText('Continuação')
+})
+
+test('a retomada pela árvore preserva a navegação nativa e os atalhos do editor', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ shortcuts: { treeRename: 'Ctrl+Home' } }))
+  await page.reload()
+  const article = treeRow(page, 'Artigo 5º')
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await article.click()
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Control+Home')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.type('Início ')
+  await expect(editor.locator('h1')).toHaveText('Início Direitos fundamentais')
+  await treeRow(page, 'Projetos').click()
+  await page.keyboard.press('Control+Home')
+  await expect(page.getByRole('dialog', { name: 'Renomear', exact: true }).getByLabel('Nome')).toHaveValue('Projetos')
+})
+
 test('a biblioteca usa as combinações salvas sem trocar a seleção ou capturar o editor', async ({ page }) => {
   await page.evaluate(() => window.desktop.setPreferences({
     shortcuts: { treeRename: 'F8', treeNewTab: 'Ctrl+j', treeToggle: 'Alt+p', closeTab: 'Ctrl+Shift+ArrowUp' },

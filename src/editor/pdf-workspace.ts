@@ -1,7 +1,7 @@
 import type { DesktopAPI, Preferences, TreeItem } from '../shared/api'
 import type { LibraryOccurrence } from '../shared/link-occurrences'
-import type { PdfFormat } from '../shared/pdf-link'
-import type { ReadingMark } from '../shared/attachment-state'
+import type { PdfDestination, PdfFormat } from '../shared/pdf-link'
+import type { AttachmentReference, ReadingMark } from '../shared/attachment-state'
 import type { Reading } from './attachment-reading'
 
 export interface PdfPosition {
@@ -23,6 +23,11 @@ export interface PdfEdit {
   remove?: LibraryOccurrence[]
   moveTo?: PdfPosition
 }
+export interface PdfLocation {
+  pages: { id: string; property: boolean }[]
+  ref: AttachmentReference
+  mark: ReadingMark
+}
 export interface PdfWorkspace {
   api: DesktopAPI
   preferences(): Preferences | null | undefined
@@ -32,11 +37,12 @@ export interface PdfWorkspace {
   create(name: string): Promise<string>
   createFromText?(text: string, page: string): Promise<void>
   links(reading: string): Promise<LibraryOccurrence[]>
+  locate(dest: PdfDestination): Promise<PdfLocation>
   positions(pageId: string): Promise<{ revision: string; blocks: { at: number; label: string }[] }>
   edit(reading: Reading, edit: PdfEdit): Promise<void>
   undo(reading: Reading): Promise<void>
-  follow(row: LibraryOccurrence): void
-  show(href: string): void
+  follow(row: LibraryOccurrence, current: LibraryOccurrence[]): void
+  show(href: string, pos?: number): void
 }
 
 // Readers are imperative node views, also used outside the note editor.

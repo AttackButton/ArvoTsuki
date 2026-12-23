@@ -438,6 +438,20 @@ describe('ordinal inicial e renumeração do ramo', () => {
     checkRoundTrip()
   })
 
+  it.each([true, false])('recolocar o número antes de um item de outro nível recupera o ordinal original (automática %s)', auto => {
+    open('<ol start="7"><li data-item-indent="1"><p>Alfa</p><ul><li><p>Filha</p></li></ul></li>' +
+      '<li><p>Beta</p></li></ol>', () => auto)
+    const original = markers()
+    caret('Alfa', 2)
+    runEditorAction(editor, 'orderedList')
+    expect(markers()).toEqual(original.slice(1))
+    editor.commands.setContent(parseMarkdown(checkRoundTrip()))
+    caret('Alfa', 2)
+    runEditorAction(editor, 'orderedList')
+    expect(markers()).toEqual(original)
+    checkRoundTrip()
+  })
+
   it('cada item mantém seu ordinal quando o recuo visual o exclui da seleção', () => {
     open('<ol start="3"><li><p>Alfa</p></li><li data-item-indent="1"><p>Filho</p></li><li><p>Beta</p></li></ol>')
     caret('Alfa')

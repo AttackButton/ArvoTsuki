@@ -6,9 +6,24 @@ O ArvoTsuki é um **aplicativo de notas para Linux e Windows**. Leia um PDF ao l
 
 Cada nota fica em um arquivo Markdown no seu computador. Você pode escrever, pesquisar e extrair texto de imagens locais sem internet e sem criar uma conta.
 
-Por enquanto, é preciso [compilar o ArvoTsuki a partir do código-fonte](#como-compilar).
+**[Baixar a pré-versão 0.22.0-rc.2](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.2)** · [Conferir e abrir o pacote](#instalar-e-atualizar)
 
 [![Caderno de Física com o gráfico de uma onda, dois pontos marcados na curva e uma lista de tarefas para o experimento.](docs/media/notebook.pt-BR.png)](docs/media/notebook.pt-BR.png)
+
+## Instalar e atualizar
+
+**Para atualizar**, [faça um backup de cada biblioteca](docs/your-files.pt-BR.md#fazer-backup-da-biblioteca) e feche a versão anterior antes de abrir a nova. Confira as notas e os anexos antes de remover a versão anterior.
+
+Na [página da pré-versão](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.2), baixe o pacote para o seu sistema e o arquivo `SHA256SUMS.txt`. Os dois pacotes estão sem assinatura digital. Na pasta de downloads, execute o comando abaixo. Compare os 64 caracteres da soma SHA-256 com a linha do seu arquivo, sem distinguir maiúsculas de minúsculas. Se houver diferença, não abra o pacote.
+
+| Sistema | Conferir o download | Abrir o aplicativo |
+| --- | --- | --- |
+| Linux x64 | `sha256sum ArvoTsuki-0.22.0-rc.2.AppImage` | Nas propriedades do AppImage, permita a execução como programa e abra o arquivo. |
+| Windows x64 (PowerShell) | `(Get-FileHash .\ArvoTsuki-0.22.0-rc.2-windows-x64.zip -Algorithm SHA256).Hash` | Extraia o ZIP inteiro em uma nova pasta e abra `ArvoTsuki.exe` nela. |
+
+**Para desinstalar**, feche o aplicativo e apague apenas o AppImage ou a pasta extraída do programa. Preserve o perfil, as [bibliotecas](docs/your-files.pt-BR.md#onde-ficam-as-notas) e os backups.
+
+**YouTube no Windows.** Com o mesmo vídeo em duas abas, retomar a reprodução na outra aba pode deixar o vídeo carregando sem som. Ao minimizar a janela com a retomada automática desligada, o player flutuante pode se recolher. [Controles de reprodução](docs/manual.pt-BR.md#youtube-e-reprodução-de-mídias)
 
 ## Documentação
 
@@ -38,7 +53,7 @@ Para compilar sem abrir a janela, execute `npm run build` depois de `npm ci`. Ve
 
 ## Próximos passos e contribuições
 
-Os [próximos passos](ROADMAP.md) incluem os primeiros pacotes para Linux e Windows e melhorias no editor. Consulte o [histórico de mudanças](CHANGELOG.md) para ver o que já está disponível.
+Consulte as [prioridades do projeto](ROADMAP.md) e o [histórico de mudanças](CHANGELOG.md) para conhecer as novidades desta versão.
 
 [Contribuições e relatos de erros](CONTRIBUTING.md) · [Relatos de segurança](SECURITY.md)
 

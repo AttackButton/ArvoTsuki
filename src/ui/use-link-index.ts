@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DesktopAPI, TreeItem } from '../shared/api'
 import type { ChangedLinkPage, LinkIndexUpdate } from '../shared/link-occurrences'
 import { parseDocument } from '../editor/codec'
-import { documentLinks } from '../editor/link-occurrences'
+import { documentReferences } from '../editor/link-occurrences'
 import { documentAnchors } from '../editor/heading-anchors'
 
 type IndexAPI = Pick<DesktopAPI, 'changedLinkPages' | 'indexLinkPages' | 'readPage'>
@@ -12,7 +12,7 @@ export async function indexPage(api: Pick<DesktopAPI, 'readPage'>, change: Chang
     const snapshot = await api.readPage(change.id)
     const doc = parseDocument(snapshot.markdown)
     return { ...change, page: { id: change.id, revision: snapshot.revision,
-      links: documentLinks(doc), anchors: documentAnchors(doc) } }
+      ...documentReferences(doc), anchors: documentAnchors(doc) } }
   } catch {
     return { ...change, page: null }
   }

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { test, expect, launch } from './studyFixture'
 import { treeRow, childNames, trashViaContextMenu } from './tree'
 
@@ -231,7 +232,18 @@ test('interface inicial carrega localmente e exibe a paleta com dez cores', asyn
   ).toEqual({ node: 'undefined', process: 'undefined', bridge: 'function' })
 })
 
-test('arraste sinaliza ciclo, expande o destino em hover e rola perto da borda', async ({ page }) => {
+async function holdTreeDrag(page: Page, source: string, target: string) {
+  const start = (await treeRow(page, source).boundingBox())!
+  const end = (await treeRow(page, target).boundingBox())!
+  const x = Math.round(end.x + 100), y = Math.round(end.y + end.height / 2)
+  await page.mouse.move(start.x + 100, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 115, start.y + start.height / 2, { steps: 3 })
+  await page.mouse.move(x, y, { steps: 5 })
+  return { x, y }
+}
+
+test('arraste sinaliza ciclo, expande o destino em hover e permite rolar a raiz pela roda', async ({ page }) => {
   await page.evaluate(async () => {
     for (let n = 0; n < 40; n++) await window.desktop.create('notebook', null, 'Pesquisa ' + n)
   })
@@ -240,36 +252,101 @@ test('arraste sinaliza ciclo, expande o destino em hover e rola perto da borda',
   const row = (name: string) => treeRow(page, name)
   await row('Projetos').getByRole('button', { name: 'Recolher Projetos' }).click()
   await expect(row('Projetos')).toHaveAttribute('aria-expanded', 'false')
-  const transfer = await page.evaluateHandle(() => new DataTransfer())
-  const hover = async (name: string) => {
-    const target = row(name),
-      bounds = await target.boundingBox()
-    await target.dispatchEvent('dragover', {
-      dataTransfer: transfer,
-      clientX: bounds!.x + 65,
-      clientY: bounds!.y + bounds!.height / 2,
-    })
-  }
-  await row('Estudos').dispatchEvent('dragstart', { dataTransfer: transfer })
-  await hover('Direito')
+  const feedback = page.locator('.drop-hint, .tree-drag-preview')
+  await holdTreeDrag(page, 'Estudos', 'Direito')
   await expect(row('Direito')).toHaveClass(/invalid/)
   await expect(page.locator('.drop-hint')).toContainText('circular')
-  await row('Estudos').dispatchEvent('dragend', { dataTransfer: transfer })
-  await row('Artigo 5º').dispatchEvent('dragstart', { dataTransfer: transfer })
-  await hover('Projetos')
+  await page.keyboard.press('Escape')
+  await expect(row('Direito')).not.toHaveClass(/invalid/)
+  await expect(feedback).toHaveCount(0)
+  await page.mouse.up()
+  await holdTreeDrag(page, 'Artigo 5º', 'Projetos')
   await expect(row('Projetos')).toHaveClass(/inside/)
   await expect(row('Projetos')).toHaveAttribute('aria-expanded', 'true')
-  const bounds = await tree.boundingBox()
-  await tree.dispatchEvent('dragover', {
-    dataTransfer: transfer,
-    clientX: bounds!.x + 65,
-    clientY: bounds!.y + bounds!.height - 2,
-  })
+  await page.mouse.wheel(0, 90)
   await expect.poll(() => tree.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  await row('Artigo 5º').dispatchEvent('dragend', { dataTransfer: transfer })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(feedback).toHaveCount(0)
+  expect(await childNames(page, 'Constitucional')).toEqual(['Artigo 5º'])
 })
 
-test('a linha de inserção acompanha o ramo expandido e o arraste posiciona a seleção entre irmãos', async ({ page }) => {
+test('a linha não pisca ao entrar no caderno fechado e a soltura rápida na borda insere depois do ramo', async ({ page }) => {
+  const folder = treeRow(page, 'Direito')
+  await folder.getByRole('button', { name: 'Recolher Direito' }).click()
+  const source = (await treeRow(page, 'ArcoVerde').boundingBox())!
+  const target = (await folder.boundingBox())!
+  const x = target.x + 85, edge = target.y + target.height - 3
+  const hint = page.locator('.drop-hint')
+  const line = page.locator('.tree-insertion')
+  // Capture the first style before Playwright's round trip, then hold the visual
+  // delay so a slow runner can still exercise both crossing and releasing early.
+  const initial = await folder.evaluateHandle(row => {
+    const branch = row.parentElement!
+    const samples: string[] = []
+    const observer = new MutationObserver(() => {
+      const marker = branch.querySelector(':scope > .tree-insertion.below')
+      if (!marker) return
+      samples.push(getComputedStyle(marker).visibility)
+      for (const animation of marker.getAnimations()) animation.pause()
+      if (samples.length === 2) observer.disconnect()
+    })
+    observer.observe(branch, { childList: true })
+    return samples
+  })
+  await page.mouse.move(source.x + 85, source.y + source.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x, edge)
+  await expect(hint).toContainText('Depois de Direito')
+  await page.mouse.move(x, target.y + target.height / 2)
+  await expect(folder).toHaveClass(/inside/)
+  await expect(folder).toHaveCSS('outline-style', 'solid')
+  await expect(hint).toContainText('Dentro de Direito')
+  await expect(line).toHaveCount(0)
+
+  await page.mouse.move(x, edge)
+  await expect(hint).toContainText('Depois de Direito')
+  expect(await initial.jsonValue()).toEqual(['hidden', 'hidden'])
+  await expect(line).toHaveCSS('visibility', 'hidden')
+  await page.mouse.up()
+  await expect.poll(() => childNames(page, 'Estudos')).toEqual(['Direito', 'ArcoVerde', 'Informática'])
+})
+
+for (const [parent, first] of [['Estudos', 'Direito'], ['Direito', 'Constitucional'], ['Constitucional', 'Artigo 5º']]) {
+  test('a divisa entre ' + parent + ' e ' + first + ' mantém a primeira posição dentro do caderno', async ({ page }) => {
+    const row = (name: string) => treeRow(page, name)
+    const before = await childNames(page, parent)
+    const source = (await row('ArcoVerde').boundingBox())!
+    const folder = (await row(parent).boundingBox())!
+    const child = (await row(first).boundingBox())!
+    const hint = page.locator('.drop-hint')
+    expect(folder.y + folder.height).toBeCloseTo(child.y, 1)
+    await page.mouse.move(source.x + 85, source.y + source.height / 2)
+    await page.mouse.down()
+    // Cross in both directions, including the rounded corners of the rows.
+    for (const x of [child.x + 85, child.x + 1, child.x + child.width - 1]) {
+      for (const offset of [3, 0, -1, -5]) {
+        await page.mouse.move(x, child.y + offset)
+        await expect(hint).toContainText('Antes de ' + first)
+        await expect(hint).toContainText('posição 1')
+      }
+      await page.mouse.move(x, folder.y + folder.height / 2)
+      await expect(hint).toContainText('Dentro de ' + parent)
+      await expect(row(parent)).toHaveClass(/inside/)
+    }
+    await page.mouse.move(child.x + 85, child.y - 3)
+    const line = page.locator('.tree-insertion.above')
+    await expect(line).toBeVisible()
+    expect((await line.boundingBox())!.y).toBeCloseTo(child.y, 1)
+    await page.mouse.up()
+    await expect.poll(() => childNames(page, parent)).toEqual(['ArcoVerde', ...before])
+    await expect(page.locator('.library-notices')).not.toContainText('para o fim')
+    await page.reload()
+    expect(await childNames(page, parent)).toEqual(['ArcoVerde', ...before])
+  })
+}
+
+test('o topo do irmão seguinte permite inserir depois do ramo expandido', async ({ page }) => {
   await page.evaluate(async () => {
     const api = window.desktop
     const items = await api.list()
@@ -282,18 +359,18 @@ test('a linha de inserção acompanha o ramo expandido e o arraste posiciona a s
   await page.reload()
   const row = (name: string) => treeRow(page, name)
   const first = (await row('Rascunho').boundingBox())!
-  const target = (await row('Direito').boundingBox())!
+  const target = (await row('Informática').boundingBox())!
   await page.mouse.move(first.x + 85, first.y + first.height / 2)
   await page.mouse.down()
   await page.mouse.move(first.x + 98, first.y + first.height / 2, { steps: 3 })
-  await page.mouse.move(target.x + 85, target.y + target.height - 3, { steps: 4 })
-  await page.mouse.move(target.x + 86, target.y + target.height - 3)
-  const line = page.locator('.tree-insertion.below')
+  await page.mouse.move(target.x + 85, target.y + 3, { steps: 4 })
+  await page.mouse.move(target.x + 86, target.y + 3)
+  const line = page.locator('.tree-insertion.above')
   await expect(line).toBeVisible()
-  await expect(page.locator('.drop-hint')).toContainText('Depois de Direito')
+  await expect(page.locator('.drop-hint')).toContainText('Antes de Informática')
   const marker = (await line.boundingBox())!
-  const next = (await row('Informática').boundingBox())!
-  expect(marker.y + marker.height).toBeCloseTo(next.y, 0)
+  const last = (await row('Administrativo').boundingBox())!
+  expect(marker.y).toBeCloseTo(last.y + last.height, 0)
   await page.mouse.up()
   await expect.poll(() => childNames(page, 'Estudos')).toEqual(['Direito', 'Rascunho', 'Informática', 'Revisão'])
 
@@ -314,43 +391,28 @@ test('a prévia de arraste deixa o ponteiro livre e resume uma seleção múltip
   }, name)
   await page.reload()
 
-  // The native drag image is drawn outside the page captured by Playwright.
-  const previews = await page.evaluateHandle(() => {
-    const samples: { label: string; width: number; gapX: number; gapY: number }[] = []
-    window.addEventListener('dragstart', event => {
-      const transfer = event.dataTransfer!
-      const native = transfer.setDragImage.bind(transfer)
-      transfer.setDragImage = (image, x, y) => {
-        native(image, x, y)
-        const bounds = image.getBoundingClientRect()
-        const label = image.querySelector('span')!
-        const visible = label.getBoundingClientRect()
-        samples.push({
-          label: label.textContent,
-          width: bounds.width,
-          gapX: visible.left - bounds.left - x,
-          gapY: visible.top - bounds.top - y,
-        })
-      }
-    }, true)
-    return samples
-  })
-
-  const row = (title: string) => treeRow(page, title)
-  await row(name).dragTo(row('Projetos'))
-  await row(name).click()
-  await row('ArcoVerde').click({ modifiers: ['Control', 'Shift'] })
-  await row('ArcoVerde').dragTo(row('Estudos'))
-  await expect(page.getByRole('dialog', { name: 'Confirmar movimentação' })).toBeVisible()
-
-  const samples = await previews.jsonValue()
-  expect(samples.map(sample => sample.label)).toEqual([name, '2 itens'])
-  for (const sample of samples) {
-    expect(sample.width).toBeGreaterThan(0)
-    expect(sample.width).toBeLessThanOrEqual(180)
-    expect(sample.gapX).toBeGreaterThan(0)
-    expect(sample.gapY).toBeGreaterThan(0)
+  const preview = page.locator('body > .tree-drag-preview')
+  const label = preview.locator(':scope > span')
+  async function checkPreview(source: string, target: string, title: string) {
+    const { x, y } = await holdTreeDrag(page, source, target)
+    await expect(label).toBeVisible()
+    await expect(label).toHaveText(title)
+    const bounds = (await preview.boundingBox())!
+    const caption = (await label.boundingBox())!
+    expect(bounds.width).toBeGreaterThan(0)
+    expect(bounds.width).toBeLessThanOrEqual(180)
+    expect(caption.x - x).toBeGreaterThan(0)
+    expect(caption.y - y).toBeGreaterThan(0)
+    await page.mouse.up()
+    await expect(preview).toHaveCount(0)
   }
+
+  await checkPreview(name, 'Projetos', name)
+  await expect.poll(() => childNames(page, 'Projetos')).toContain(name)
+  await treeRow(page, name).click()
+  await treeRow(page, 'ArcoVerde').click({ modifiers: ['Control', 'Shift'] })
+  await checkPreview('ArcoVerde', 'Estudos', '2 itens')
+  await expect(page.getByRole('dialog', { name: 'Confirmar movimentação' })).toBeVisible()
 })
 
 test('o nome seleciona e abre a página local; só a seta alterna a árvore', async ({

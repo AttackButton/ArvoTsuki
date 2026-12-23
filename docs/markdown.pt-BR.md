@@ -10,6 +10,8 @@ Quando a inclusão da data de criação está ativa nas preferências, o arquivo
 
 O [histórico de versões](manual.pt-BR.md#histórico-de-versões-por-nota) guarda o corpo Markdown sem a linha de data gerenciada pelo aplicativo. A restauração usa o texto armazenado diretamente, atribui novo UUID e aplica a data de criação da cópia conforme as preferências atuais. Consultar a prévia ou comparar versões preserva o Markdown gravado.
 
+Ao copiar parte de um parágrafo ou título dentro do editor, os espaços permanecem no texto. Ao colar, a preferência [Impedir espaços no início do texto](lists.pt-BR.md#impedir-espaços-no-início-do-texto) pode remover os espaços iniciais da linha de destino. O recuo e os espaços entre palavras permanecem intactos.
+
 ## Formatos editáveis
 
 A [largura e a posição da nota](manual.pt-BR.md#largura-e-posição-da-nota) e a entrelinha são preferências locais de leitura. Bibliotecas novas começam com a nota centralizada em 700 px e entrelinha de 1,60. Ao redimensionar a nota, o editor recalcula as quebras visuais. A gravação mantém os mesmos parágrafos e as quebras explícitas inseridas com Shift+Enter.
@@ -53,9 +55,14 @@ A rolagem horizontal de um ramo profundo é um recurso da tela. Ela não altera 
 | Cor de marca-texto | `<mark style="background-color:#ffe082">texto</mark>` |
 | Fonte, tamanho e cor | `<span style="font-family:Georgia;font-size:18pt;color:#664422">texto</span>` |
 | Recuo e alinhamento | `<p data-indent="2" style="text-align:center">texto</p>` e atributos equivalentes para títulos |
+| Trecho recolhível | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Tema</p>` e os parágrafos consecutivos com o mesmo UUID, mesmo sem recuo |
 | Recuo de um item sem irmão anterior | `<li data-item-indent="1"><p>Texto</p></li>` dentro de uma lista HTML controlada |
 | Recuo apenas da linha de um item com descendentes | `<li data-line-indent="1"><p>Tema</p><ul><li><p>Detalhe</p></li></ul></li>` dentro de uma lista HTML controlada |
 | Parágrafo vazio explícito | `<p></p>` |
+
+Ao recolher o trecho, o primeiro parágrafo continua visível. O arquivo conserva o texto e a formatação de todos os parágrafos do grupo. A biblioteca guarda quais trechos estão fechados. Outros leitores podem exibir o texto completo mesmo sem interpretar `data-fold-group`.
+
+Para títulos, a biblioteca registra a posição do título recolhido por revisão da nota e, quando necessário, onde termina o conteúdo oculto. Assim, escrever no espaço entre seções fechadas mantém o novo texto visível ao reabrir a nota. O Markdown conserva os parágrafos vazios explícitos e todo o texto na ordem de leitura.
 
 Os valores de fonte e de tamanho seguem as opções da barra do editor. As cores de texto aceitam RGB hexadecimal. O marca-texto aceita as dez cores da barra e os sete tons suaves de OCR da [lista de cores permitidas](../src/shared/highlights.ts). A extração de imagens usa o mesmo elemento `mark` para parágrafos e textos de células. O comando **Remover marca-texto** preserva o fundo da célula e as demais formatações. O alinhamento pode ser `left`, `center`, `right` ou `justify`. O atributo `data-indent` guarda um número inteiro de incrementos visuais. Outros leitores de Markdown precisam de suporte próprio para exibir esse recuo.
 
@@ -92,6 +99,8 @@ Na colagem de HTML, larguras das colunas ou células e alturas das linhas podem 
 O editor converte marcadores de lista em estruturas ProseMirror aninhadas. O recuo no arquivo depende da largura do marcador pai, inclusive na passagem de 9 para 10. O início da numeração pertence à lista correspondente. Um comentário reservado, `<!-- notarium:list-boundary -->`, separa listas contíguas independentes quando o Markdown poderia juntá-las. Quando se remove o marcador de um item com vários blocos, um agrupamento HTML controlado, `<div data-notarium="unmarked-item">`, mantém o parágrafo e os descendentes juntos até a próxima edição.
 
 Ao usar Backspace no início do texto para remover um marcador, o agrupamento pode guardar a posição horizontal do texto em `data-marker-gutter`, inclusive em itens de um só parágrafo. Em `<div data-notarium="unmarked-item" data-marker-gutter="3.57 0.2"><p>Texto</p></div>`, a coluna do marcador ocupa 3,57 em e a distância até o texto é 0,2 cm. O atributo aceita larguras de 0 a 9 em e distâncias de 0 a 1 cm, com até três casas decimais e ponto como separador decimal. O ArvoTsuki reaplica essas medidas ao reabrir a nota.
+
+Ao remover o número ou bullet pelo botão, menu ou atalho, o parágrafo ou título recupera seu próprio recuo. Se o bloco já tinha um nível de recuo, ele conserva `data-indent="1"` mesmo enquanto exibe o marcador. No agrupamento, `data-marker-gutter="children 3.57 0.2"` reserva a coluna apenas para subitens e continuações. As unidades e os limites são os mesmos da forma sem `children`.
 
 Se o marcador removido era o mais largo da lista, os trechos restantes podem guardar a largura mínima da coluna em `<ol data-marker-width="3.57">` ou `<ul data-marker-width="3.57">`. Isso mantém os textos dos itens vizinhos alinhados na posição anterior. A medida segue o mesmo intervalo de 0 a 9 em.
 
@@ -187,6 +196,10 @@ A preferência **Mostrar miniatura ao colar links do YouTube** vem ativada. Ao c
 
 O Markdown guarda o título, a miniatura e o endereço do vídeo no formato da tabela acima. O tamanho personalizado vale tanto para a miniatura quanto para o player e acompanha a cópia do cartão. O player também funciona nos cartões criados em versões anteriores. O tempo assistido, o estado expandido e a posição de leitura ficam no perfil local.
 
+**Editar título…** altera o texto alternativo da miniatura, inclusive no atributo `alt` dos cartões em HTML. **Buscar título no YouTube** usa o ID do vídeo, inclusive em links de Shorts, e preenche o campo para revisão. Ao salvar, o título daquele cartão fica disponível para a busca offline. Os demais cartões do mesmo vídeo mantêm os próprios títulos.
+
+Ao inserir um link sem título, a busca automática usa esse mesmo campo. Ela pode ser desligada em **Imagens e vídeos**. Abrir uma nota preserva as legendas que já estavam gravadas, inclusive “Vídeo do YouTube”. Para atualizar essas legendas, use **Ferramentas → Buscar títulos do YouTube…** e revise a prévia. As reticências que ajustam o texto à largura do cartão aparecem apenas na tela. O Markdown guarda o nome completo.
+
 Ao colar ou inserir um link com `t=191`, `t=191s`, `t=3m11s`, `start=191` ou `#t=191`, o cartão guarda o instante de **3:11** no endereço de destino como `&t=191s`. A mesma regra vale para o link dentro de um cartão redimensionado, com `&amp;` no HTML. Copiar o cartão leva o instante original. Assistir ao vídeo preserva o link da nota. O perfil identifica a retomada pela nota, pelo vídeo, pelo instante do link e pela ordem entre cartões iguais. Ao terminar a reprodução, o play volta a usar o instante do link.
 
 **Editar início…** altera o tempo no endereço do cartão. O instante zero remove o parâmetro de tempo. A opção **Retomar de onde parei** vem ativada, inclusive em notas antigas. Desmarcá-la grava `data-resume="false"` e faz o cartão abrir sempre no instante do link, sem ler nem atualizar o progresso local. **Sempre do início** combina a marca zero com a retomada desativada. Ao copiar o cartão, essas escolhas acompanham a cópia. Ao copiar só o link, o destino conserva apenas o instante.
@@ -207,7 +220,9 @@ Uma citação de um PDF anexado é um link Markdown. Mesmo quando o texto mostra
 
 O endereço segue a ordem `folio-local://pdf/<leitura>/<marcação>/<nota-de-origem>/<arquivo>/<ocorrência>/<página>/<formato>/<cor>`. Os cinco primeiros campos são UUIDs. Na leitura original, o UUID da leitura coincide com o do arquivo em `assets/`. Uma cópia independente usa seu próprio UUID de leitura. Cada envio gera um UUID de ocorrência para cada citação criada. Colar o mesmo link mais de uma vez pode repetir esse identificador.
 
-O leitor procura o cartão dessa leitura na nota atual e depois na nota de origem. Se necessário, abre o anexo em um leitor separado. A página gravada no link, numerada a partir de 1, serve de alternativa quando a marcação não é encontrada.
+A nota de origem indica onde procurar primeiro. O leitor confere o arquivo, a leitura e a marcação nos cartões e nas propriedades de arquivo das notas ativas. Mover um cartão preserva o endereço da citação. Se houver vários destinos fora da origem e nenhum na origem, o leitor pede que você escolha a nota. Uma propriedade sem cartão abre em um leitor separado.
+
+A página no endereço começa em 1 e registra onde a marcação estava ao criar a citação. Se a leitura ou a marcação desaparecer, o texto e o endereço permanecem no Markdown e o link fica indisponível, mesmo que o arquivo ainda exista em `assets/`.
 
 | Formato | Rótulo gerado |
 | --- | --- |

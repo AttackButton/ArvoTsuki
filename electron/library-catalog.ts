@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readFile, realpath } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, relative, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { getLanguage, t } from '../src/i18n'
 import type { LibraryCatalogState, LibraryEntry } from '../src/shared/api'
 import { isLibraryId } from '../src/shared/note-link'
-import { writeExclusive } from './recovery'
+import { syncDirectory, writeExclusive } from './recovery'
+import { backupManifest } from './backup-copy'
 import { atomicWrite, Library } from './storage'
 
 // This file belongs to the local profile. It is deliberately absent from a
@@ -234,8 +235,11 @@ export class LibraryCatalog {
     return this.entry(row.id)
   }
 
-  async create(value: string, parent?: string): Promise<LibraryEntry> {
-    const name = this.checkName(value)
+  restoreDestination() {
+    return { parent: this.managed, name: uniqueName(t('Biblioteca restaurada'), this.entries) }
+  }
+
+  private async newFolder(name: string, parent?: string) {
     await this.verifySource()
     if (parent === undefined) {
       await mkdir(this.managed, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
@@ -253,9 +257,38 @@ export class LibraryCatalog {
     }
     const created = await directory(path)
     if (relative(path, created.path)) throw changedFolder()
-    const library = await Library.open(path, getLanguage(), { examples: false })
+    return created
+  }
+
+  async create(value: string, parent?: string): Promise<LibraryEntry> {
+    const name = this.checkName(value)
+    const created = await this.newFolder(name, parent)
+    const library = await Library.open(created.path, getLanguage(), { examples: false })
     await library.close()
     return this.add(name, created)
+  }
+
+  async restore(value: string, signal: AbortSignal, populate: (folder: string) => Promise<void>) {
+    const name = this.checkName(value)
+    signal.throwIfAborted()
+    const created = await this.newFolder(name)
+    const unchanged = async () => {
+      const folder = await directory(created.path).catch(() => undefined)
+      return folder?.identity === created.identity && folder.path === created.path
+    }
+    try {
+      signal.throwIfAborted()
+      await populate(created.path)
+      if (!await unchanged()) throw changedFolder()
+      await existingLibrary(created.path)
+      await syncDirectory(this.managed)
+      signal.throwIfAborted()
+      return await this.add(name, created)
+    } catch (error) {
+      // Only the directory created by this attempt can be rolled back.
+      if (await unchanged()) await rm(created.path, { recursive: true, force: true, maxRetries: 2 })
+      throw error
+    }
   }
 
   async register(path: string): Promise<LibraryEntry>
@@ -265,6 +298,7 @@ export class LibraryCatalog {
     const known = this.entries.find(entry => !relative(entry.path, folder.path))
     if (known) return this.resolve(known.id)
     await this.checkLocation(folder.path)
+    if (await optionalStat(join(folder.path, backupManifest))) throw unsafeLocation()
     await existingLibrary(folder.path)
     if (confirm && !await confirm(folder.path)) return null
     const base = basename(folder.path)

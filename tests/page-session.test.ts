@@ -3,7 +3,7 @@ import type { DesktopAPI } from '../src/shared/api'
 import { loadSession } from '../src/ui/PageSession'
 import { serializeMarkdown } from '../src/editor/codec'
 import { noteLinkAtSelection, noteLinkFromTarget } from '../src/editor/note-links'
-import { readHeadingFolds, restoreHeadingFolds } from '../src/editor/heading-fold'
+import { readHeadingFoldEnds, readHeadingFolds, restoreHeadingFolds } from '../src/editor/heading-fold'
 
 async function protectedNote(markdown: string) {
   const protectPage = vi.fn<DesktopAPI['protectPage']>().mockResolvedValue()
@@ -214,6 +214,40 @@ test('salva a dobra remapeada somente com a revisão do texto já gravado', asyn
   } finally {
     editor.destroy()
   }
+})
+
+test('reabre o texto externo à dobra e descarta o limite ao expandir e recolher a seção de novo', async () => {
+  const saveHeadingFolds = vi.fn<DesktopAPI['saveHeadingFolds']>().mockResolvedValue()
+  const savePage = vi.fn<DesktopAPI['savePage']>().mockResolvedValue('r1')
+  const session = await loadSession({
+    readPage: vi.fn().mockResolvedValue({
+      markdown: '# Pai\n\nCorpo\n\nFora\n', revision: 'r0', headingFolds: [0], headingFoldEnds: { 0: 12 },
+    }),
+    savePage, saveHeadingFolds, saveYoutubePositions: vi.fn(), openLink: vi.fn(),
+    importImage: vi.fn(), importClipboardImages: vi.fn(),
+  }, 'nota-com-limite', {
+    mediaPreferences: () => ({ includeImageSourceLink: false, resumeYoutubeOnReturn: false }),
+  }, vi.fn(), vi.fn())
+  const { editor } = session
+  const hidden = () => [...editor.view.dom.querySelectorAll('.heading-fold-hidden')].map(node => node.textContent)
+  try {
+    expect(hidden()).toEqual(['Corpo'])
+    editor.commands.setTextSelection(14)
+    await session.flushHeadingFolds()
+    expect(saveHeadingFolds).not.toHaveBeenCalled()
+    editor.commands.insertContentAt(2, 'Ab')
+    await session.writer.flush()
+    await session.flushHeadingFolds()
+    expect(hidden()).toEqual(['Corpo'])
+    expect(saveHeadingFolds.mock.calls).toEqual([['nota-com-limite', 'r1', [0], { 0: 14 }]])
+    restoreHeadingFolds(editor.view, [])
+    restoreHeadingFolds(editor.view, [0])
+    await session.flushHeadingFolds()
+    expect(hidden()).toEqual(['Corpo', 'Fora'])
+    expect(readHeadingFoldEnds(editor.state)).toBeUndefined()
+    expect(saveHeadingFolds.mock.lastCall).toEqual(['nota-com-limite', 'r1', [0]])
+    expect(savePage).toHaveBeenCalledTimes(1)
+  } finally { editor.destroy() }
 })
 
 test('protege o documento e o histórico entre o salvamento e o fechamento da aba', async () => {

@@ -193,6 +193,38 @@ test('o menu pelo teclado revela e foca a página de uma aba inativa na árvore 
   await expect(page.getByRole('tab', { name: reference })).toHaveAttribute('aria-selected', 'true')
 })
 
+test('Voltar à nota de origem não desloca as abas durante o duplo clique para revelar a nota', async ({ page }) => {
+  await page.evaluate(async ({ original, reference }) => {
+    const api = window.desktop
+    const items = await api.list()
+    const source = items.find(item => item.name === original)!.id
+    const target = items.find(item => item.name === reference)!.id
+    await api.savePage(source, '[Destino](arvotsuki://note/' + target + ')', (await api.readPage(source)).revision)
+    await api.setPreferences({ lastPageId: source, openPageIds: [source, target] })
+  }, { original, reference })
+  await page.reload()
+  const tab = page.getByRole('tab', { name: original })
+  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
+  const start = (await tab.boundingBox())!
+  await page.getByRole('link', { name: 'Destino' }).click({ modifiers: ['Control'] })
+  await expect(back).toBeEnabled()
+  await page.getByRole('button', { name: 'Recolher Estudos', exact: true }).click()
+  await expect(treeRow(page, original)).toBeHidden()
+  const box = (await tab.boundingBox())!
+  expect(box.x).toBe(start.x)
+
+  // The second click lands at the same screen position after the active note changes.
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.click(x, y)
+  await expect(back).toBeDisabled()
+  expect((await tab.boundingBox())!.x).toBe(start.x)
+  await page.mouse.click(x, y, { clickCount: 2 })
+  await expect(treeRow(page, original)).toBeInViewport()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab')).toHaveText([original, reference])
+})
+
 test('o duplo clique na aba revela a nota no painel recolhido e conserva a seleção múltipla', async ({ page }) => {
   await openTreeNoteInNewTab(page, reference)
   const row = treeRow(page, original)
@@ -210,6 +242,29 @@ test('o duplo clique na aba revela a nota no painel recolhido e conserva a sele�
   await expect(row).toHaveAttribute('aria-current', 'page')
   await expect(row).toHaveAttribute('aria-selected', 'true')
   await expect(treeRow(page, reference)).toHaveAttribute('aria-selected', 'true')
+})
+
+test('com cores forçadas, duplo clique e menu realçam a nota sem mudar de aba ou deixar contornos antigos', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' })
+  await openTreeNoteInNewTab(page, reference)
+  const tab = page.getByRole('tab', { name: reference })
+  const row = treeRow(page, reference)
+  const other = treeRow(page, original)
+  const border = (item: typeof row) => item.evaluate(el => getComputedStyle(el, '::before').borderTopWidth)
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  const before = await row.boundingBox()
+  await tab.dblclick()
+  await expect.poll(() => border(row)).toBe('2px')
+  expect(await row.boundingBox()).toEqual(before)
+  expect(await row.evaluate(el => el.getAnimations().some(a => a.id === 'tree-reveal'))).toBe(false)
+
+  await page.getByRole('tab', { name: original }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Mostrar nota na árvore' }).click()
+  await expect(other).toBeFocused()
+  expect(await border(other)).toBe('2px')
+  expect(await border(row)).toBe('0px')
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(() => border(other)).toBe('0px')
 })
 
 test('Renomear usa a nota da aba apontada e respeita sua proteção mesmo quando outra está ativa', async ({ page }) => {

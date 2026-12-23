@@ -1,15 +1,18 @@
 import { useRef, useState } from 'react'
 import {
   Check, ChevronsUpDown, FolderOpen, LibraryBig, ListMinus, LoaderCircle,
-  Pencil, Plus, Settings2,
+  ArchiveRestore, Pencil, Plus, Settings2,
 } from 'lucide-react'
 import { t } from '../i18n'
-import type { DesktopAPI, LibraryAction, LibraryCatalogState, LibraryEntry } from '../shared/api'
+import type { BackupPreview, DesktopAPI, LibraryAction, LibraryCatalogState, LibraryEntry } from '../shared/api'
+import type { SettingsImport } from '../shared/settings-file'
+import { RestoreBackup } from './RestoreBackup'
 import { Dialog, MenuItem, Popup, Tool, type Anchor } from './Controls'
 import './library-switcher.css'
 
 type Picker = { type: 'picker'; at: Anchor; trigger?: HTMLButtonElement }
 type View = Picker | { type: 'manage' } | { type: 'create'; fromManager?: boolean }
+  | { type: 'restore'; preview: BackupPreview }
   | { type: 'rename' | 'forget'; entry: LibraryEntry }
 
 function NameForm({ entry, parent, busy, submit, cancel, error, clearError }: {
@@ -61,7 +64,7 @@ function NameForm({ entry, parent, busy, submit, cancel, error, clearError }: {
 
 // The main process coordinates a library switch with the normal save-on-close
 // handshake. Never hold the renderer's exclusive editor lock while awaiting it.
-export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => void) {
+export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => void, review: (file: SettingsImport) => void) {
   const [catalog, setCatalog] = useState<LibraryCatalogState>()
   const [view, setView] = useState<View>()
   const [error, setError] = useState('')
@@ -95,7 +98,14 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
     if (!inDialog) setView(undefined)
     try {
       const updated = await api.libraryAction(action)
-      if (!updated) return
+      if (!updated) {
+        if (action.type === 'restoreBackup') setView(undefined)
+        return
+      }
+      if (updated.restore) {
+        setView({ type: 'restore', preview: updated.restore })
+        return
+      }
       setCatalog(updated)
       if (action.type === 'rename' || action.type === 'forget') setView({ type: 'manage' })
       else if (action.type !== 'show') setView(undefined)
@@ -104,7 +114,7 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
         .replace(/^Error invoking remote method '[^']+': Error: /, '')
       // Registration can succeed before the old window vetoes the switch.
       // Offer the saved entry on retry, instead of creating it a second time.
-      if (action.type === 'create' || action.type === 'open') {
+      if (action.type === 'create' || action.type === 'open' || action.type === 'restoreBackup') {
         const latest = await api.libraryCatalog().catch(() => null)
         if (latest) {
           setCatalog(latest)
@@ -119,6 +129,8 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
     }
   }
   const open = () => void run({ type: 'open' })
+  const restore = () => void run({ type: 'previewBackup' })
+  const preview = (preview: BackupPreview) => show({ type: 'restore', preview })
   const create = () => show({ type: 'create', fromManager: view?.type === 'manage' })
   const manage = () => show({ type: 'manage' })
   function button(compact = false) {
@@ -154,6 +166,7 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
             <hr />
             <MenuItem icon={<Plus />} label={t('Nova biblioteca…')} onClick={create} />
             <MenuItem icon={<FolderOpen />} label={t('Abrir biblioteca…')} onClick={open} />
+            <MenuItem icon={<ArchiveRestore />} label={t('Restaurar backup…')} onClick={restore} />
             <MenuItem icon={<Settings2 />} label={t('Gerenciar bibliotecas…')} onClick={manage} />
           </div>
         </Popup>
@@ -162,6 +175,9 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
           <div className="library-manager">
             {entries.map(entry => {
               const current = entry.id === catalog.currentId
+              const removalHint = entry.original ? t('A biblioteca original permanece na lista.')
+                : current ? t('Abra outra biblioteca antes de remover esta da lista.')
+                : t('A biblioteca “{0}” sairá da lista. Os arquivos permanecerão na pasta.', entry.name)
               return <div key={entry.id} className="library-manager-item" role="group" aria-label={entry.name}>
                 <button type="button" className="library-manager-name" disabled={pending || current}
                   aria-current={current} title={entry.name + '\n' + entry.path} aria-label={t('Alternar biblioteca · {0}', entry.name)}
@@ -173,8 +189,9 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
                   onClick={() => void run({ type: 'show', id: entry.id })}><FolderOpen /></Tool>
                 <Tool label={t('Renomear {0}', entry.name)} disabled={pending}
                   onClick={() => show({ type: 'rename', entry })}><Pencil /></Tool>
-                {!current && !entry.original && <Tool label={t('Remover {0} da lista', entry.name)} disabled={pending}
-                  className="library-forget" onClick={() => show({ type: 'forget', entry })}><ListMinus /></Tool>}
+                <Tool label={t('Remover {0} da lista', entry.name)} hint={removalHint}
+                  disabled={pending || current || entry.original}
+                  className="library-forget" onClick={() => show({ type: 'forget', entry })}><ListMinus /></Tool>
               </div>
             })}
           </div>
@@ -182,9 +199,13 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
           <div className="dialog-actions library-manager-actions">
             <button type="button" disabled={pending} onClick={create}><Plus />{t('Nova biblioteca…')}</button>
             <button type="button" disabled={pending} onClick={open}><FolderOpen />{t('Abrir biblioteca…')}</button>
+            <button type="button" disabled={pending} onClick={restore}><ArchiveRestore />{t('Restaurar backup…')}</button>
             <button type="button" disabled={pending} onClick={cancel}>{t('Fechar')}</button>
           </div>
         </Dialog>
+      case 'restore':
+        return <RestoreBackup api={api} preview={view.preview} busy={pending} error={error}
+          submit={run} cancel={cancel} settings={file => { show(); review(file) }} />
       case 'create':
       case 'rename': {
         const sep = original.path.includes('\\') ? '\\' : '/'
@@ -203,5 +224,5 @@ export function useLibrarySwitcher(api: DesktopAPI, notify: (error: unknown) => 
         </Dialog>
     }
   }
-  return { setCatalog, name: active?.name ?? t('Minha biblioteca'), button, overlay, picker, create, open, manage }
+  return { setCatalog, name: active?.name ?? t('Minha biblioteca'), button, overlay, picker, create, open, manage, restore, preview }
 }

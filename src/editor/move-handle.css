@@ -18,7 +18,8 @@
     user-select: none;
   }
   .note-move-handle svg { width: 16px; height: 16px; pointer-events: none }
-  .note-move-handle:is(:hover, :focus-visible):enabled {
+  .note-move-handle[aria-disabled=true] { cursor: not-allowed; opacity: .72 }
+  .note-move-handle:is(:hover, :focus-visible):not([aria-disabled=true]) {
     background: var(--accent-soft);
     border-color: var(--accent);
     color: var(--accent);
@@ -41,7 +42,7 @@
     touch-action: none;
     --move-color: light-dark(#b65310, #ffb575);
   }
-  .note-move-preview, .note-move-guide, .note-move-badge { position: absolute; pointer-events: none }
+  .note-move-preview, .note-move-guide, .note-move-guide-opposite, .note-move-badge { position: absolute; pointer-events: none }
   .note-move-preview {
     opacity: .84;
     border: 2px solid var(--move-color);
@@ -66,6 +67,13 @@
   }
   .note-move-guide::before { left: 0 }
   .note-move-guide::after { right: 0 }
+  .note-move-guide-opposite {
+    height: 2px;
+    margin-top: -1px;
+    border-radius: 2px;
+    background: var(--move-color);
+    opacity: .76;
+  }
   .note-move-badge {
     width: max-content;
     padding: 5px 9px;

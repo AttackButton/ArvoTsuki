@@ -5,12 +5,14 @@ import { createPortal } from 'react-dom'
 import { Keyboard } from 'lucide-react'
 import { FootnoteShortcut, ShortcutDialog } from './ShortcutDialog'
 import { FONT_FAMILIES, FONT_SIZES } from '../editor/schema'
+import { youtubeId } from '../shared/web-media'
+import { useYoutubeTitle, type YoutubeTitleApi } from './YoutubeTitleDialog'
 import type { PlaybackMode, Preferences, SiblingDirection, TreeItem } from '../shared/api'
 import { inlineMarkKeys, markdownKeys, markdownShortcuts } from '../shared/markdown-typing'
 import { formatPageDate, pageDateParts, type PageDateFormat } from '../shared/page-date'
 import { namesakeLabels, selectionRoots, validateMoveMany } from '../shared/tree'
 import { versionOptions } from '../shared/version-preferences'
-import { describeItems, itemPathLabel, notebookPath, trail } from './Library'
+import { describeItems, itemPathLabel, notebookPath, trail, type DropMode } from './Library'
 import { Dialog } from './Controls'
 import { ReadingSlider } from './ReadingLayout'
 import { PageWidthOptions } from './PageLayoutPanel'
@@ -21,10 +23,10 @@ import { TAG_COLORS } from '../shared/tags'
 import { PluginFields, type PluginManager } from './PluginPreferences'
 import { PreferenceSearch } from './PreferenceSearch'
 import { SettingsFile, type SettingsApi } from './SettingsFile'
-import type { PortableSettings } from '../shared/settings-file'
+import type { PortableSettings, SettingsImport } from '../shared/settings-file'
 import { FileAssociations } from './FileAssociations'
 import { OcrPreferences, type OcrApi, type OcrOptions } from './OcrPreferences'
-import { nightOptions, nightScopeLabels, nightScopes, preferenceFields as fields, tagStyleOptions } from './palette-preferences'
+import { leadingSpaceOptions, nightOptions, nightScopeLabels, nightScopes, preferenceFields as fields, tagStyleOptions } from './palette-preferences'
 import { tabCountOptions, type TabCountChoice } from './tab-count'
 import './page-date-preferences.css'
 import { defaultLinkColors } from '../shared/link-colors'
@@ -40,6 +42,7 @@ export type Form =
   | { type: 'confirmStep'; direction: SiblingDirection; targets: TreeItem[]; coveredCount: number }
   | {
       type: 'confirmMove'
+      dropMode?: DropMode
       targets: TreeItem[]
       parent: string | null
       index: number
@@ -47,7 +50,7 @@ export type Form =
       reorder: boolean
     }
   | { type: 'video' | 'webImage' }
-  | { type: 'preferences'; pluginsOpen?: boolean; initialQuery?: string }
+  | { type: 'preferences'; pluginsOpen?: boolean; initialQuery?: string; backupSettings?: SettingsImport }
 type DeletionPreferences = Pick<
   Preferences,
   'useTrash' | 'confirmTrashNotebooks' | 'confirmTrashMultiplePages' | 'confirmTrashSinglePage'
@@ -55,21 +58,24 @@ type DeletionPreferences = Pick<
 export interface DialogValues {
   term: string
   videoTitle: string
+  videoTitleRequested: boolean
   preferences: DeletionPreferences & Pick<
     Preferences,
     | 'language' | 'plugins' | 'fontSize' | 'fontFamily' | 'confirmMoveMultiple' | 'showActionNotices' | 'pageAlignment'
     | 'versionHistoryEnabled' | 'versionIntervalMinutes' | 'versionRetentionDays' | 'versionStorageMB'
     | 'backupSetupReminder' | 'backupSetupMonths' | 'backupDriveReminder' | 'backupDriveMonths'
     | 'highlightCurrentPage' | 'showCurrentPageIcon' | 'treeIconStyle' | 'showPageOutline' | 'showHeadingFoldControls'
+    | 'showListFoldControls' | 'foldControlsOnHover'
     | 'autoHideLibraryScrollbars' | 'autoHideHorizontalScrollbars'
     | 'showPagePath' | 'markdownTyping' | 'markdownTrimSpaces'
-    | 'openLinksOnClick' | 'autoLinkWebUrls' | 'confirmExternalLinks' | 'includeImageSourceLink' | 'pasteYoutubeCards' | 'includeYoutubeSourceLink' | 'resumeYoutubeOnReturn' | 'rememberMediaSpeed' | 'mediaFrameKeys' | 'mediaFrameWheel'
+    | 'openLinksOnClick' | 'autoLinkWebUrls' | 'confirmExternalLinks' | 'includeImageSourceLink' | 'pasteYoutubeCards' | 'fetchYoutubeTitleOnInsert'
+    | 'includeYoutubeSourceLink' | 'resumeYoutubeOnReturn' | 'rememberMediaSpeed' | 'mediaFrameKeys' | 'mediaFrameWheel'
     | 'linkSuggestionsExplicit' | 'linkSuggestionsProse' | 'reviewLinksOnRename' | 'showLinkCounts' | 'showTagCounts' | 'typedTags' | 'tagStyle' | 'linkCountMode' | 'linkColors' | 'linkNoteFolder'
     | 'localAnimationMode' | 'webAnimationMode' | 'localMediaMode' | 'webMediaMode'
     | 'keepPdfOpen' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'
     | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'showOpenMediaInDefaultApp' | 'showSelectedImageInfo'
     | 'previewPdf' | 'previewMarkdown' | 'previewText' | 'pasteWebsiteCards' | 'pastePdfCards'
-    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand'
+    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand' | 'pdfSelectionLinks'
     | 'previewAseprite' | 'fileAssociations' | 'storageIndicators'
     | 'enableConversationImport' | 'downloadConversationImages' | keyof OcrOptions
     | 'lineHeight' | 'pageWidth' | 'pageWidthMode' | 'rememberReadingPosition' | 'restoreTabsOnStartup' | 'showTabCount' | 'tabCountMode'
@@ -80,6 +86,7 @@ export interface DialogValues {
     | 'confirmSingleMediaDeletion'
     | 'pageDateFormat' | 'includePageDateInMarkdown'
     | 'listFormat' | 'listMarkersByLevel' | 'autoRenumberFollowing' | 'taskCheckboxPosition' | 'taskCheckboxShape' | 'taskMarkerReplacement'
+    | 'preventHeadingLeadingSpaces' | 'preventBulletLeadingSpaces' | 'preventNumberLeadingSpaces'
   >
 }
 const confirmationChoices = [
@@ -312,6 +319,7 @@ function PlaybackSetting({ label, value, onChange, remote = false, hint }: {
 
 interface WorkspaceProps {
   settingsApi: SettingsApi
+  youtubeApi: YoutubeTitleApi
   removalReferences?: React.ReactNode
   backupSettings?: React.ReactNode
   form: Form
@@ -338,7 +346,7 @@ export function WorkspaceDialog(props: WorkspaceProps) {
 }
 
 function WorkspaceFields({
-  removalReferences, backupSettings, pluginManager, ocrApi, settingsApi, form, prefs, items,
+  removalReferences, backupSettings, pluginManager, ocrApi, settingsApi, youtubeApi, form, prefs, items,
   busy, formError, submit, close, imported, savedLanguages, review,
 }: WorkspaceProps & {
   imported: PortableSettings
@@ -354,7 +362,6 @@ function WorkspaceFields({
   useLayoutEffect(() => {
     if ((form.type === 'confirmMove' || form.type === 'confirmStep') && !busy) cancelButton.current?.focus()
   }, [form.type, busy])
-  const [videoTitle, setVideoTitle] = useState('')
   const [term, setTerm] = useState<string>(
     form.type === 'rename'
       ? form.item.name
@@ -366,6 +373,7 @@ function WorkspaceFields({
           ? prefs.fontFamily
           : '',
   )
+  const videoTitle = useYoutubeTitle(youtubeApi, form.type === 'video' ? youtubeId(term.trim()) : null)
   const [language, setLanguage] = useState(prefs.language)
   const [plugins, setPlugins] = useState(prefs.plugins)
   const [draftSize, setDraftSize] = useState(String(prefs.fontSize))
@@ -392,6 +400,8 @@ function WorkspaceFields({
   const [treeIconStyle, setTreeIconStyle] = useState(prefs.treeIconStyle)
   const [showPageOutline, setShowPageOutline] = useState(prefs.showPageOutline)
   const [showHeadingFoldControls, setShowHeadingFoldControls] = useState(prefs.showHeadingFoldControls)
+  const [showListFoldControls, setShowListFoldControls] = useState(prefs.showListFoldControls)
+  const [foldControlsOnHover, setFoldControlsOnHover] = useState(prefs.foldControlsOnHover)
   const [showTableExpandButtons, setShowTableExpandButtons] = useState(prefs.showTableExpandButtons)
   const [confirmTableDeletion, setConfirmTableDeletion] = useState(prefs.confirmTableDeletion)
   const [confirmMediaDeletion, setConfirmMediaDeletion] = useState(prefs.confirmMediaDeletion)
@@ -434,6 +444,7 @@ function WorkspaceFields({
   const [documentPreviews, setDocumentPreviews] = useState({
     previewPdf: prefs.previewPdf, previewMarkdown: prefs.previewMarkdown, previewText: prefs.previewText,
     pdfColors: prefs.pdfColors, pdfConfirmDelete: prefs.pdfConfirmDelete, pdfResume: prefs.pdfResume, pdfExpand: prefs.pdfExpand,
+    pdfSelectionLinks: prefs.pdfSelectionLinks,
     previewAseprite: prefs.previewAseprite,
   })
   const [fileAssociations, setFileAssociations] = useState(prefs.fileAssociations)
@@ -447,6 +458,7 @@ function WorkspaceFields({
   const [enableConversationImport, setEnableConversationImport] = useState(prefs.enableConversationImport)
   const [downloadConversationImages, setDownloadConversationImages] = useState(prefs.downloadConversationImages)
   const [pasteYoutubeCards, setPasteYoutubeCards] = useState(prefs.pasteYoutubeCards)
+  const [fetchYoutubeTitleOnInsert, setFetchYoutubeTitleOnInsert] = useState(prefs.fetchYoutubeTitleOnInsert)
   const [includeYoutubeSourceLink, setYoutubeSourceLink] = useState(prefs.includeYoutubeSourceLink)
   const [rememberMediaSpeed, setRememberMediaSpeed] = useState(prefs.rememberMediaSpeed)
   const [mediaFrameKeys, setMediaFrameKeys] = useState(prefs.mediaFrameKeys)
@@ -464,6 +476,11 @@ function WorkspaceFields({
   const [listFormat, setListFormat] = useState(prefs.listFormat)
   const [listMarkersByLevel, setListMarkersByLevel] = useState(prefs.listMarkersByLevel)
   const [autoRenumberFollowing, setAutoRenumberFollowing] = useState(prefs.autoRenumberFollowing)
+  const [leadingSpaces, setLeadingSpaces] = useState({
+    preventHeadingLeadingSpaces: prefs.preventHeadingLeadingSpaces,
+    preventBulletLeadingSpaces: prefs.preventBulletLeadingSpaces,
+    preventNumberLeadingSpaces: prefs.preventNumberLeadingSpaces,
+  })
   const [taskCheckboxPosition, setTaskCheckboxPosition] = useState(prefs.taskCheckboxPosition)
   const [taskCheckboxShape, setTaskCheckboxShape] = useState(prefs.taskCheckboxShape)
   const [taskMarkerReplacement, setTaskMarkerReplacement] = useState(prefs.taskMarkerReplacement)
@@ -512,6 +529,8 @@ function WorkspaceFields({
       treeIconStyle,
       showPageOutline,
       showHeadingFoldControls,
+      showListFoldControls,
+      foldControlsOnHover,
       showTableExpandButtons,
       enableFootnotes,
       enableMath,
@@ -547,6 +566,7 @@ function WorkspaceFields({
       enableConversationImport,
       downloadConversationImages,
       pasteYoutubeCards,
+      fetchYoutubeTitleOnInsert,
       includeYoutubeSourceLink,
       rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
       resumeYoutubeOnReturn,
@@ -561,6 +581,7 @@ function WorkspaceFields({
       listFormat,
       listMarkersByLevel,
       autoRenumberFollowing,
+      ...leadingSpaces,
       taskCheckboxPosition,
       taskCheckboxShape,
       taskMarkerReplacement,
@@ -580,7 +601,9 @@ function WorkspaceFields({
           className={form.type === 'preferences' ? 'preferences-form' : undefined}
           onSubmit={(e) => {
             e.preventDefault()
-            void submit(form, { term, videoTitle, preferences: draft() })
+            if (!videoTitle.pending) void submit(form, {
+              term, videoTitle: videoTitle.value, videoTitleRequested: videoTitle.requested, preferences: draft(),
+            })
           }}
         >
           {form.type === 'delete' ? (
@@ -632,6 +655,7 @@ function WorkspaceFields({
                 </button>
               </label>
               <SettingsFile api={settingsApi} busy={busy} current={() => ({ ...prefs, ...draft() })}
+                initial={reviewing ? undefined : form.backupSettings}
                 review={patch => review({ ...draft(), ...patch })} />
               <PluginFields manager={pluginManager} preferences={plugins} change={setPlugins} expanded={form.pluginsOpen} />
               <label data-preference-keywords={fields.pageAlignment.keywords}>
@@ -659,8 +683,21 @@ function WorkspaceFields({
                   onChange={event => setShowHeadingFoldControls(event.target.checked)} />
                 {fields.showHeadingFoldControls.label}
               </label>
+              <label className="pref-check" data-preference-keywords={fields.showListFoldControls.keywords}>
+                <input type="checkbox" checked={showListFoldControls} aria-describedby="heading-fold-hint"
+                  onChange={event => setShowListFoldControls(event.target.checked)} />
+                {fields.showListFoldControls.label}
+              </label>
               <p className="pref-note" id="heading-fold-hint">
-                {t('As setas ao lado dos títulos controlam cada seção. Ao desativar, todas ficam expandidas. Ao reativar, cada título volta ao estado anterior.')}
+                {t('Desative uma opção para mostrar o conteúdo correspondente. Ao reativá-la, os blocos voltam ao estado anterior.')}
+              </p>
+              <label className="pref-check" data-preference-keywords={fields.foldControlsOnHover.keywords}>
+                <input type="checkbox" checked={foldControlsOnHover} aria-describedby="fold-hover-hint"
+                  onChange={event => setFoldControlsOnHover(event.target.checked)} />
+                {fields.foldControlsOnHover.label}
+              </label>
+              <p className="pref-note" id="fold-hover-hint">
+                {t('As setas dos blocos recolhidos e as que recebem foco pelo teclado ficam visíveis.')}
               </p>
               <label className="pref-check" data-preference-keywords={fields.showMoveHandles.keywords}>
                 <input type="checkbox" checked={showMoveHandles} aria-describedby="move-handles-hint"
@@ -983,6 +1020,19 @@ function WorkspaceFields({
               <ListFormatFields format={listFormat} change={setListFormat}
                 listMarkersByLevel={listMarkersByLevel} setListMarkersByLevel={setListMarkersByLevel}
                 autoRenumberFollowing={autoRenumberFollowing} setAutoRenumberFollowing={setAutoRenumberFollowing} />
+              <fieldset className="confirm-options">
+                <legend>{fields.leadingSpaces.label}</legend>
+                {leadingSpaceOptions.map(([key, label]) => (
+                  <label key={key} className="pref-check">
+                    <input type="checkbox" checked={leadingSpaces[key]} aria-describedby="leading-spaces-hint"
+                      onChange={event => setLeadingSpaces({ ...leadingSpaces, [key]: event.target.checked })} />
+                    {label}
+                  </label>
+                ))}
+                <p className="pref-note" id="leading-spaces-hint">
+                  {t('O editor só remove espaços iniciais nas linhas que você criar ou editar. Em títulos com marcador, basta ativar a opção do título ou a do marcador.')}
+                </p>
+              </fieldset>
               <label>
                 {fields.taskMarkerReplacement.label}
                 <select id="pref-task-marker" value={taskMarkerReplacement} aria-describedby="task-marker-hint"
@@ -1046,6 +1096,14 @@ function WorkspaceFields({
                     onChange={event => setPasteYoutubeCards(event.target.checked)} />
                   {fields.pasteYoutubeCards.label}
                 </label>
+                <label className="pref-check" data-preference-keywords={fields.fetchYoutubeTitleOnInsert.keywords}>
+                  <input type="checkbox" checked={fetchYoutubeTitleOnInsert} aria-describedby="youtube-title-lookup-hint"
+                    onChange={event => setFetchYoutubeTitleOnInsert(event.target.checked)} />
+                  {fields.fetchYoutubeTitleOnInsert.label}
+                </label>
+                <p className="pref-note" id="youtube-title-lookup-hint">
+                  {t('Para cartões sem título, o app envia o ID de cada vídeo ao YouTube uma vez por inserção, mesmo ao colar vários links. Os títulos encontrados ficam salvos na nota.')}
+                </p>
                 <label className="pref-check">
                   <input type="checkbox" checked={includeYoutubeSourceLink}
                     onChange={event => setYoutubeSourceLink(event.target.checked)} />
@@ -1161,8 +1219,8 @@ function WorkspaceFields({
               </fieldset>
               <fieldset className="confirm-options">
                 <legend>{t('Leitor de PDF')}</legend>
-                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete'] as const).map(key => (
-                  <label key={key} className="pref-check">
+                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete', 'pdfSelectionLinks'] as const).map(key => (
+                  <label key={key} className="pref-check" data-preference-keywords={fields[key].keywords}>
                     <input type="checkbox" checked={documentPreviews[key]} onChange={event =>
                       setDocumentPreviews({ ...documentPreviews, [key]: event.target.checked })} />
                     {fields[key].label}
@@ -1384,12 +1442,7 @@ function WorkspaceFields({
                   onChange={(e) => setTerm(e.target.value)}
                 />
               </label>
-              {form.type === 'video' && (
-                <label>
-                  {t('Título (opcional)')}
-                  <input value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} />
-                </label>
-              )}
+              {form.type === 'video' && videoTitle.field}
             </>
           )}
           {reviewing && <p className="settings-review-notice" role="status" ref={reviewNotice} tabIndex={-1}>
@@ -1405,7 +1458,7 @@ function WorkspaceFields({
               {t('Cancelar')}
             </button>
             <button
-              disabled={busy || (form.type === 'move' && term === 'choose')}
+              disabled={busy || videoTitle.pending || (form.type === 'move' && term === 'choose')}
               className={form.type === 'delete' ? 'destructive' : 'primary'}
             >
               {action}

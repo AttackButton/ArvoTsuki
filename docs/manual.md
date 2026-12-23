@@ -11,7 +11,7 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 | Topic | Jump to |
 | --- | --- |
 | Organizing | [Notes and notebooks](#use-your-library) · [Templates](#note-templates) · [Tags](#tags-in-notes) · [Calendar](#calendar) · [Sorting](#sort-notes-and-notebooks) |
-| Writing | [Format text](#select-and-format-text) · [Headings and lists](#headings-and-lists) · [Tasks](#task-lists) · [Tables](#tables) · [Links and footnotes](#links-and-footnotes) · [Code](#code-blocks) |
+| Writing | [Format text](#select-and-format-text) · [Collapsible passages](#make-a-passage-collapsible) · [Headings and lists](#headings-and-lists) · [Tasks](#task-lists) · [Tables](#tables) · [Links and footnotes](#links-and-footnotes) · [Code](#code-blocks) |
 | Math | [Formulas](#math-formulas) · [Interactive graphs](#interactive-graphs) |
 | Files | [Attachments](#files-and-attachments) · [Images, audio, and video](#images-audio-and-video) · [Websites](#websites-and-documents) · [Aseprite and LDtk](#aseprite-and-ldtk-projects) |
 | Reading | [PDF reader](#pdf-reader) · [Citations](#cite-a-passage-and-return-to-it) · [Read-only mode](#read-only-mode) · [Night mode](#night-mode) |
@@ -22,6 +22,8 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 | Development | [Create notes from a script](#create-notebooks-and-notes-from-a-script) · [Architecture and data](#architecture-and-data) · [Tests and packaging](#test-and-package-the-app) |
 
 ## Open ArvoTsuki
+
+[Download and verify the Linux or Windows package](../README.md#install-and-update) to run ArvoTsuki without installing Node.js.
 
 **Upgrading ArvoTsuki?** Back up your library, close the old version, and check [where ArvoTsuki looks for your profile](storage.md#profile-locations). If the old version used a different folder or link protocol, test your links on a copy of your library first.
 
@@ -65,8 +67,11 @@ You can edit or delete the sample notebook. ArvoTsuki creates it only once, in y
 
 Click the library name at the bottom of **Notebooks** or open **File → Libraries**. Select the library you want to open. ArvoTsuki saves your edits before switching. If it can’t save, the current window stays open.
 
-- **New library…** creates an empty library in a folder named after it. By default, that folder goes under `libraries/` in your profile. Select **Choose another folder** to put it elsewhere.
+The window keeps its size and position when you switch libraries. If you maximized it, it stays maximized. When you start ArvoTsuki again, it restores the window on an available screen.
+
+- **New library…** creates an empty library in a folder named after it. By default, that folder goes under `libraries/` in your profile. Select **Choose another folder** to put it elsewhere. Once the library opens, click **Create first notebook** in the sidebar or **Create note** to start writing.
 - **Open library…** lets you choose a folder that already contains an ArvoTsuki library. Only open libraries you trust. Linked media can access the internet and scheduled backups can resume.
+- **Restore backup…** [opens a dated backup as a new library](your-files.md#check-a-full-backup).
 - **Manage libraries…** lets you open a library’s folder, change its display name or choose **Remove from list**. Removing an entry leaves the files in place. Your original library and the one you’re using always stay on the list.
 
 Your profile remembers your libraries and which one you used last. If that library is unavailable at startup, ArvoTsuki opens the original and displays a warning. If you disconnected a drive, reconnect it and select the library again.
@@ -88,7 +93,8 @@ In **Notebooks**, click the page with a **+** for **New note** or the folder wit
 - Select a notebook to create an item inside it, or a note to create one alongside it. If you select several items, the last one you selected determines the location.
 - For a top-level item, click a blank area in the tree or press **Esc** while the tree has focus. Your tab stays open.
 - A new note starts as **Untitled**, with the name selected in the tree. Type a new name and press **Enter**, or press **Esc** to keep the original. Click **New note** again to create another in the same place.
-- Press **F2** to rename the note or notebook that has keyboard focus, even if several items are selected.
+- Click a note or notebook in the tree and press **F2** to rename it. If several items are selected, **F2** renames the focused row.
+- If clicking a note restores the text cursor, **F2** still works as your first command. After typing, moving the cursor or clicking in the text, click the tree row again to rename the note. This also works if you assign another available function key to Rename.
 
 **Find your way around**
 
@@ -96,7 +102,7 @@ Click a notebook’s name to reopen the last note you visited there. On your fir
 
 An arrow appears beside any notebook with notes or subnotebooks. Click it to show or hide the contents. With the notebook focused, **→** expands it and **←** collapses it. **Collapse all** and **Expand all** affect the whole tree. ArvoTsuki remembers which notebooks you left open.
 
-Double-click a tab title to find the note in the tree. The sidebar opens, expands the path, and highlights the note while keeping other items selected. To locate a note without switching tabs, right-click its tab and choose **Show note in tree**. The animation respects your system’s reduced motion setting.
+Double-click a tab title to find the note in the tree. The sidebar opens, expands the path, and highlights the note while keeping other items selected. To locate a note without switching tabs, right-click its tab and choose **Show note in tree**. If your system reduces motion or forces a color palette, a temporary outline marks the row.
 
 Click the clock at the top of **Notebooks** to open **Recent**. It lists your last 30 notes. Reopening a note moves it to the top, even when you open it by clicking a notebook. Hover over a note for its full path or right-click the clock and select **Show path in list**.
 
@@ -114,8 +120,11 @@ A folder can hold shortcuts from several notebooks. Drag folders and shortcuts t
 
 - Under **Tools → Preferences → Library icons**, choose the original icons or display all notebooks as folders. Right-click a note, notebook or selection and choose **Icon color…** to use the palette, pick a color visually, enter a hex code or restore the default.
 - Expanded notebooks with nine or more items directly inside them scroll independently, showing eight rows at a time. Both notes and subnotebooks count. A subnotebook can have its own scrollbar.
+- Keep the pointer still and turn the wheel continuously in one direction to scroll the same list to the top or bottom. Turn once more to scroll the notebook under the pointer or the nearest enclosing list with room left. Reversing direction immediately follows the pointer. Over a notebook’s notes, the wheel scrolls its contents if there’s room. Over its title, the wheel scrolls the list containing that title.
 - Under **Tools → Preferences → Scrollbars**, one setting hides the sidebar scrollbars when the pointer leaves. Another does the same for the horizontal scrollbars on the toolbar, tabs, and note. Both start on. The note’s vertical scrollbar stays visible whenever you can scroll.
-- While you drag a note or notebook, the bottom of the sidebar shows its destination and position. Pause near the top or bottom edge to scroll. The insertion line moves with the list.
+- While dragging a note or notebook, hold the pointer over the first or last visible row of the main list to scroll. Move closer to the edge to speed up. For longer moves, keep going up to the **File** or **Edit** menu, or down to **Trash** or the word count.
+- The scrolling zones also extend to the right of the sidebar up to the left edge of the note. Move back toward the middle of the list to stop. Releasing over **Trash**, the menus, the status bar or the space beside the sidebar cancels the drag. The **Favorites** star and folders still accept shortcuts.
+- When the notebook reaches its limit, the enclosing list starts scrolling after a pause if the pointer is also near its edge. The scrollbars stay visible. The mouse wheel takes over until you move the pointer again. Check the insertion line and the destination at the bottom of the sidebar before releasing. To open a closed notebook, pause over the center of its row. Press **Esc** to cancel the drag.
 
 ### Tabs and navigation
 
@@ -180,7 +189,14 @@ A notebook takes all its notes and subnotebooks with it. A child selected alongs
 
 Click **Move selection up** or **Move selection down** to move items one position in the sidebar. **Shift+click** selects a range. Use **Ctrl+click** or **Ctrl+Shift+click** to add or remove individual items. Each group moves within its notebook or the library root. Groups already at the edge stay put.
 
-To move items into another notebook, drag them to the insertion line above or below an item. Drop them on the highlighted center of a notebook to add them at the end. **Ask before moving multiple items** applies to dragging and the arrows.
+Pause briefly at the top edge of a notebook’s row to see the insertion line **before the notebook**. The center highlights the notebook immediately. Drop there to add items **at the end of its contents**.
+
+- For an **open notebook**, drop anywhere along the bottom edge of its header to insert before the first item when the list is at the top. If scrolling has hidden the start of the list, this edge works like the center.
+- For a **closed or empty notebook**, the bottom edge places items **after the notebook**. To place items after an open notebook, use the top edge of the next item at the same level, or collapse the notebook first and use its bottom edge.
+
+**Ask before moving multiple items** applies to dragging and the arrows.
+
+When a drag changes the position of items, even within the same notebook, a notification appears to the right of the sidebar. Click **Show in tree** to expand the enclosing notebooks, select the moved items and highlight them. The first item gets focus without opening another note.
 
 To sort by name or group by type, select an item and click the sort button beside **Expand all** or **Collapse all**. The color indicates the level. Hover over the button to see what will be sorted.
 
@@ -239,7 +255,9 @@ New notes have independent content and fields. Links keep their destinations, an
 **Select a word, line or section**
 
 - Press **Ctrl+T** to select the current line. Press it again to include its subitems and continuation lines, or the whole section if it’s a heading. The next press selects the entire note, like **Ctrl+A**. The shortcut skips steps that would select the same text twice.
+- Use **Shift+arrow keys** or drag the mouse to select in either direction. When you cross a collapsed branch, the selection includes the entire branch and leaves it collapsed. To select specific lines inside it, expand it first.
 - **Ctrl+↓** moves to the start of the next paragraph or top-level branch. **Ctrl+↑** returns to the start of the current one, or the previous one if you’re already there. Navigation skips blank lines, subitems, cells and collapsed content.
+- **Ctrl+Home** moves the caret to the start of the note and **Ctrl+End** to the end of the visible text. If the last section is collapsed, the caret stops at the end of its heading. If the note ends with a table, it moves to the end of the bottom-right cell. Inside a table, the first press goes to the edge of the table and the next to the edge of the note.
 - Double-click a word to select it. Triple-click to select the line’s text without the marker, task checkbox or indent. With text already selected, **Ctrl+click** toggles words and **Ctrl+double-click** toggles lines. To keep just one word from a selected line, **Ctrl+click** that word.
 - Drag over text to select part of a word or include spaces. Use **Ctrl+drag** for additional ranges. When you copy separate words on one line, a space joins them. Selected lines stay in note order, one per line.
 
@@ -251,7 +269,7 @@ Select two or more lines or objects to see a count beside the tabs. When you sel
 - **Esc** closes the open menu or dialog first. With neither open, **Esc** clears the selection. **Ctrl+Esc** keeps it. Cutting clears the highlights and count.
 - After **Esc** or **Clear selection**, press **Ctrl+Z** to recover the selection, even if you’ve scrolled or moved the cursor. **Ctrl+Y** or **Ctrl+Shift+Z** clears it again and restores the cursor position. This works for single words, lines, images, markers, and table cells too.
 - During a session, each note remembers selected text, markers, objects, and cells. Return via the tree, a tab, a link, or history to see your selection, even after closing the tab. Opening a specific heading, search result, or media item takes you directly there.
-- Click a note or tab to resume typing, paste with **Ctrl+V**, or work with the current selection from the keyboard. Opening a note with **Enter** or **Space** keeps focus in the sidebar for arrow-key navigation.
+- Click a note in the tree or select its tab to resume typing or paste with **Ctrl+V** where you left the cursor, even at the start of the first line after pressing **Home**. If text was selected, you can copy or format it from the keyboard. Opening a note with **Enter** or **Space** keeps focus in the sidebar for arrow-key navigation.
 - If you cleared a selection before leaving, press **Ctrl+Z** on return to recover it. A new selection, edit, or formatting change in that note ends this option. If the saved note changes while you’re away, both the active and the last cleared selection are lost. **Undo** in a notification still applies to the edit described there.
 
 **Format and highlight text**
@@ -291,10 +309,10 @@ As you type, ArvoTsuki turns addresses starting with `http://` or `https://` int
 
 Right-click the destination note in the tree or right-click its tab, then choose **Copy note link**. Paste in the source note to insert its title as a link. For a custom label, select text before pasting.
 
-**Ctrl+click** or **Open linked note** takes you to the destination. Use **Back to source note** beside the tabs to pick up where you left off. The link follows the note when you move or rename it, and you can edit its label.
+**Ctrl+click** or **Open linked note** takes you to the destination. Use **Back to source note** beside the tabs to pick up where you left off. The button stays in place and is disabled when there’s no source note to return to. The link follows the note when you move or rename it, and you can edit its label.
 
 - Type `[[` and part of a name to search for notes and notebooks. Check the path to tell identical names apart. Use **↑/↓** to choose, **Enter** to insert, or **Esc** to keep what you typed.
-- In ordinary text, suggestions start after three characters. Press **↓** to enter the list before confirming with **Enter**. Configure the two suggestion modes separately in **Tools → Preferences → Links**.
+- By default, link suggestions are on for `[[` and off during ordinary typing. To get suggestions after three characters without typing `[[`, enable **Suggest notes and notebooks while typing** in **Tools → Preferences → Links**. In this mode, press **↓** to enter the list and **Enter** to confirm.
 - To link several destinations, check their boxes and click **Insert selected links**. To create a note as you write, type `[[` and its name, choose **Create note…** and confirm the notebook. You can keep writing in the source note.
 - Press **Ctrl+K** to choose a destination or enter an address. Select a phrase first to use it as the label. Right-click and choose **Edit alias…** to change the label for that occurrence. Saving the alias on the destination as well makes it searchable when you look up notes and notebooks.
 - To link to a section, type `[[Note name#` and choose a heading. Use `[[#` for a heading in the same note. The **Note outline** also lets you jump to a heading or copy its link. A notebook link shows the notebook in the tree.
@@ -354,13 +372,74 @@ Click **Insert**. The number appears after the selected text. Click it to read t
 
 In **Tools → Preferences**, change the shortcut or press **Delete** in its field to clear it. You can also disable footnote creation. Existing footnotes remain available to read and navigate.
 
+### Make a passage collapsible
+
+First, enable **Tools → Preferences → Expand or collapse lists and passages**.
+
+1. Select two or more consecutive paragraphs of ordinary text, with or without indentation. The paragraphs must be outside lists and other collapsible passages.
+2. Choose **Edit → Make passage collapsible** or right-click the selection and choose **Make passage collapsible**. The passage starts expanded.
+3. Click **▾** beside the first paragraph to collapse the passage or **▸** to expand it. With the arrow focused, press **Enter** or **Space**.
+
+The first paragraph stays visible. The arrow hides the text from the second paragraph through the end of the last selected paragraph. To keep writing outside the passage, press **Enter** at the end of its last paragraph.
+
+When you reopen the note, each passage stays as you left it. **Ctrl+F** finds hidden text and opens only the passage and headings needed to show the match.
+
+To remove the arrow and keep the text and formatting, place the cursor in the passage and choose **Remove folding from passage** from **Edit** or the right-click menu. **Ctrl+Z** undoes adding or removing the fold.
+
+### Edit and move collapsed content
+
+Blank lines after the last block of a section stay visible, including at the end of the note. On a blank line between two collapsed headings, press **Enter** as many times as you like to push the second heading down. Blank lines between paragraphs in the body collapse with them.
+
+- At the start of a collapsed heading, **Enter** inserts a line above it. At the end of the heading, **Enter** inserts a line just after the entire collapsed section.
+- Anything you type outside the section stays visible, even after you reopen the note. When you expand the heading and collapse it again, the editor includes the text and subheadings up to the next heading of equal or higher rank. Trailing blank lines remain available.
+- Click below the last collapsed heading to place the cursor on the nearest visible line. Drag in either direction to select text. Dragging across a section selects its hidden content without expanding it.
+- To drag a collapsed section, select the whole heading and use the move handle. Two orange guides frame the preview. The thicker line marks the drop position. The counter includes only visible lines. Include blank lines in your selection to move them with the heading.
+- You can drop the heading between paragraphs or within a series of blank lines. The hidden content moves with the heading. Expanding it pushes the following lines down to make room. Headings and body text use the same indent width regardless of font size.
+
+The editor protects the original text when you select the entire heading of a collapsed section or include hidden lines in a selection. The same protection applies to the entire first line of a collapsed list branch or passage.
+
+- **Ctrl+C** copies and **Ctrl+X** cuts the entire section in one step without expanding it. **Ctrl+Z** restores the cut section with the same folds.
+- **Ctrl+V** keeps headings and nested branches expanded or collapsed, even when you paste into another ArvoTsuki note. Expand the pasted section to see the same subheadings that were visible in the original. Existing text below the paste stays visible.
+- On a blank line, the destination indent adds to each pasted line's indent. Automatic markers adjust to the new level. Manual markers keep their chosen style.
+- **Delete**, **Backspace** and **Ctrl+V** over a selection containing hidden content first reveal and select the entire section. The clipboard stays intact. Release the keys and repeat the command to delete or paste.
+- Typing reveals the content and inserts your text at the start of the selection. The original text follows it. **Ctrl+Z** undoes the typing.
+- If you select part of the heading text, typing, deleting or cutting affects only those characters. The section stays collapsed.
+- With the cursor on a collapsed heading, **Alt+↑** or **Alt+↓** moves the section one visible line at a time. Another collapsed heading counts as one line. List items stay with their children when moving past the section. In collapsed lists and passages, the hidden lines move with the first line even when **Include subitems** is off.
+- **Tab** and **Alt+→** indent the whole group. The 16-level limit includes hidden subitems. The space available for the visible line may limit the indent sooner. Hidden text wraps to fit when you expand the group.
+
 ### Headings and lists
 
-Open the style menu on the toolbar and choose **Heading 1** through **Heading 6**. The adjacent button reapplies your choice. Drag or hold **Shift** and click to select a range. For separate lines, click the first and **Ctrl+click** the others.
+Click the arrow beside the style button on the toolbar and choose **Heading 1** through **Heading 6**. The button reapplies your choice. In a narrow window, hover over the arrow to see the current style. Drag or hold **Shift** and click to select a range. For separate lines, click the first and **Ctrl+click** the others.
 
-Click **▾** beside a heading to collapse its section or **▸** to expand it. With the arrow focused, press **Enter** or **Space**. The next heading of equal or higher rank stays visible. Subheadings keep their own state when you reopen the parent. Jumping to a search result expands the headings that contain it.
+Right-click a heading to see its level at the top of the menu. This also works in read-only mode.
 
-Use **View → Expand or collapse headings** for the whole note. For example, **Collapse from H2** expands H1 sections and collapses H2 through H6 wherever they have content. **Expand all sections** reveals the full text. To hide the arrows and read notes fully expanded, clear **Tools → Preferences → Expand or collapse headings**. Turning it back on restores each section’s previous state.
+If the section has subheadings, choose **Expand subheadings** or **Collapse subheadings** just below the level. Each command opens the heading you clicked and adjusts all levels of subheadings in that section. A command is disabled when its result is already in effect. Lists and collapsible passages keep their own state.
+
+At the start of a numbered or bulleted heading, the first **Backspace** removes the marker and keeps the heading style and text position. The second shows the level with no space before the text, as in `##Plan`. If the heading has no marker, the first press opens the preview.
+
+To change **Heading 2** to **Heading 3**, add one `#` to the preview and press **Space**. You can use up to six signs. **Esc** or **Ctrl+Z** cancels the preview. Each **Backspace** removes one sign. Removing the last one switches to **Paragraph**. Only then does **Backspace** reduce the indent and, at the margin, join the text to the previous line.
+
+This sequence applies only to **Backspace**. Choosing a style such as **Heading 1** or **Paragraph** keeps the number or bullet, indent and subitems. Changing or removing the marker keeps the text style.
+
+Click **▾** beside a heading to collapse its section or **▸** to expand it. The arrow stays under the pointer so you can click it again. Near the end of a note, any extra space below the text shrinks as you scroll up. With the arrow focused, press **Enter** or **Space**. The section ends just before the next heading of equal or higher rank or at the end of the note. Subheadings keep their own state when you reopen the parent. Jumping to a search result expands the headings that contain it.
+
+To use a numbered, lettered or bulleted heading, type `1. `, `a. ` or `- ` at the start of a line and apply a style such as **Heading 2**. The heading level determines the section boundary, even beyond the list. An H2 hides text and subheadings up to the next H2 or H1, with or without a marker. Adding, changing or removing a marker keeps the section collapsed.
+
+Under **Tools → Preferences → [Prevent leading spaces](lists.md#prevent-leading-spaces)**, choose **Headings**, **Bulleted items** or **Numbered items**. All three options are off by default. For a numbered heading, for example, either **Headings** or **Numbered items** is enough. The editor removes leading spaces only on lines you create, edit, convert or paste. Opening and saving a note leaves unedited lines intact.
+
+On the toolbar, choose **Collapse or expand headings** next to the paragraph style. This panel is also available in reading mode. **Collapse all** and **Expand all** affect all headings in the current note, including nested headings. Lists and passages keep their own state.
+
+Click a level to change just that level. Only levels with collapsible content appear. If H2 shows **1 / 3**, one of the three H2 sections is collapsed. Click **Collapse** to close all three, then **Expand** to open them. If an H2 is inside a collapsed H1, you will see the change when you expand the H1. The panel stays open until you click outside it or press **Esc**.
+
+Use **View → Expand or collapse headings** to adjust several levels at once. For example, **Collapse from H2** expands H1 sections and collapses H2 through H6 wherever they have content. **Expand all sections** opens the headings and preserves collapsed list branches and passages.
+
+In a [bulleted or numbered list](lists.md#collapse-a-branch), click the arrow beside the marker or focus it and press **Enter** or **Space**. The item stays visible. Siblings keep their numbers and nested branches retain their state, even after you reopen the note. **Ctrl+F** reveals the path to a match.
+
+Under **Tools → Preferences**, **Expand or collapse headings** is on by default and includes headings with list markers. **Expand or collapse lists and passages** is off by default. Turning either option off reveals the content in that category. Turning it back on restores the collapsed blocks.
+
+**Show folding arrows on hover** is on by default. Hover over the line or focus its arrow with the keyboard. A **▸** stays visible whenever content is hidden. Clear the option to show all available arrows.
+
+All heading arrows share a column along the left margin of the note, including indented headings and those with numbers or bullets. Each table cell has its own margin. A heading immediately followed by a heading of equal or higher rank has no content to collapse and shows no arrow.
 
 **Choose list markers.** **Ctrl+.** toggles bullets and **Ctrl+;** toggles numbering on the current line or selected lines. After **Ctrl+A**, the same shortcuts apply the defaults for each level throughout the note.
 
@@ -383,7 +462,9 @@ With text or markers selected, **Style for selection** applies the symbol for ea
 
 **Change a number.** Double-click it or right-click and choose **Change number marker…**. Enter `a`, `vii`, or `III` to set both the format and the position in the sequence. Check **Apply format and numbering to subsequent numbered items** to continue in that format even if the following numbers use another one. The dialog remembers this choice. See [Markers and numbering](lists.md#change-a-number-marker).
 
-**Remove a marker.** Place the cursor before the first character and press **Backspace**. The marker disappears and the text stays aligned. Turning off the marker with the toolbar button or shortcut does the same. Each subsequent **Backspace** reduces the indent by one level. At the left margin it joins the lines and leaves the cursor at the join, even if the previous line was empty. To reduce the indent while keeping the marker, use **Shift+Tab**.
+**Remove a marker.** Use the list button, its shortcut or the marker’s context menu to remove a number or bullet. The paragraph or heading keeps its style and returns to its original indent or to the margin if it had none. Subitems and other items at the same level stay in their columns.
+
+At the start of a regular paragraph, press **Backspace** to remove the marker and keep the text in its column. Each subsequent **Backspace** reduces the indent by one level. At the left margin it joins the lines and leaves the cursor at the join, even if the previous line was empty. To reduce the indent while keeping the marker, use **Shift+Tab**.
 
 **Work with suggestions.** When you start a new line or change the indent, the editor suggests the next marker at the same level. It looks above first, then below, skipping deeper items. A blank or less indented line ends the search. If there’s no match, the suggestion can inherit the original marker type and use the destination level’s style. Undoing or redoing an indent also shows a suggestion.
 
@@ -502,8 +583,13 @@ Select the lines you want to move. Press **Alt+↑** or **Alt+↓** to move the 
   <img src="media/move-list.gif" alt="Photo walk and its two tasks move above Photo review. Undo returns them to their original position.">
 </picture>
 
+You can drop a collapsed section, an object or a range of lines in the empty space down to the bottom margin of the note. The editor uses existing lines first and adds only the missing lines when you release the handle. Each **Alt+↓** step past the last line inserts one blank line above the block. If you expand the section there, the note grows to fit its contents.
+
 - To move a table, image, video or audio clip, right-click and choose **Select table** or **Select media**. **Alt+↑/↓** moves the item up or down in the note. **Alt+←/→** decreases or increases the indent. This also works with attached and linked animated GIFs and WebPs. An image in the middle of a sentence moves with its entire line.
+- With media selected in the editor, **Tab** increases the line’s indent and **Shift+Tab** decreases it. Click a GIF or WebP image, its caption, or the title of a local video or PDF to select the card. Select several lines to adjust their indent together.
+- When a player or PDF reader control has focus, **Tab** and **Shift+Tab** move between controls. If you reach an animated image by keyboard, keep using these keys to navigate. Once focus returns to the editor, the same keys adjust the selection’s indent.
 - To drag an object or several selected lines, pause over them and grab the four-arrow handle at the top right. The rectangle shows the indent and the line with two circles marks the insertion point. Use the wheel or hold the pointer near an edge to scroll. Release to drop at the nearest valid location, even if the pointer is outside the note. **Esc** cancels and **Ctrl+Z** undoes the entire drag.
+- **Ctrl+click** PDFs, images and videos that occupy consecutive whole lines, then drag the **Move selection** handle. If you skip a line, use **Alt+↑** or **Alt+↓** to move just the selected lines. To include everything in between, click the first object and **Shift+click** the last.
 - To hide the handle, clear **Show handles for moving blocks in the note** in **Tools → Preferences**. See [Move blocks with the mouse](lists.md#move-blocks-with-the-mouse).
 - Right-click the handle and choose **Undo last move**. After consecutive drags of the same block, you can also choose **Return to original position**. Another edit ends that sequence. If you cleared the selection with **Esc**, press **Ctrl+Z** to restore it and get back to the menu.
 
@@ -520,7 +606,7 @@ Wide tables scale to fit the note, keeping the supplied proportions. In a simple
 
 ### Paste excerpts from notes
 
-Press **Ctrl+V** or choose **Paste** at the top of the right-click menu to keep the indentation, markers, styles, and objects you copied in ArvoTsuki. To align the first line with the destination, choose **Paste options → Match cursor indentation**.
+On an empty line, **Ctrl+V** and **Paste** add the line's indentation to the outline you copied or cut in ArvoTsuki. Automatic markers adjust and manual choices stay in place. Right-click and open **Paste options**. Choose **Paste as copied** to keep the original indentation and markers or **Match cursor indentation** to align the first line with the destination.
 
 Under **Paste options**, you can remove just the highlighting, keep indents without markers, or paste only objects. Choose **Customize…** to combine filters, preview the result, and save a preset. These choices apply only to the current paste. **Ctrl+Z** undoes it in one step.
 
@@ -535,14 +621,15 @@ For a centered formula, type `$$y=x^2$$` in its own paragraph. You can also star
 To turn selected text into a formula, press **Alt+=**, click the ∑ button on the toolbar, or find **Insert formula** in the command palette. In the editor, type TeX without dollar signs, choose **Inline** or **Block**, and press **Ctrl+Enter**.
 
 - The buttons below the code insert a fraction, root, power, subscript, sum, integral, matrix, or wave. Try selecting `x+1` and clicking **Root**. For a simple fraction, type `a/b` and press **Tab** in the formula editor.
-- Right-click an expression to edit it or choose **Copy TeX**. With the formula focused, **Enter** opens the editor and **Shift+F10** opens the menu. Click an incomplete expression to correct the code. Library search can find the TeX too.
+- Click a formula to select it. Double-click it or press **Enter** or **Space** to edit it. A single click opens an incomplete expression for correction.
+- Right-click or press **Shift+F10** for options such as **Copy TeX**. Library search can find the TeX too.
 - To see the source TeX instead, turn off **Enable math formulas in notes** in **Tools → Preferences**. You can turn it back on at any time. [Markdown storage](markdown.md#math-formulas) preserves formulas either way.
 
 ### Formula layout and appearance
 
-Click a formula or press **Space** while it has focus to switch between inline and block display. If you switch back to inline in the same session, ArvoTsuki rejoins the sentence as long as the surrounding text is intact. If you reopen the note first, the formula stays in its own paragraph when you switch back.
+Right-click a formula and choose **Convert to inline** or **Convert to block**. If you switch back to inline in the same session, ArvoTsuki rejoins the sentence as long as the surrounding text is intact. If you reopen the note first, the formula stays in its own paragraph when you switch back.
 
-Clicking a multiline formula opens the editor. Choose **Inline** to preview it with spaces in place of line breaks and confirm with **Save formula**. Check any `%` comments before joining lines. Formulas in headings, lists, and tables stay inline.
+For multiline TeX, **Convert to inline** opens the editor. Choose **Inline** to preview it with spaces in place of line breaks and confirm with **Save formula**. Check any `%` comments before joining lines. Formulas in headings, lists, and tables stay inline.
 
 - **Size.** Right-click and choose ½×, 1×, 1.5×, 2×, or 4×. The **−** and **+** buttons adjust the size by ten percentage points at a time. The circular arrow resets it to 100%.
 - **Alignment.** In the editor, position a **Block** formula at the left, center-left, center, center-right, or right. You can also right-click the formula to reposition it. The intermediate positions stay halfway between the center and the corresponding edge as you resize the note or formula. The graph keeps its own size and position.
@@ -710,6 +797,19 @@ A collapsed website card shows the new width right away. Open it to see the new 
 
 ### YouTube and media playback
 
+**New videos and Shorts.** When you paste a link or insert a card without a title, ArvoTsuki looks up each video once per insertion. It sends the video ID to YouTube and saves the title in the note. Reopening or searching the note uses the saved title. To turn this off, clear **Get the title from YouTube when inserting a video** under **Tools → Preferences → Images and videos**.
+
+**Existing cards.** If the caption still says “YouTube video”, click **Get title**. Review the suggestion and click **Save**. Choose **⋯ → Edit title…** to type your own name, even offline. **Cancel** keeps the previous title and **Ctrl+Z** undoes the edit. Long titles fit on one line with an ellipsis. Hover over a title to see the full text.
+
+**Update several cards.** In **Tools → Get YouTube titles…**, choose the current note, open tabs, the entire library, or specific notes and notebooks.
+
+1. Click **Find cards** to list the current titles locally. This skips custom titles and read-only notes.
+2. Clear any cards you want to keep and click **Get titles**. ArvoTsuki looks up each selected video once, even across multiple notes.
+3. Review and edit the suggestions. For missing titles, click **Try again** or type a name. You can give different titles to clips of the same video.
+4. Click **Save selected** to confirm or **Cancel** to discard the preview. After saving, click **Undo batch change** in the results message to revert the batch. If a note has changed since the preview, ArvoTsuki keeps the latest version and alerts you.
+
+Each card stores its own title in the note. Use **Ctrl+F** to search for a word in the title within the current note or the entire library, even offline. Choose **Filters → Videos** to limit results to videos.
+
 Paste a YouTube link on a line of its own to get a card with a thumbnail. This also works when you paste a whole note. Links within sentences stay clickable. To keep all YouTube URLs as links, turn off **Show a thumbnail when pasting YouTube links** under **Tools → Preferences → Images and videos**.
 
 Click the play button to watch in the note. Click the title or choose to watch on YouTube to pause playback in ArvoTsuki and open the video at the same point in your browser. **Collapse video** brings back the thumbnail. If you leave a card open, it reopens at the saved position when you return to the note.
@@ -726,13 +826,15 @@ Click the play button to watch in the note. Click the title or choose to watch o
 
 In the [properties side reader](header-media.md#save-several-timestamps-for-one-recording), **⋯** opens the same list, including for Spotify episodes. With Spotify, check the time in the player and type it in yourself. **Bookmark time** in the reader still sets the opening position for that particular property.
 
-**Keep your place.** A video keeps its size when you collapse, move, or copy it, or reopen the note. Right-click its footer and choose **Resize → Restore automatic size** to reset it. By default, the editor also remembers your position in the note, including horizontal scrolling. Turning off **Tools → Preferences → Remember reading position** clears saved positions.
+**Keep your place.** A video keeps its size when you collapse, move, or copy it, or reopen the note. Right-click its footer and choose **Resize → Restore automatic size** to reset it. By default, the editor remembers your position in the note, including horizontal scrolling. If a video was partly visible at the top, switching back to the tab or reopening the note brings the same part of the card into view as its thumbnail loads. Scrolling or editing stops this adjustment. Turning off **Tools → Preferences → Remember reading position** clears saved positions.
 
 **Manage open media.** Choose **View → Open media…** or use the **…** menu beside the tabs. The panel counts open media across tabs and groups them by note. Click a title to jump to the item. Search or filter by type, **Playing**, or **Paused**. Thumbnails and still images stay out of the list.
 
 - **Pause** keeps videos, audio, YouTube, GIFs, and animated WebPs in the list at their current position. Use **Pause selected**, **Pause others**, or **Pause all** to pause several at once. The counts show how many items in the current results each command affects. Documents and websites stay open.
-- Click **Resume** beside an item or choose **Resume selected**, **Resume others**, or **Resume all**. Group commands resume only loaded, paused players. They give priority to the last audio or video paused in each note and resume up to one YouTube player, including the floating one. If you’ve turned off playback across tabs, return to the note to resume the video.
-- You can resume paused animations together. In the note, **Pause** freezes a GIF or WebP on the current frame. **Stop** returns to the thumbnail. To save resources, animations stop updating frames while out of view.
+- Click the **Resume** triangle to continue without switching tabs. When playback requires the original tab, hover over the triangle to see **Resume in note**. Use it for a suspended YouTube player or a video or animation with playback across tabs turned off. When you resume a YouTube video in its note, the previous player stops while the selected video loads. Click the title to find the card and keep it paused.
+- In **Open media**, **Loading…** means YouTube is still preparing playback. You can pause while you wait. If YouTube blocks playback or the video stops advancing for ten seconds, choose **Try again** on the card or in the panel. Playback starts from the last second recorded for that card. **Sound off on YouTube** means the player is muted or its volume is zero. Use the video's own controls to turn sound back on.
+- **Resume selected**, **Resume others**, and **Resume all** leave playing items alone and skip items that require a tab switch. These commands can resume several animations, the last audio or video paused in each note, and one loaded, paused YouTube player, including the floating one.
+- In the note, **Pause** freezes a GIF or WebP on the current frame. **Stop** returns to the thumbnail. With playback across tabs turned off, switching tabs keeps the animation paused on its current frame. To save resources, animations stop updating frames while out of view.
 - To control a note without switching to it, right-click its tab and open **Media in this tab**. Choose **Pause all**, **Resume all**, or **Close all**. **View media in this tab…** limits the panel to that note, with the same search, selection, and filters.
 - Click **×** beside an item to close it. Select the items to keep and choose **Close others**, or choose **Close selected** to close the ones you marked. **Close all** affects only the current results. For example, filter by **Websites** to close just the browsers.
 
@@ -740,7 +842,13 @@ Closing an item leaves its card in the note. Closing a website may discard a for
 
 **Switch tabs.** Under **Tools → Preferences → When switching tabs**, choose whether PDFs and websites stay open and whether videos, YouTube, and animations keep playing. All five options start on and apply while the note’s tab is open. Turn one off to collapse that type of document or site, or pause that type of media, when you switch tabs.
 
-A playing YouTube video follows you in a floating player. **Back to note** returns it to the card. **Collapse video** closes the player. Minimizing ArvoTsuki or starting another YouTube video pauses playback. Turn on **Resume video when returning to the tab** to resume automatically after minimizing the app or switching tabs with the floating player off.
+To keep watching a YouTube video while taking notes elsewhere, open the other note in a new tab. The video moves to a floating player. Choose **Go to note** to return to the original card or **Collapse video** to close the player. Local videos keep playing in their own tab. You can pause them from **Open media…**.
+
+**Open another note in the same tab.** Playback stops. When you return, the YouTube card opens paused. Click play on a local video to continue from the saved position. If you’ve set a file to play automatically when the note opens, that setting still applies.
+
+**Switch windows.** YouTube keeps playing while the operating system considers ArvoTsuki visible. This can happen even when another window covers the whole app. Minimizing ArvoTsuki keeps local videos playing and pauses YouTube. Turn on **Resume video when returning to the tab** to resume YouTube when at least half the player comes back into view. This also works when you switch tabs with the floating player off. Videos you paused yourself stay paused.
+
+**YouTube on Windows.** If you open the same video in two tabs, **Resume in note** may show the correct frame but keep loading without sound. To avoid this, play the video in one tab and use the floating player while you write in the other. Minimizing the window with automatic resume off can collapse the floating player.
 
 **Play all GIFs when opening a note** is off by default. Turn it on to start GIFs and animated WebPs whenever you enter a note, even for links set to play on click. This may contact the original sites. Items set to appear only as files or links stay closed. You can stop any animation until you return to the note. Turn this option off to restore your usual playback settings across tabs.
 
@@ -748,8 +856,10 @@ A playing YouTube video follows you in a floating player. **Back to note** retur
 
 Drag or paste an MP4, MKV, WebM, GIF, or animated WebP file into the note, or choose **Insert files…**. By default, ArvoTsuki saves a copy in the library so you can work offline.
 
+Drag the slider on the video timeline to seek. Click the picture to pause or resume. To move the card, use the handle in its footer. To select the video along with other lines, start dragging in the text above or below it and drag across the card.
+
 1. Open **⋯ → Precision controls** on the card. The bar shows the time down to milliseconds, speed, and playback controls. For GIFs and WebPs it also shows the current frame and frame count. With the bar open, pixel art GIFs stay sharp when you zoom in.
-2. Click the video or animation, or use **Tab** to focus it. Press `[` to step back one frame and `]` to step forward. If the media is playing, the first press pauses it and steps one frame. Further steps keep it paused. Back in the editor, the brackets insert text as usual.
+2. With the video or animation in focus, press `[` to step back one frame and `]` to step forward. The first press pauses playback and moves one frame. For video, this works right after you click the thumbnail, **Play video**, the picture or the player's play button. You can also press **Tab** to focus the media or **Ctrl+click** to select a single card. If you select several items together, the brackets leave the group intact. With the cursor in text, they type as usual.
 3. Choose **Bookmark this moment** in the bar or menu. Audio and video files, GIFs, and WebPs accept milliseconds, for example `0:01.250`. In **Bookmarks for this media**, an animation bookmark returns to the paused frame. An audio or video bookmark in a note starts playback at that time.
 
 Use **⋯ → Playback speed** to choose a speed from **0.1×** to **4×**. **−** and **+** change it by 0.1×. **Reset speed** returns to 1×. Audio has a speed control too. You can also open the menu by right-clicking a thumbnail or caption.
@@ -828,11 +938,15 @@ To keep separate sets of annotations on the same PDF, right-click its card and c
 
 The copy appears after the attachment. **Ctrl+Z** undoes the insertion. **Attachment details** shows the source, dates, and ID. To restore a reading copy you removed from a note, open the details of another occurrence of the same file, choose the document, and click **Insert reference**.
 
-Local audio and video resume where you left off. When making an independent copy, choose whether to keep that progress.
+Cards linked to the same local audio or video share a saved position. If one is playing and you start a collapsed card for the same recording in that note, the first player pauses and the second continues from that point. A player that is already open keeps the position you see on its timeline.
+
+To save two separate positions, right-click the card and choose **Create independent copy…**. Choose **Copy playback progress** to start at the current position or **Start blank** to start at the beginning. Each copy then saves its own progress.
 
 ### PDF reader
 
 Click **Open PDF in note**. The reader opens in text selection mode with continuous scrolling. ArvoTsuki remembers the last page of each local reading copy unless you turn off **Resume PDFs at the last page read** in preferences. A link to a passage takes you straight there.
+
+With **Keep PDFs open** and **Resume PDFs at the last page read** on, you can switch tabs and keep reading. If you open a different note in the same tab, the reader closes. When you come back, click **Resume · page 2**, for example, to reopen the PDF. A PDF linked from the web loads only when you open it.
 
 - **Navigate.** Use the page number, arrows, or the document’s table of contents. With focus in the PDF, use **Page Up** and **Page Down** to move through it. Select the hand tool or hold **Space** to drag the page. Hold **Ctrl** and scroll the wheel to zoom. Move the pointer outside the reader to scroll the note.
 - **Search.** Press **Ctrl+F** in the reader to search the open PDF. **Enter** and **Shift+Enter** move between matches. **Esc** clears search highlights. For attached scans, turn on [Search for text in scanned PDFs](#search-images-and-pdfs). OCR highlights matches. Selecting text with the mouse still requires the PDF’s original text layer.
@@ -847,11 +961,25 @@ Choose **Add sticky notes**, click the page, write your comment, and save. The t
 
 #### Cite a passage and return to it
 
-Check **Create link** (off by default) to send a citation to one or more notes, create a note, or copy the link. The selection arrow creates a citation without coloring the page. The color tools create linked highlights. Use the arrow next to **Create link** to change the destination, color, and display style for further citations from this reader.
+**To copy text**, choose the selection arrow and drag over the passage. Press **Ctrl+C** or right-click the selection and choose **Copy**, even in full screen. If the note’s selection includes the card, opening the PDF or clicking inside the reader clears that selection. To copy the whole card, right-click its title.
+
+For a single citation, select the passage and choose **Send to note…**. To cite each selection without highlighting the page, turn on **Tools → Preferences → PDF reader → Allow creating links when selecting text**, then check **Create link** in the reader.
+
+**To highlight and cite**, pick a color before dragging across the text. The highlighter starts with **Create link** checked. On your first highlight, choose one or more notes or copy the link. If you cancel, the highlight stays in the PDF and you can keep highlighting without creating links until you check the box again.
+
+The arrow beside **Create link** opens **Destinations and appearance**. Click **Done** to apply changes or click the arrow again to discard them. Text selection and highlighting have separate link settings.
 
 By default, citations go at the end of the note. You can also insert one at the beginning or at the cursor in the current note. To place it after a specific block, open **Preview** and click the block. **Insert here** marks the spot before you confirm.
 
-A citation normally appears in a panel showing up to four lines, with an arrow to expand longer text. Right-click the link to show a panel, the passage and page, the page alone, a title, or an ellipsis. Click the link to open the PDF at the cited spot.
+A citation normally appears in a panel showing up to four lines, with an arrow to expand longer text. Right-click the link to show a panel, the passage and page, the page alone, a title, or an ellipsis.
+
+Click the citation to return to the passage. ArvoTsuki opens the source note and the exact copy of the PDF you cited. A collapsed notebook stays collapsed in the sidebar. Inside the note, only the headings needed to reveal the card expand. The passage is highlighted for two seconds. If it’s too long to fit, you’ll see the beginning.
+
+When you cut a PDF card and paste it into another note, the citation follows it. If the original note still contains the same copy, ArvoTsuki opens it there. If several other notes contain that copy and the original note no longer does, you can choose which one to open.
+
+After you cut or delete the last card, the citation becomes unavailable unless an active note still includes that copy as a file property. Notes in Trash do not count. Paste the card, undo the removal, or restore the note to reconnect the citation.
+
+To look up several passages in a row, keep your references in a separate pane. **Back to source note** returns focus to the citation in that pane and keeps the PDF on the page you were reading. If you close the references pane, the button takes you back to the citation in a tab.
 
 Under **… → Bookmarks and highlights**, click an item to locate it on the page. **Cited by** lists references and takes you to each passage in its note. Right-click an annotation to see just its references. Expand entries for details and use the controls to send, move, or remove links.
 
@@ -859,7 +987,7 @@ Under **… → Bookmarks and highlights**, click an item to locate it on the pa
 
 - With **Select annotations**, click items, hold **Ctrl** to combine them, or drag a rectangle. Drag a sticky note or pin to move it. Select a highlight or captured area and click a different color to change it in the PDF. Existing citations keep their original color.
 - Press **Delete** to remove the selection. By default, deleting a single annotation without links skips confirmation. Change this in preferences or use the gear in the panel for this PDF.
-- ArvoTsuki asks for confirmation when you use the panel’s trash button, remove several annotations, or delete an annotation with links. The checkbox lets you include the links or the corresponding annotation. Citations you keep still lead to the original location.
+- ArvoTsuki asks for confirmation when you use the panel’s trash button, remove several annotations, or delete an annotation with links. The checkbox lets you include the links or the corresponding annotation. If you remove a highlight and keep its citations, the reader saves the passage as an uncolored selection. The links still take you to the exact spot. If the saved location itself disappears, the citation becomes unavailable and its text stays in your note.
 - With focus in the PDF, press **Ctrl+Z** repeatedly to undo annotations and link changes made through the reader during this session. If one of the notes has changed since, undo stops to preserve that edit.
 - **Save file** saves the original PDF. **Export annotated copy** creates a separate PDF with highlights, captured areas, and bookmarks. Check **Include comments and sticky notes** to share those too. Internal links and notes stay in the library. You can also right-click a collapsed card to export. Annotated export is unavailable for encrypted or digitally signed files.
 
@@ -1325,13 +1453,17 @@ Choose a private folder outside the library, preferably on a different physical 
 
 The first backup starts when you confirm the folder. To make another copy after an important session, wait for **Saved**, then click **Back up now**. You can close the dialog and keep working. Leave ArvoTsuki open until **Last full backup** shows the new copy.
 
+You can leave media playing. ArvoTsuki saves playback positions for local audio and video in all open tabs when you confirm the folder, click **Back up now**, or a scheduled backup is due. A scheduled check creates a backup even if playback progress is the only change.
+
+If a position cannot be saved, the last complete backup stays intact. Click **Try again** or leave the library open to retry automatically in an hour. ArvoTsuki checks the current positions on each attempt.
+
 Wait for the backup to finish before moving the folder or unplugging the drive. During the copy, you can’t switch libraries, change the destination, turn off backups, or clear folder history. If the destination disappears or gets replaced, the backup fails. **Last full backup** still shows where the last copy was saved. ArvoTsuki can’t recover a folder deleted outside the app.
 
 #### What gets copied
 
 ArvoTsuki checks for changes every 24 hours. If you miss a scheduled check, it runs the next time you open that library. Changes to [settings](#restore-settings), annotations, or reading progress count even if you haven’t edited a note.
 
-Each dated `folio-local-…` folder contains a complete library, including notes, notebooks, local attachments, Trash, version history, preferences, and recovery copies. It also includes every reading session, even when several share one PDF. Older `ArvoTsuki-…` and `Notarium-…` folders open the same way.
+Each dated `folio-local-…` folder contains a complete library, including notes, notebooks, local attachments, Trash, version history, preferences, and recovery copies. It also includes every reading session, even when several share one PDF. Use the same steps for [backups from earlier versions](storage.md#standalone-backups), including folders named `ArvoTsuki-…` or `Notarium-…`.
 
 **Back up linked files separately.** External files and websites remain links. ArvoTsuki saves plugin preferences. Keep your local plugin projects separately so you can [reinstall them](plugins.md) on another computer.
 
@@ -1368,11 +1500,15 @@ Click **×** beside a folder to forget that path, or **Clear history** to forget
 
 #### Check a backup
 
-Close ArvoTsuki and **copy the dated folder** to a test location. Follow the steps to [open the copy in a separate profile](your-files.md#check-a-full-backup). Close the app and terminal after checking your files, then return to your usual library.
+Choose **File → Restore backup…**. The folder picker starts in the current library’s backup folder. If backups are disabled or the folder is unavailable, ArvoTsuki suggests your home folder. Select the dated folder you want to restore.
+
+Check the preview, name the new library, and confirm that you trust the backup. **Restore and open** creates an independent copy with its own notebooks, links, PDF annotations, and [Trash](#delete-and-restore-notes). To bring just your preferences into the current library, choose **Settings only**. See [how to check a full backup](your-files.md#check-a-full-backup).
+
+On the first opening, you can review older automatic versions and recovery copies before the usual age limits apply again. Save anything you want to keep before switching libraries or closing the app.
 
 ## Delete and restore notes
 
-In **Notebooks**, select the notes or notebooks you want to remove. Right-click the selection or press **Shift+F10** and choose **Move to trash…**. Pressing **Delete** in the notebook tree leaves the selection in place.
+In **Notebooks**, select the notes or notebooks you want to remove. Right-click the selection or press **Shift+F10** and choose **Move to trash…**. For the open note, the **Note options** button (⋯) offers the same command. Pressing **Delete** in the notebook tree leaves the selection in place.
 
 **Just moved the wrong note?** Click **Undo** in the notification or press **Ctrl+Z** while the notebook tree has focus. Once you return to the editor, **Ctrl+Z** undoes text edits instead.
 
@@ -1383,6 +1519,8 @@ In **Notebooks**, select the notes or notebooks you want to remove. Right-click 
 3. Choose the original locations if available, or pick one destination for the entire selection. Click **Confirm restore**.
 
 ![The Restore from Trash dialog for Book club with Original location selected.](media/restore-modal.png)
+
+Each row in **Trash** is a group you can restore. The item count includes every notebook, subnotebook, and note. For example, four individual notes and a notebook containing three notes appear as **5 groups · 8 items** in both Trash and the backup preview. The selection has its own group and item counts.
 
 Restoring a notebook brings back the notes and subnotebooks it contained when you deleted it. A note you deleted earlier has its own entry. To put that note back where it was, restore the notebook first. You can also send the note to **Recovered**, the library root, or another notebook.
 
@@ -1412,7 +1550,7 @@ For a mixed selection, any matching rule can trigger the prompt. Check all three
 
 The confirmation shows how many links from other notes will break. Click the count to see the references and open a citation in its source note. You can also check the references for each entry in the Trash.
 
-Notifications in the lower left count all affected notes and notebooks, including items inside notebooks. Moves within the library also show the destination. Click **×** to dismiss a notification, wait six seconds, or turn off **Tools → Preferences → Show library action notifications**.
+Library notifications appear in the lower left except when you move items by dragging. They count all affected notes and notebooks, including items inside notebooks. Moves within the library also show the destination. Click **×** to dismiss a notification, wait six seconds, or turn off **Tools → Preferences → Show library action notifications**.
 
 [Back to the task index](#find-a-task)
 
@@ -1465,7 +1603,7 @@ npm run --silent importar -- exemplos/estrutura.json
 A packaged copy can import the same file without Node.js. Substitute the filename of your build.
 
 ```sh
-./release/ArvoTsuki-0.21.1.AppImage --importar-arvore exemplos/estrutura.json
+./release/ArvoTsuki-0.22.0-rc.2.AppImage --importar-arvore exemplos/estrutura.json
 ```
 
 For a scheduled Linux task without a graphical session, add `--ozone-platform=headless` before `--importar-arvore`.
@@ -1479,7 +1617,7 @@ import json
 import subprocess
 import sys
 
-executable = "./release/ArvoTsuki-0.21.1.AppImage"
+executable = "./release/ArvoTsuki-0.22.0-rc.2.AppImage"
 command = [executable]
 if sys.platform == "linux":
     command.append("--ozone-platform=headless")
@@ -1640,7 +1778,7 @@ To move a line with its subitems, put the cursor on the first line and press **A
 
 To move just the lines you want, select the range first. It can include images, videos, and blank lines. For a group of images or videos, click the first image or video footer, then **Shift+click** the last one. Use **Alt+←** and **Alt+→** to change the indent. See [Move blocks with the keyboard](lists.md#move-blocks-with-the-keyboard) for examples.
 
-**Include subitems** appears as **Subitems** in narrower windows. It starts checked and remembers your choice. When you indent a line or selected list markers, their subitems move too, even those without markers. Uncheck it to leave those subitems in place. A text selection always limits the change to the selected lines.
+**Include subitems** appears as **Subitems** in narrower windows. It starts checked and remembers your choice. When you indent a line or selected list markers, their subitems move too, even those without markers. In expanded branches, uncheck it to leave those subitems in place or select text to limit the change to the selected lines. [Collapsed content](#edit-and-move-collapsed-content) moves with its first line.
 
 With **Include subitems** on, **Tab** nests an item under the preceding item when possible. On the first item, it shifts the branch one step. Each step is `4ch`, up to 16 levels. Scroll horizontally to read deeply indented lines. At the left margin, **Shift+Tab** leaves the marker in place. Press **Ctrl+.** or **Ctrl+;** to remove it.
 

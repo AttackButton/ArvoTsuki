@@ -118,6 +118,7 @@ it.each(['mp4', 'mp3'])('pausa e retoma o %s sem substituir o player ou tirar o 
     keepVideoPlaying = false
     refreshMediaFileViews(editor.view)
     expect(list()[0].pausedAt).toBe(700)
+    expect(list()[0].resumeInNote).toBe(true)
   }
   expect(list()[0]?.resume).toBeUndefined()
   resume()
@@ -171,7 +172,7 @@ it('mostra uma única ocorrência do YouTube flutuante e não a reabre ao retorn
   playback.setActive(false, true)
   expect(list()).toHaveLength(1)
   const [row] = list()
-  expect(row).toMatchObject({ kind: 'youtube', title: 'Apresentação', playing: true, status: 'Em reprodução · flutuante' })
+  expect(row).toMatchObject({ kind: 'youtube', title: 'Apresentação', playing: false, status: 'Carregando… · flutuante' })
   const source = document.querySelector('iframe')!.contentWindow!
   const post = vi.spyOn(source, 'postMessage')
   const origin = 'folio-player://youtube'
@@ -183,6 +184,10 @@ it('mostra uma única ocorrência do YouTube flutuante e não a reabre ao retorn
   expect(list()[0].pausedAt).toBeUndefined()
   list()[0].resume!()
   expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-resume' }, origin)
+  expect(list()[0].status).toBe('Carregando… · flutuante')
+  window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-progress', state: 1, seconds: 49 } }))
+  expect(list()[0].status).toBe('Em reprodução · flutuante')
+  window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-progress', state: 2, seconds: 49 } }))
   playback.setActive(true)
   const button = document.body.appendChild(document.createElement('button'))
   button.focus()
@@ -217,6 +222,9 @@ it('permite fechar um YouTube pausado em outra aba sem recarregar o iframe', asy
     source, origin: 'folio-player://youtube', data: { type: 'folio-youtube-progress', state, seconds: 20 },
   }))
   const clock = vi.spyOn(performance, 'now').mockReturnValue(80)
+  window.dispatchEvent(new MessageEvent('message', {
+    source, origin: 'folio-player://youtube', data: { type: 'folio-youtube-ready' },
+  }))
   progress(2)
   expect(list()[0].pausedAt).toBeUndefined()
   progress(1)
@@ -243,6 +251,42 @@ it('permite fechar um YouTube pausado em outra aba sem recarregar o iframe', asy
   expect(list()).toEqual([])
   playback.setActive(true)
   expect(document.querySelector('iframe')).toBeNull()
+})
+
+it('retoma só o cartão suspenso escolhido e respeita uma pausa antes de o SDK ficar pronto', async () => {
+  const videoId = 'dQw4w9WgXcQ'
+  playback = new YoutubePlayback({
+    position: () => 20, savePosition() {}, resumeOnReturn: () => true,
+    expandedCard: () => videoId + ':1', openVideo() {}, showPage() {},
+  })
+  editor = new Editor({ element: host(), extensions: editorExtensions(undefined, playback),
+    content: { type: 'doc', content: ['Primeiro', 'Segundo'].map(title => ({ type: 'youtubeCard', attrs: { videoId, title } })) } })
+  await Promise.resolve()
+  const [row] = list()
+  expect(row).toMatchObject({ title: 'Segundo', resumeInNote: true })
+  expect(row.resume).toBeUndefined()
+  playback.resumeInNote(row.element)
+  expect(document.querySelector('iframe')).toBeNull()
+
+  playback.setActive(true)
+  const frame = row.element.querySelector('iframe')!
+  const source = frame.contentWindow!
+  const post = vi.spyOn(source, 'postMessage')
+  const origin = 'folio-player://youtube'
+  const ready = () => window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'folio-youtube-ready' } }))
+  playback.resumeInNote(editor.view.dom.querySelector<HTMLElement>('.youtube-card')!)
+  expect(list()[0]).toMatchObject({ playing: false, resumeInNote: false })
+  playback.resumeInNote(row.element)
+  expect(list()[0]).toMatchObject({ playing: false, status: 'Carregando…', pause: expect.any(Function) })
+  expect(row.element.querySelector('iframe')).toBe(frame)
+  expect(post).not.toHaveBeenCalled()
+  list()[0].pause!()
+  ready()
+  expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-pause' }, origin)
+  expect(post).not.toHaveBeenCalledWith({ type: 'folio-youtube-resume' }, origin)
+  expect(list()[0].playing).toBe(false)
+  playback.resumeInNote(row.element)
+  expect(post).toHaveBeenCalledWith({ type: 'folio-youtube-resume' }, origin)
 })
 
 it('o site mantém o alias e indica somente o domínio atual sem mostrar parâmetros de navegação', () => {

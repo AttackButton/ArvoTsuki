@@ -1,0 +1,66 @@
+.heading-fold-menu {
+  width: min(290px, calc(100vw - 30px));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.heading-fold-menu h3 {
+  font-weight: 600;
+  color: var(--text);
+}
+.heading-fold-menu button {
+  border-radius: 5px;
+}
+.heading-fold-menu svg {
+  width: 15px;
+  height: 15px;
+}
+.heading-fold-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 9px 5px 12px;
+}
+.heading-fold-actions button,
+.heading-fold-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.heading-fold-actions button {
+  justify-content: center;
+  padding: 6px 3px;
+  border: 1px solid var(--line);
+  background: var(--field);
+}
+.heading-fold-row {
+  width: 100%;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: 1fr 2fr 1.6fr;
+  align-items: center;
+  text-align: start;
+}
+.heading-fold-row > :nth-child(2) {
+  text-align: center;
+  color: var(--muted);
+}
+.heading-fold-row > :last-child {
+  justify-self: end;
+}
+.heading-fold-labels {
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+  padding-bottom: 3px;
+}
+.heading-fold-action {
+  color: var(--accent);
+  font-weight: 500;
+}
+.heading-fold-menu p {
+  margin: 5px 4px 0;
+  padding: 9px 6px 5px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  line-height: 1.45;
+}

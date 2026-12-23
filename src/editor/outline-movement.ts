@@ -1,9 +1,11 @@
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { AllSelection, NodeSelection, TextSelection, type Selection, type Transaction } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection, TextSelection, type EditorState, type Selection, type Transaction } from '@tiptap/pm/state'
 import { cellAround } from '@tiptap/pm/tables'
 import { MediaRangeSelection } from './media-range-selection'
 import { DisjointTextSelection } from './disjoint-text-selection'
 import { branchOffset, depthBefore, headBase, isList, isMediaHead, isMovableHead } from './list-depth'
+import { capturesNext, endsAtFoldBoundary, foldedLast, foldedRows, foldedStep, type ClosedSections } from './folded-movement'
+import { hiddenHeadingSections } from './heading-fold'
 import { applyOutline, rowEnd, textRangeRows, type OutlineRow } from './moved-outline-blocks'
 
 export interface OutlineLine extends OutlineRow {
@@ -14,7 +16,12 @@ export interface OutlineLine extends OutlineRow {
 
 // A moved branch stays contiguous and keeps the selection in its first
 // selected line. Its size survives wrapper changes during the same key hold.
-export interface OutlineGesture { lineCount?: number; peerRows?: number }
+export interface OutlineGesture {
+  lineCount?: number
+  peerRows?: number
+  // One step for Alt+Down. A drag can reserve several rows, or none.
+  extraRows?: number
+}
 type OutlineAction = 'move' | 'indent' | 'sort'
 
 export function hasOutlineRange(selection: Selection) {
@@ -26,7 +33,9 @@ export function hasOutlineRange(selection: Selection) {
 // blocks. An outline can continue through several ordinary paragraphs.
 // Media and code using the item's required empty paragraph occupy one line.
 export function outlineAt(selection: Selection, gesture?: OutlineGesture, action: OutlineAction = 'move',
-  markerRange?: { depth: number; lastMarker: number }, entireScope = false) {
+  markerRange?: { depth: number; lastMarker: number }, { entireScope, closed }: {
+    entireScope?: boolean; closed?: ClosedSections
+  } = {}) {
   if (selection instanceof DisjointTextSelection) {
     selection = MediaRangeSelection.create(selection.$head.doc, selection.spans[0].from, selection.spans.at(-1)!.to)
   }
@@ -107,8 +116,8 @@ export function outlineAt(selection: Selection, gesture?: OutlineGesture, action
   }
   const upper = selection.to - Number(selection instanceof NodeSelection || (explicit && !$to.parent.inlineContent))
   let b = explicit ? lines.findLastIndex(line => line.pos <= upper) : lineAt(upper)
-  const endAtNextLine = explicit && b > a && $to.parent.inlineContent &&
-    $to.parent.content.size > 0 && !$to.parentOffset
+  const endAtNextLine = explicit && b > a && $to.parent.inlineContent && !$to.parentOffset &&
+    ($to.parent.content.size > 0 || endsAtFoldBoundary(selection, closed))
   if (endAtNextLine) b--
   if (a < 0 || b < a) return
 
@@ -189,28 +198,76 @@ function fitsBelow(line: OutlineLine, owner: OutlineLine) {
   return owner.level < line.level && newBase <= line.base + branchOffset(line.node, line.base)
 }
 
+// Insert above the whole source, so a closed heading can't absorb the new
+// paragraphs. Mapping through the insertion keeps the original selection,
+// including its direction, node selections and the positions of nested folds.
+function movePastEnd(tr: Transaction, outline: NonNullable<ReturnType<typeof outlineAt>>, gesture?: OutlineGesture) {
+  const count = gesture?.extraRows ?? 1
+  const { scope, container, end, lines, a } = outline
+  const source = lines[a]
+  if (count <= 0 || scope !== 0 || end !== container.childCount) return false
+  // A continuation can gain space inside its own item, but never move
+  // the item itself or pull an unrelated sibling into that branch.
+  if (source.owner && (source.owner.end < lines.length - 1 || source.quotes.length)) return false
+  const selection = tr.selection
+  if (selection instanceof DisjointTextSelection) {
+    const runs = textRangeRows(lines, selection)
+    if (runs.some((run, i) => i && run.first > runs[i - 1].last + 1)) return false
+  }
+  let at = source.pos
+  if (source.quotes.length) {
+    if (lines[a - 1]?.quotes[0] === source.quotes[0]) return false
+    at = tr.doc.resolve(at).before(1)
+  } else if (source.list) {
+    at = source.listPos
+    if (source.index > 0) {
+      // A blank item would introduce a marker. Split at the item boundary
+      // and retain the ordinal of the first item in the moved suffix.
+      const { type, attrs } = source.list
+      const next = type.name === 'orderedList' ? { ...attrs, start: Number(attrs.start) + source.index } : attrs
+      tr.split(source.pos, 1, [{ type, attrs: next }])
+      at = source.pos + 1
+    }
+  }
+  const blank = tr.doc.type.schema.nodes.paragraph.create()
+  tr.insert(at, Array(count).fill(blank))
+  if (selection instanceof AllSelection)
+    tr.setSelection(MediaRangeSelection.create(tr.doc, count * blank.nodeSize, tr.doc.content.size))
+  // Ctrl-picked cards normally include edits at the left edge. Keep the
+  // new blanks outside that edge on every subsequent move of the group.
+  if (selection instanceof DisjointTextSelection)
+    tr.setSelection(selection.mapPositions(tr.doc, pos => tr.mapping.map(pos, 1)))
+  if (gesture) gesture.peerRows = count
+  return true
+}
+
 /** Return undefined for an ordinary sibling swap, handled by moveLine.
  * Crossing an outline boundary requires changing ownership independently of
  * screen indentation. Each unselected line keeps its original parent while
  * that parent is still open in the new document order. */
-export function moveAcrossOutline(tr: Transaction, direction: -1 | 1, defaults: () => string, gesture?: OutlineGesture): boolean | undefined {
+export function moveAcrossOutline(state: EditorState, tr: Transaction, direction: -1 | 1, defaults: () => string,
+  gesture?: OutlineGesture): boolean | undefined {
   const selection = tr.selection
+  const closed = hiddenHeadingSections(state)
   if (gesture) gesture.peerRows = 1
-  const outline = outlineAt(selection, gesture)
+  const outline = outlineAt(selection, gesture, 'move', undefined, { entireScope: closed.length > 0, closed })
   if (!outline) return
-  const { lines, a, b, last, adjustedBranch } = outline
+  const { lines, a, b } = outline
+  const folds = foldedRows(lines, closed)
+  const last = foldedLast(outline, folds)
   const source = lines[a]
   const endpoint = lines[b]
   const next = direction < 0 ? a - 1 : last + 1
   const neighbor = lines[next]
-  if (!neighbor) return false
+  if (!neighbor) return direction > 0 && movePastEnd(tr, outline, gesture)
   // A block object below a written caption can be reordered among the
   // continuations of its item. The caption remains its leading paragraph.
   if (direction < 0 && selection instanceof NodeSelection && source.owner === neighbor && !source.headCount &&
     source.node.isBlock && (source.node.isAtom || source.node.type.spec.tableRole === 'table')) return false
   // Two complete sibling branches already move as units. A leaf at the
   // edge of its own branch, in contrast, must be able to cross that edge.
-  if (!outline.explicit && !adjustedBranch && source.end > a && source.owner === endpoint.owner) {
+  const simple = !outline.explicit && !outline.adjustedBranch && !folds[next] && !folds[last] && !folds[Math.min(a, next) - 1]
+  if (simple && source.end > a && source.owner === endpoint.owner) {
     let peer = neighbor
     while (peer.owner && peer.owner !== source.owner) peer = peer.owner
     if (peer.owner === source.owner && peer.level === source.level && peer.end > peer.order &&
@@ -222,13 +279,13 @@ export function moveAcrossOutline(tr: Transaction, direction: -1 | 1, defaults: 
   const enters = (source: OutlineLine, neighbor: OutlineLine) => direction > 0 && neighbor.headCount > 0 &&
     neighbor.level < source.level && !blankLine(source) && !blankLine(neighbor) &&
     (source.owner !== neighbor.owner || source.list !== neighbor.list)
-  if (!outline.explicit && !adjustedBranch && source.owner === lines[b].owner && source.owner === neighbor.owner &&
+  if (simple && source.owner === lines[b].owner && source.owner === neighbor.owner &&
       !(direction > 0 && neighbor.end > next) && !enters(source, neighbor)) return
 
   const spans = selection instanceof DisjointTextSelection ? textRangeRows(lines, selection) : [{ first: a, last }]
   const group = new Set<OutlineLine>()
-  for (const { first, last } of spans) for (let i = first; i <= last; i++) group.add(lines[i])
-  // Each contiguous run crosses exactly one outside row. Keep the source
+  for (const { first, last } of spans) for (let i = first; i <= (folds[last]?.last ?? last); i++) group.add(lines[i])
+  // Each contiguous run crosses one visible neighbor. Keep the source
   // order available for reconstructing every character selection afterwards.
   const moved = lines.slice()
   const destinations = new Map<OutlineLine, OutlineLine | null>()
@@ -236,13 +293,28 @@ export function moveAcrossOutline(tr: Transaction, direction: -1 | 1, defaults: 
     if (!group.has(lines[i])) continue
     const first = i
     while (i < last && group.has(lines[i + 1])) i++
-    const next = direction < 0 ? first - 1 : i + 1
-    const peer = lines[next]
-    if (!peer) return false
-    moved.splice(next, 1)
-    moved.splice(direction < 0 ? i : first, 0, peer)
-    const destination = enters(lines[first], peer) ? peer : peer.owner
+    const step = foldedStep(lines, folds, first, i, direction, branchEnd)
+    if (!step) return false
+    for (; i < step.last; i++) group.add(lines[i + 1])
+    const peer = lines[step.peer.first]
+    const count = step.peer.last - step.peer.first + 1
+    if (gesture) {
+      gesture.peerRows = count
+      if (!outline.explicit) gesture.lineCount = i - first + 1
+    }
+    moved.copyWithin(first + direction * count, first, i + 1)
+    const offset = direction < 0 ? i + 1 - count : first
+    for (let j = 0; j < count; j++) moved[offset + j] = lines[step.peer.first + j]
+    const destination = !step.keepOwner && !folds[step.peer.first] && enters(lines[first], peer) ? peer : peer.owner
     for (let j = first; j <= i; j++) destinations.set(lines[j], destination)
+  }
+  if (folds.length) {
+    for (let i = 1; i < moved.length; i++) {
+      const previous = moved[i - 1].order, next = moved[i]
+      const fold = folds[previous]
+      if (fold?.last === previous && !fold.heading && next.order !== previous + 1 &&
+          capturesNext(lines[fold.first], next, blankLine(next))) return false
+    }
   }
   const roots: OutlineLine[] = []
   const stack: OutlineLine[] = []

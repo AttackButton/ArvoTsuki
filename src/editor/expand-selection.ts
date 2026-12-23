@@ -79,6 +79,16 @@ function expandCellText(state: EditorState, cell: ResolvedPos) {
 
 function expandText(state: EditorState) {
   const { selection, doc } = state
+  // The first press on an empty heading selected its block. Its parent is
+  // now the document, but the next stop is still the section, not the note.
+  if (selection instanceof NodeSelection && selection.node.isTextblock) {
+    const end = headingSectionEnd(state, selection.from)
+    if (end !== undefined) {
+      const last = Selection.findFrom(doc.resolve(end), -1)
+      return last instanceof TextSelection ? TextSelection.create(doc, selection.from + 1, last.to)
+        : MediaRangeSelection.create(doc, selection.from + 1, end)
+    }
+  }
   const { $from } = selection
   if (!$from.parent.isTextblock || selection.ranges.length !== 1 || pickedLinePositions(state).length > 1) return
   const line = expandLine(selection)

@@ -24,20 +24,32 @@
   cursor: pointer;
 }
 .tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-marker]::before {
-  font-size: var(--page-size, 1em);
-  line-height: var(--folio-line-height, 1.6);
+  font-weight: inherit;
   letter-spacing: normal;
 }
-/* A heading keeps its own font-sized indent and fold control while a marker
+.tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-number]::before { font-family: inherit; }
+.tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-marker]:not([data-pending-number])::before {
+  transform: translateY(-.07em);
+}
+/* A heading keeps its text column and fold control while a marker
    is being proposed. Hang the label before its text with zero net advance. */
 .tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-marker] {
   padding-inline-start: calc(var(--folio-indent-step) * var(--folio-paragraph-indent, 0));
   &:not([data-long-pending-marker])::before {
     position: static;
     display: inline-block;
-    margin-inline-end: calc(var(--pending-gap) + var(--fold-gutter, 0px));
-    margin-inline-start: calc(-1 * (var(--pending-label-width) + var(--pending-gap) + var(--fold-gutter, 0px)));
+    margin-inline-end: var(--pending-gap);
+    margin-inline-start: calc(-1 * (var(--pending-label-width) + var(--pending-gap)));
   }
+}
+.tiptap :is(h1, h2, h3, h4, h5, h6)[data-pending-number]::before {
+  text-align: left;
+}
+/* A suggested number may be wider than the title's existing indent.
+   Fit the preview into that indent until the list supplies a real column. */
+.tiptap :is(h1, h2, h3, h4, h5, h6)[data-indent][data-pending-number]:not([data-long-pending-marker])::before {
+  transform-origin: right center;
+  scale: clamp(0, (var(--folio-indent-step) * var(--folio-paragraph-indent) - var(--pending-gap)) / var(--pending-label-width), 1);
 }
 .tiptap [data-marker-gutter] > :is(h1, h2, h3, h4, h5, h6)[data-pending-marker]:first-child {
   padding-inline-start: 0;

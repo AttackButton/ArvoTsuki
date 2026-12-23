@@ -1,7 +1,6 @@
 import { t } from '../i18n'
-import { EditorState } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { parseDocument, serializeMarkdown } from '../editor/codec'
+import { serializeMarkdown } from '../editor/codec'
 import { applyOccurrences, findOccurrences } from '../editor/find-apply'
 import { largeRemoval } from '../editor/large-removal'
 import type { DesktopAPI } from '../shared/api'
@@ -12,6 +11,7 @@ import {
 } from '../shared/find-apply'
 import type { FormatResult } from './format-pages'
 import type { PageSession } from './PageSession'
+import { bytes, fingerprint, readPagePreview, verifyPagePreview } from './page-preview'
 
 interface Context {
   api: Pick<DesktopAPI, 'readPageForSearch' | 'listSearchCandidates' | 'savePage'>
@@ -31,38 +31,11 @@ export interface SearchBatch extends FindPreview {
   listMarkersByLevel: boolean
   pages: PreviewPage[]
 }
-const encoder = new TextEncoder()
-const bytes = (value: string) => encoder.encode(value).byteLength
 const detail = (err: unknown) => err instanceof Error ? err.message : String(err)
-const stale = () => Error(t('A nota mudou desde a prévia. Gere uma nova prévia.'))
 const budgetError = () => Error(t('O lote excede 32 MiB de alterações e dados de desfazer. Reduza o alcance.'))
 const breathe = () => new Promise<void>(resolve => setTimeout(resolve, 0))
-async function fingerprint(text: string) {
-  const hash = await crypto.subtle.digest('SHA-256', encoder.encode(text))
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
-}
 
-// Preview uses drafts without forcing a save. The disk revision and optional
-// draft fingerprint allow natural autosave or reopening the same draft later.
-async function source({ api, sessions }: Context, id: string) {
-  const before = sessions.get(id)?.writer.baseRevision
-  let disk = await api.readPageForSearch(id)
-  let session = sessions.get(id)
-  // A queued autosave may finish while the read is returning to the renderer.
-  if (session && before !== session.writer.baseRevision && disk.revision !== session.writer.baseRevision) {
-    disk = await api.readPageForSearch(id)
-    session = sessions.get(id)
-  }
-  if (session && session.writer.baseRevision !== disk.revision) throw stale()
-  const state = session?.editor.state ?? EditorState.create({ doc: parseDocument(disk.markdown) })
-  const dirty = !!session && session.writer.savedRevision === null
-  if (dirty && state.doc.content.size > FIND_LIMITS.pageBytes) throw Error(t('O rascunho excede 4 MiB.'))
-  const markdown = dirty ? serializeMarkdown(state.doc) : disk.markdown
-  if (dirty && bytes(markdown) > FIND_LIMITS.pageBytes) throw Error(t('O rascunho excede 4 MiB.'))
-  return { session, state, dirty, markdown, revision: disk.revision }
-}
-
-function prepare(page: Awaited<ReturnType<typeof source>>, query: FindApplyQuery, hits: FindOccurrence[], budget: number) {
+function prepare(page: Awaited<ReturnType<typeof readPagePreview>>, query: FindApplyQuery, hits: FindOccurrence[], budget: number) {
   const applicable = hits.filter(hit => !hit.manual)
   if (!applicable.length) return
   const originalBytes = bytes(page.markdown)
@@ -99,7 +72,7 @@ export async function previewFindApply(context: Context, input: FindApplyRequest
     signal.throwIfAborted()
     context.progress(t('Pesquisando') + ' ' + (i + 1) + ' de ' + candidates.length + ' — ' + item.name)
     try {
-      const page = await source(context, item.id)
+      const page = await readPagePreview(context, item.id)
       signal.throwIfAborted()
       const left = FIND_LIMITS.batchHits - batch.total
       const limit = Math.min(FIND_LIMITS.pageHits, Math.max(1, left))
@@ -146,13 +119,6 @@ export async function canShowFindHits(page: PreviewPage, session: PageSession) {
   return await fingerprint(serializeMarkdown(doc)) === page.draftHash
 }
 
-async function verify(context: Context, planned: PreviewPage) {
-  const page = await source(context, planned.id)
-  if (planned.draftHash ? await fingerprint(page.markdown) !== planned.draftHash :
-    (page.dirty || page.revision !== planned.revision)) throw stale()
-  return page
-}
-
 export type OccurrenceTarget = { pageId: string; index: number }
 
 export function markerFilterChanged(batch: SearchBatch, format: ListFormat, byLevel: boolean) {
@@ -187,12 +153,12 @@ export async function applyFindBatch(context: Context, batch: SearchBatch, targe
     }
     context.progress(t('Aplicando') + ' ' + (i + 1) + ' de ' + pages.length + ' — ' + planned.name)
     try {
-      let page = await verify(context, planned)
+      let page = await verifyPagePreview(context, planned)
       if (signal.aborted) break
       if (page.session) {
         await page.session.flushMedia()
         await page.session.writer.flush()
-        page = await verify(context, planned)
+        page = await verifyPagePreview(context, planned)
       }
       const change = prepare(page, batch.request.query, hits, remaining)
       if (!change || signal.aborted) continue

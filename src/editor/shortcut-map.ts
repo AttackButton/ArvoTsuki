@@ -179,13 +179,18 @@ export function shortcutHint(id: ShortcutId, bindings?: Bindings) {
   return id === 'redo' && !bindings?.redo ? secondary || primary : primary || secondary
 }
 
+export function isFunctionKey(event: KeyboardEvent) {
+  const key = !event.key || event.key === 'Unidentified' ? event.code : event.key
+  return /^F(?:[1-9]|1\d|2[0-4])$/.test(key)
+}
+
 export function shortcutFromEvent(event: KeyboardEvent): string | null {
   if (event.isComposing || event.keyCode === 229 || event.getModifierState?.('AltGraph')) return null
   const ctrl = event.ctrlKey || event.metaKey
   let key = event.key
   if (!key || key === 'Unidentified') {
     const codes: Record<string, string> = { Period: '.', Semicolon: ';', NumpadAdd: '+', NumpadSubtract: '-' }
-    key = codes[event.code]
+    key = isFunctionKey(event) ? event.code : codes[event.code]
   }
   if (!key || ['Control', 'Shift', 'Alt', 'Meta', 'Dead', 'Process'].includes(key)) return null
   if (ctrl && (event.shiftKey || event.altKey) && /^Digit\d$/.test(event.code)) key = event.code.at(-1)!

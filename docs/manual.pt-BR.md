@@ -13,7 +13,7 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 | Quero… | Onde encontrar |
 | --- | --- |
 | Organizar meus estudos | [Bibliotecas](#alternar-bibliotecas) · [Cadernos e notas](#usar-a-biblioteca) · [Templates](#templates-de-notas) · [Tags](#tags-nas-notas) · [Calendário](#calendário) · [Ordenação](#ordenar-notas-e-cadernos) |
-| Editar uma nota | [Texto](#selecionar-e-formatar-texto) · [Links e notas de rodapé](#links-e-notas-de-rodapé) · [Tarefas](#listas-de-tarefas) · [Tabelas](#tabelas) · [Títulos e listas](#títulos-e-listas) · [Fórmulas](#fórmulas-matemáticas) |
+| Editar uma nota | [Texto](#selecionar-e-formatar-texto) · [Links e notas de rodapé](#links-e-notas-de-rodapé) · [Tarefas](#listas-de-tarefas) · [Tabelas](#tabelas) · [Trechos recolhíveis](#tornar-um-trecho-recolhível) · [Títulos e listas](#títulos-e-listas) · [Fórmulas](#fórmulas-matemáticas) |
 | Reunir materiais | [Arquivos e anexos](#arquivos-e-anexos) · [Imagens e vídeos](#imagens-áudios-e-vídeos) · [Sites](#sites-e-documentos) · [Projetos do Aseprite e LDtk](#projetos-do-aseprite-e-ldtk) |
 | Ler e pesquisar | [Leitor de PDF](#leitor-de-pdf) · [Extrair texto de imagens](#recortar-imagens-e-extrair-texto) · [Busca](#buscar-notas-e-trechos) · [OCR](#gerenciar-o-ocr) · [Modo noturno](#modo-noturno) · [Somente leitura](#modo-somente-leitura) |
 | Trabalhar com várias notas | [Abas](#abas-e-navegação) · [Divisões da tela](#divisões-de-notas) · [Mover blocos](#mover-blocos-e-colar-tabelas) · [Copiar e colar](#colar-trechos-de-notas) |
@@ -23,6 +23,8 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 | Automatizar ou desenvolver | [Criar notas por script](#criar-cadernos-e-notas-por-script) · [Arquitetura e dados](#arquitetura-e-dados) · [Testes e pacotes](#testar-e-empacotar) |
 
 ## Abrir o aplicativo
+
+[Baixe e confira o pacote para Linux ou Windows](../README.pt-BR.md#instalar-e-atualizar) para abrir o ArvoTsuki sem instalar o Node.js.
 
 **Se você já usa o ArvoTsuki**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.pt-BR.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
 
@@ -62,8 +64,11 @@ Você pode escrever, pesquisar e consultar os arquivos locais sem internet. As f
 
 O nome da biblioteca aberta aparece na parte inferior do painel **Cadernos**. Clique nele ou abra **Arquivo → Bibliotecas** e escolha outra biblioteca. O ArvoTsuki salva suas edições antes da troca. Se a gravação falhar, a janela atual fica aberta.
 
-- **Nova biblioteca…** cria uma biblioteca vazia dentro de `libraries/` no perfil. Marque **Escolher outra pasta** para criar a subpasta com o nome da biblioteca em outro lugar.
+A janela mantém o tamanho e a posição ao trocar de biblioteca. Se estiver maximizada, continua maximizada. Ao iniciar de novo, o ArvoTsuki restaura a janela em uma das telas disponíveis.
+
+- **Nova biblioteca…** cria uma biblioteca vazia dentro de `libraries/` no perfil. Marque **Escolher outra pasta** para criar a subpasta com o nome da biblioteca em outro lugar. Depois de abrir a biblioteca, use **Criar primeiro caderno** no painel lateral ou **Criar nota** para começar a escrever.
 - **Abrir biblioteca…** permite selecionar uma pasta que já contém uma biblioteca do ArvoTsuki. Confirme apenas se conhecer a origem dos arquivos. Mídias vinculadas podem acessar a internet e backups agendados podem ser retomados.
+- **Restaurar backup…** [abre uma cópia datada como nova biblioteca](your-files.pt-BR.md#conferir-um-backup-completo).
 - **Gerenciar bibliotecas…** permite mostrar a pasta, alterar o nome exibido ou confirmar **Remover da lista**. Os arquivos permanecem no lugar. A biblioteca original e a atual sempre ficam na lista.
 
 O perfil local guarda a lista e a última biblioteca usada. Se ela estiver indisponível ao iniciar, o ArvoTsuki abre a original e mostra um aviso. Reconecte a unidade e selecione a biblioteca novamente.
@@ -134,12 +139,16 @@ Um ponto marca cada dia com notas. Selecione o dia e clique na contagem de notas
 - O ícone de relógio **Recentes**, no topo do painel **Cadernos**, reúne as últimas 30 notas abertas. Reabrir uma nota a traz para o topo. Quando um caderno abre uma nota, é ela que entra no histórico. Passe o ponteiro sobre uma nota para ver o caminho completo ou clique com o botão direito no relógio e marque **Mostrar caminho na lista**.
 - A estrela **Favoritos** abre uma árvore de atalhos com pastas próprias. Clique com o botão direito em uma nota ou caderno da biblioteca, ou em uma nota de **Recentes**, e escolha **Adicionar aos favoritos**. Escolha a pasta de destino ou use **Nova pasta…** para criar uma dentro dela. Você também pode arrastar um item para a estrela ou para uma pasta aberta, ou usar **Copiar para Favoritos** e **Colar aqui**.
 - Uma pasta de favoritos pode reunir notas de vários cadernos. Arraste pastas e atalhos para reorganizá-los. Um caderno favoritado acompanha as notas que entram ou saem dele. Use a busca no topo para encontrar atalhos e o menu da pasta ou do caderno para abrir todas as notas em abas ou escolher algumas. **Mostrar na biblioteca** localiza o original. No sentido inverso, **Encontrar nos Favoritos** lista cada pasta que contém o atalho e indica quando a nota faz parte de um caderno favoritado.
-- Com o foco em uma nota ou caderno da árvore, **F2** abre a renomeação desse item. Mesmo com vários itens selecionados, o nome editado é o da linha com foco.
+- Clique em uma nota ou caderno na árvore e pressione **F2** para renomear. Mesmo com vários itens selecionados, o nome editado é o da linha com foco.
+- Se o clique devolver o cursor ao texto da nota, **F2** ainda funciona como primeiro comando. Depois de digitar, mover o cursor ou clicar no texto, clique na linha da árvore novamente para renomear. Essa regra também vale se você trocar **F2** por outra tecla de função livre.
 - Em **Ferramentas → Preferências → Ícones da biblioteca**, escolha o visual original ou mostre todos os cadernos como pastas. No menu do botão direito de uma nota, caderno ou seleção da árvore, **Cor do ícone…** oferece uma paleta, um seletor visual, um campo hexadecimal e a opção de restaurar a cor padrão.
-- Dê dois cliques no título de uma aba para localizar a nota na árvore. O painel abre, expande o caminho e realça a nota sem desfazer uma seleção múltipla. Para localizar uma nota de outra aba sem sair da atual, clique com o botão direito nessa aba e escolha **Mostrar nota na árvore**. A animação respeita a preferência de movimento reduzido do sistema.
+- Dê dois cliques no título de uma aba para localizar a nota na árvore. O painel abre, expande o caminho e realça a nota sem desfazer uma seleção múltipla. Para localizar uma nota de outra aba sem sair da atual, clique com o botão direito nessa aba e escolha **Mostrar nota na árvore**. Se o sistema usar movimento reduzido ou cores forçadas, um contorno temporário destaca a linha.
 - Um caderno expandido com **nove ou mais filhos diretos** mostra uma área de oito linhas com rolagem própria. Notas e subcadernos entram na contagem. Um pai e um filho podem rolar separadamente quando ambos atingem esse tamanho.
+- Com o ponteiro parado, giros contínuos na mesma direção movem a mesma lista até o topo ou o fim. Dê mais um giro para passar ao caderno sob o ponteiro ou à lista externa mais próxima com espaço. Ao inverter a direção, a roda segue de imediato o que está sob o ponteiro. Sobre as notas de um caderno, rola a lista interna se houver espaço. Sobre o título do caderno, rola a lista que contém esse título.
 - Em **Ferramentas → Preferências → Barras de rolagem**, escolha separadamente se as barras do painel de cadernos e as barras horizontais das ferramentas, das abas e da nota devem se ocultar quando o ponteiro sair da área. As duas opções vêm ativadas. Para acompanhar a extensão dos cadernos enquanto lê, desmarque a primeira. A barra vertical da nota continua visível sempre que houver conteúdo para rolar.
-- Ao arrastar uma nota ou um caderno, o rodapé do painel mostra o destino e a posição. Para rolar a lista durante o arraste, mantenha o ponteiro por um instante junto à borda superior ou inferior. A linha de inserção acompanha a rolagem.
+- Ao arrastar uma nota ou um caderno, mantenha o ponteiro na primeira ou na última linha visível da lista principal para rolar. Aproxime o ponteiro da borda para acelerar. Para percorrer uma distância maior, continue até os menus **Arquivo** ou **Editar** para subir, ou até **Lixeira** ou a contagem de palavras para descer.
+- As faixas de rolagem também cobrem o espaço à direita do painel até a margem esquerda da nota. Volte ao meio da lista para parar. Soltar sobre a **Lixeira**, os menus, a barra inferior ou o espaço lateral cancela o arraste. A estrela e as pastas de **Favoritos** continuam aceitando atalhos.
+- Quando o caderno chega ao limite, a lista externa começa a rolar após uma pausa se o ponteiro também estiver perto da borda dela. As barras continuam visíveis. A roda do mouse assume o controle até você voltar a mover o ponteiro. Confira a linha de inserção e o destino no rodapé antes de soltar. Para abrir um caderno fechado, pare sobre o centro da linha. **Esc** cancela o arraste.
 - A seta aparece quando o caderno tem pelo menos uma nota ou um subcaderno. Clique nela para mostrar ou ocultar os filhos. Com o foco no caderno, **→** expande e **←** recolhe. **Recolher tudo** e **Expandir tudo** atuam na árvore inteira. O aplicativo lembra quais cadernos ficaram abertos entre sessões.
 
 ### Abas e navegação
@@ -175,13 +184,15 @@ A aba atual tem o mesmo fundo da nota e uma linha colorida de ponta a ponta na p
 ### Selecionar e formatar texto
 
 - **Ctrl+T** seleciona a linha do cursor. Pressione de novo para incluir os subitens e as continuações dessa linha. Se a linha for um título, a seleção inclui sua seção. O próximo toque seleciona a nota inteira, como **Ctrl+A**. Quando duas etapas cobririam o mesmo trecho, o atalho pula a repetição.
+- Use **Shift+setas** ou arraste o mouse para selecionar nos dois sentidos. Ao atravessar um ramo fechado, a seleção inclui o ramo inteiro e ele continua fechado. Para selecionar algumas linhas internas, expanda o ramo antes.
 - **Ctrl+↓** vai ao começo do próximo parágrafo ou ramo de nível superior. **Ctrl+↑** volta ao início do ramo ou parágrafo atual e, se você já estiver ali, ao anterior. A navegação pula linhas vazias, subitens, células e trechos recolhidos.
+- **Ctrl+Home** leva o cursor ao início da nota e **Ctrl+End** ao fim do texto visível. Se a última seção estiver recolhida, o cursor para no fim do título. Se a nota terminar em uma tabela, vai ao fim da célula inferior direita. Dentro de uma tabela, o primeiro toque vai à extremidade da tabela e o seguinte à da nota.
 - No texto da nota, **dois cliques** selecionam a palavra e **três cliques** selecionam o texto da linha, sem marcador, caixa de tarefa ou recuo. Com texto já selecionado, use **Ctrl+clique** para acrescentar ou retirar palavras e **Ctrl+duplo clique** para acrescentar ou retirar linhas. Para ficar com apenas uma palavra de uma linha selecionada, use **Ctrl+clique** nela.
 - A partir de duas linhas ou dois objetos, a barra de abas mostra a quantidade selecionada. Se houver vários objetos, a contagem considera só os objetos, mesmo quando há texto entre eles. Clique na contagem para ir ao último item escolhido. Pela seta, você também pode ir ao início ou ao fim da seleção e limpá-la. Para ocultar o indicador, desative **Mostrar indicador de seleção** em **Ferramentas → Preferências → Abas**.
 - Ao recuar, formatar, recortar ou remover uma seleção, a nota mantém o trecho que você estava lendo, mesmo longe da seleção. Se o trecho desaparecer, a rolagem fica o mais perto possível da posição anterior. **Esc** fecha primeiro o menu ou diálogo aberto. Sem menu ou diálogo, **Esc** limpa a seleção. Recortar também limpa os destaques e a contagem.
 - Depois de **Esc** ou **Limpar seleção**, use **Ctrl+Z** para recuperar a seleção. Você pode rolar a nota, clicar em outra linha ou mover o cursor com o teclado antes de desfazer. **Ctrl+Y** ou **Ctrl+Shift+Z** limpa a seleção de novo e devolve o cursor ao ponto onde estava antes do **Ctrl+Z**. Isso vale também para uma única palavra, linha ou imagem, marcadores e células de tabelas.
 - Enquanto o ArvoTsuki estiver aberto, cada nota mantém sua seleção de texto, marcadores, objetos ou células. Ao voltar pela árvore, por uma aba, por um link ou pelo histórico, a seleção reaparece automaticamente, mesmo que você tenha fechado e reaberto a aba. Abrir um título, um resultado de busca ou uma mídia específica leva você ao destino escolhido.
-- Ao voltar a uma nota com um clique na árvore ou na aba, você pode digitar ou colar com **Ctrl+V** exatamente onde deixou o cursor. Se havia texto selecionado, pode copiar, formatar ou ajustar o trecho pelo teclado. Ao abrir a nota com **Enter** ou **Espaço** na árvore, o foco continua no painel para navegar pelas setas.
+- Ao voltar a uma nota com um clique na árvore ou na aba, você pode digitar ou colar com **Ctrl+V** onde deixou o cursor, mesmo no início da primeira linha após pressionar **Home**. Se havia texto selecionado, pode copiar, formatar ou ajustar o trecho pelo teclado. Ao abrir a nota com **Enter** ou **Espaço** na árvore, o foco continua no painel para navegar pelas setas.
 - Se você limpou a seleção antes de sair, a nota volta sem destaque e **Ctrl+Z** recupera a seleção, inclusive ao voltar pela árvore. Fazer outra seleção, editar ou formatar a nota de origem descarta essa recuperação. Se a versão salva da nota mudar enquanto você estiver em outra, o ArvoTsuki descarta tanto a seleção ativa quanto a última seleção limpa. O botão **Desfazer** de um aviso no rodapé continua valendo para a edição indicada no aviso.
 - Ao copiar, as palavras da mesma linha ficam juntas, separadas por espaço. As linhas escolhidas ficam uma abaixo da outra, na ordem da nota. **Esc** sozinho limpa a seleção. **Ctrl+Esc** a preserva.
 - A barra superior formata o texto selecionado ou a digitação seguinte. Para escolher espaços ou parte de uma palavra, arraste sobre o primeiro trecho e use **Ctrl+arraste** nos demais. **Mais formatação** reúne citação, código, linha horizontal, cartão do YouTube e limpeza de formatação.
@@ -208,8 +219,9 @@ No rodapé, clique no nome da linguagem para mudar o realce de sintaxe. **Texto 
 - Para criar links em um trecho, selecione os endereços completos, clique com o botão direito e escolha **Converter endereços em links da web**. O comando reconhece `http://`, `https://` e `www.` mesmo com a conversão automática desativada. A verificação é local e ignora código, links existentes e endereços selecionados pela metade. **Ctrl+Z** desfaz o lote.
 - Para remover vários links de uma vez, selecione o trecho, clique com o botão direito e escolha **Converter links da web em texto comum**. A opção aparece quando a seleção contém um link da web em texto. Ela mantém os rótulos, a formatação, os links internos, os e-mails e os objetos entre as linhas. Se selecionar só parte de um link, o restante continua abrindo o destino original. Use **Ctrl+Z** para desfazer a conversão inteira.
 - Para abrir um link web no navegador padrão, use **Ctrl+clique** (**Cmd+clique** no macOS) ou escolha **Abrir no navegador** no menu do botão direito. Pelo teclado, posicione o cursor no link, pressione **Shift+F10** e escolha a mesma ação. Um clique simples posiciona o cursor para edição. Se preferir abrir diretamente, ative **Ferramentas → Preferências → Abrir links da nota com um clique**.
-- Para vincular duas notas, clique com o botão direito na nota de destino, na árvore ou na aba, e escolha **Copiar link da nota**. Cole na nota de origem para inserir o título como link. Para escolher seu próprio rótulo, selecione o texto antes de colar. **Ctrl+clique** ou **Abrir nota vinculada** abre o destino no ArvoTsuki. Use **Voltar à nota de origem** junto às abas para retomar a leitura no trecho do link. O vínculo acompanha mudanças de nome e de caderno. O rótulo escrito na nota pode ser editado.
-- Digite `[[` e parte de um nome para buscar notas e cadernos. O caminho distingue nomes iguais. **↑/↓** escolhem o destino e **Enter** insere o link. **Esc** mantém o que você digitou. Na escrita comum, as sugestões aparecem a partir de três caracteres. Use **↓** para entrar na lista antes de confirmar com **Enter**. Em **Ferramentas → Preferências → Links**, os dois modos podem ser ajustados separadamente.
+- Para vincular duas notas, clique com o botão direito na nota de destino, na árvore ou na aba, e escolha **Copiar link da nota**. Cole na nota de origem para inserir o título como link. Para escolher seu próprio rótulo, selecione o texto antes de colar. **Ctrl+clique** ou **Abrir nota vinculada** abre o destino no ArvoTsuki. Use **Voltar à nota de origem** junto às abas para retomar a leitura no trecho do link. O botão permanece no lugar e fica desativado quando não há uma nota de origem para a qual voltar. O vínculo acompanha mudanças de nome e de caderno. O rótulo escrito na nota pode ser editado.
+- Digite `[[` e parte de um nome para buscar notas e cadernos. O caminho distingue nomes iguais. **↑/↓** escolhem o destino e **Enter** insere o link. **Esc** mantém o que você digitou.
+- Por padrão, as sugestões de links ficam ativas para `[[` e desativadas na escrita comum. Para receber sugestões a partir de três caracteres sem digitar `[[`, marque **Sugerir notas e cadernos durante a escrita** em **Ferramentas → Preferências → Links**. Nesse modo, use **↓** para entrar na lista e **Enter** para confirmar.
 - Para citar vários destinos, marque suas caixas e escolha **Inserir links selecionados**. Para criar uma nota durante a escrita, digite `[[` e o nome desejado, escolha **Criar nota…** e confirme o caderno. A escrita continua na nota de origem.
 - Para deixar a criação para depois, digite `[[Nome da nota]]` com as sugestões explícitas ativas. Se houver um único destino com esse nome ou alias, o vínculo é imediato. Se houver vários, escolha pelo caminho. Quando ainda não existe destino, o link ganha um **sublinhado tracejado** e um botão com elos separados antes do texto. Links pendentes com o mesmo título compartilham uma nota. Você também pode escolher **Inserir link pendente** nas sugestões ou ao pesquisar em **Ctrl+K**.
 - Passe o mouse no link pendente para conferir o destino. Para criar a nota e abri-la em nova aba, use **Ctrl+clique** no texto (**Cmd+clique** no macOS), clique no **botão com elos separados** ou use **Shift+F10 → Criar e abrir nota**. Um clique simples no texto posiciona o cursor para edição, mesmo com a abertura por um clique ativada. O padrão é o fim do caderno da nota de origem. Em **Ferramentas → Preferências → Links → Destino das notas de links pendentes**, também é possível escolher logo abaixo da origem, a raiz da biblioteca ou um caderno fixo. Se esse caderno estiver indisponível, o aplicativo usa o caderno de origem.
@@ -290,13 +302,18 @@ No rodapé, clique no nome da linguagem para mudar o realce de sintaxe. **Texto 
 
 Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia mostra onde o grupo vai ficar. No exemplo, **Saída fotográfica** sobe junto com seus dois subitens. **Ctrl+Z** desfaz o movimento inteiro.
 
+Você pode soltar uma seção recolhida, um objeto ou uma seleção de linhas no espaço livre até a margem inferior da nota. O editor aproveita as linhas existentes e cria apenas as que faltam ao soltar. Com **Alt+↓**, cada passo além da última linha insere uma linha vazia acima do bloco. Se você expandir a seção nesse ponto, a nota cresce para acomodar o conteúdo.
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="media/move-list.pt-BR.png">
   <img src="media/move-list.pt-BR.gif" alt="Saída fotográfica e seus dois subitens passam para antes de Análise das fotos e voltam à posição anterior ao desfazer.">
 </picture>
 
 - Para mover uma tabela, imagem, vídeo ou áudio, clique com o botão direito e use **Selecionar tabela** ou **Selecionar mídia**. **Alt+↑/↓** move o elemento para cima ou para baixo na nota. **Alt+←/→** diminui ou aumenta o recuo. Isso vale também para GIFs e WebPs animados, anexados ou por link. Se uma imagem estiver no meio de uma frase, a linha inteira se move com ela.
+- Com a mídia selecionada no editor, **Tab** aumenta o recuo da linha e **Shift+Tab** o reduz. Clique na imagem de um GIF ou WebP, na legenda da animação ou no título de um vídeo local ou PDF para selecionar o cartão. Selecione várias linhas para ajustar o recuo em conjunto.
+- Com o foco nos controles do player ou do leitor de PDF, **Tab** e **Shift+Tab** percorrem os controles. Se chegar à imagem de uma animação pelo teclado, continue usando essas teclas para navegar. Ao voltar ao editor, elas ajustam o recuo da seleção.
 - Pelo mouse, pare o ponteiro sobre o objeto ou uma seleção de várias linhas e arraste a alça de quatro setas que aparece no alto à direita. O retângulo mostra o recuo e a linha com dois círculos indica o local de inserção. Use a roda ou mantenha o ponteiro na borda para rolar. Soltar confirma o destino permitido mais próximo, mesmo fora da nota. **Esc** cancela e **Ctrl+Z** desfaz o arraste completo. Para ocultar a alça, desmarque **Mostrar alças para mover blocos na nota** em **Ferramentas → Preferências**. [Movimentação pelo mouse](lists.pt-BR.md#movimentação-pelo-mouse)
+- Use **Ctrl+clique** para selecionar PDFs, imagens e vídeos que ocupam linhas inteiras consecutivas e arraste pela alça **Mover seleção**. Se pular uma linha, use **Alt+↑** ou **Alt+↓** para mover só as linhas escolhidas. Para incluir tudo entre os objetos, clique no primeiro e use **Shift+clique** no último.
 - Clique com o botão direito na alça para **Desfazer último movimento**. Após vários arrastes consecutivos do mesmo bloco, **Voltar à posição original** também fica disponível. Outra edição na nota encerra essa sequência. Se você limpar uma seleção com **Esc**, **Ctrl+Z** recupera a seleção e permite acessar o menu de novo.
 - Ao colar uma tabela de um site, de uma planilha ou do Joplin, o ArvoTsuki aproveita as dimensões e as cores de fundo que vierem na cópia. Uma célula pode ter cor própria sobre o fundo de uma linha ou coluna. Tabelas largas são ajustadas ao espaço disponível na nota, preservando as proporções informadas. Em uma tabela Markdown simples, a largura acompanha o conteúdo, por isso uma descrição longa pode ocupar mais espaço que uma coluna de códigos. Você pode ajustar as divisórias depois de colar.
 - Ao copiar uma grade, **Ctrl+V** cola uma tabela. Clique com o botão direito na nota e abra **Colar tabela** para reunir as células preenchidas em uma única coluna ou linha. Para colar como texto, escolha tabulação, travessão, uma célula por linha, lista hierárquica ou rótulos. Em **Personalizar…**, confira a prévia e escolha separadores, ordem de leitura e formatação. Essas escolhas valem apenas para a colagem personalizada.
@@ -364,6 +381,19 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 
 ### YouTube e reprodução de mídias
 
+**Novos vídeos e Shorts.** Se você colar um link ou inserir um cartão sem título, o ArvoTsuki consulta o YouTube uma vez por vídeo nessa inserção. Ele envia o identificador do vídeo e guarda o nome na nota. Reabrir a nota ou pesquisar não repete a consulta. Para desligar a busca automática, desmarque **Buscar o título no YouTube ao inserir um vídeo** em **Ferramentas → Preferências → Imagens e vídeos**.
+
+**Cartões antigos.** Se a faixa cinza ainda mostrar “Vídeo do YouTube”, clique em **Buscar título**. Revise a sugestão e clique em **Salvar**. Para escolher outro nome, mesmo offline, use **⋯ → Editar título…**. **Cancelar** preserva a legenda anterior e **Ctrl+Z** desfaz a edição. Títulos longos aparecem em uma linha com reticências. Passe o ponteiro sobre o título para lê-lo por inteiro.
+
+**Atualizar vários cartões.** Em **Ferramentas → Buscar títulos do YouTube…**, escolha a nota atual, as abas abertas, a biblioteca inteira ou notas e cadernos específicos.
+
+1. Clique em **Localizar cartões**. A lista mostra os nomes atuais, sem consultar o YouTube. Títulos personalizados e notas em modo somente leitura ficam de fora.
+2. Desmarque os cartões que quiser manter e clique em **Buscar títulos**. Cada vídeo marcado é consultado uma vez, mesmo que apareça em várias notas.
+3. Revise as sugestões e edite os nomes que quiser. Se faltar algum, use **Tentar novamente** ou digite um nome. Você pode dar títulos diferentes a trechos do mesmo vídeo.
+4. Clique em **Salvar selecionados** para confirmar ou em **Cancelar** para descartar a prévia. Para reverter o lote salvo, clique em **Desfazer alteração em lote** no aviso de resultado. Se uma nota mudar depois da prévia, o app conserva a versão mais recente e avisa você.
+
+O título fica na nota e vale para aquele cartão. Com **Ctrl+F**, procure uma palavra do título em **Nota atual** ou **Biblioteca inteira**, mesmo sem internet. Para restringir os resultados a vídeos, use **Filtros → Vídeos**.
+
 - Ao colar, um link do YouTube em linha própria vira um cartão com miniatura, inclusive dentro de uma nota copiada. Links no meio de frases continuam clicáveis. Para manter também os links isolados, desative **Mostrar miniatura ao colar links do YouTube** em **Ferramentas → Preferências → Imagens e vídeos**. Clique no play para assistir na nota. O título e a opção de assistir no YouTube pausam a reprodução local e abrem o vídeo no navegador a partir do segundo atual. **Recolher vídeo** volta à miniatura. Ao voltar a uma nota, o cartão que você deixou aberto reaparece expandido no ponto salvo.
 - Se o link indicar **3:11**, o cartão começa nesse instante. Se você parar em **8:25**, a miniatura mostra **Retomar em 8:25**. Clique no play para continuar ou em **Voltar a 3:11** para rever o trecho. A retomada passa a acompanhar a nova reprodução. Ao terminar o vídeo, a próxima abertura volta aos **3:11**. Você pode colar a mesma aula em vários pontos e acompanhar cada trecho separadamente.
 - Abra o menu **⋯** do cartão ou clique com o botão direito na miniatura ou no título e escolha **Editar início…**. Digite o instante em segundos, em `mm:ss` ou em `h:mm:ss`. Por exemplo, `191` e `3:11` indicam o mesmo ponto. Isso também permite corrigir um cartão antigo sem colar o link novamente. **Salvar** atualiza o link na nota e mantém a reprodução atual. Use **Ctrl+Z** para desfazer.
@@ -372,30 +402,83 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 - **⋯ → Marcadores desta mídia** mostra a lista em ordem de tempo. Clique no instante ou no título para reproduzir o trecho. Você pode editar ou excluir cada marcador e, nas mídias da web, copiar o link do trecho. A lista acompanha a mesma mídia em outras notas da biblioteca. Salvar um marcador preserva o início do cartão e a retomada.
 - No [leitor lateral de propriedades](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia), use **⋯** para acessar a mesma lista, inclusive em episódios do Spotify. Nesse serviço, confira o tempo no player e preencha o campo manualmente. **Marcar instante** no leitor continua definindo a posição de abertura daquela propriedade.
 - O tamanho escolhido acompanha o vídeo ao recolher, mover, copiar ou reabrir a nota. Clique com o botão direito no rodapé e escolha **Redimensionar → Restaurar tamanho automático** para recuperar o ajuste automático.
-- **Ferramentas → Preferências → Lembrar posição de leitura** vem ativada. Ao reabrir uma nota, o editor recupera o trecho visível e a rolagem horizontal da nota. Desativar essa opção apaga as posições guardadas.
+- **Ferramentas → Preferências → Lembrar posição de leitura** vem ativada. Ao voltar à aba ou reabrir a nota, o editor recupera o trecho visível e a rolagem horizontal. Se o topo da nota mostrava parte de um vídeo, o editor volta ao mesmo ponto do cartão quando a miniatura carrega. Rolar ou editar interrompe esse ajuste. Desativar a opção apaga as posições guardadas.
 - Em **Exibir → Mídias abertas…** ou no menu **…** ao lado das abas, consulte o total de mídias abertas em todas as abas. A lista agrupa as ocorrências por nota. Clique no título para ir à posição exata. Use a busca e os filtros por tipo, **Em reprodução** ou **Pausadas**. Miniaturas e imagens estáticas ficam de fora.
 - **Pausar** mantém vídeos, áudios, YouTube, GIFs e WebPs animados na lista e preserva o ponto da reprodução. Para agir em grupo, use **Pausar selecionadas**, **Pausar outras** ou **Pausar todas**. Os números indicam quantos itens da lista exibida cada ação afeta. Leitores de documentos e sites continuam abertos.
-- Use **Retomar** na linha de uma mídia ou escolha **Retomar selecionadas**, **Retomar outras** ou **Retomar todas**. Em grupo, o ArvoTsuki mantém o que já toca e retoma apenas players já carregados que foram pausados. Têm prioridade o último áudio ou vídeo pausado por nota e um único YouTube, inclusive no player flutuante. Se a continuidade do vídeo estiver desligada, volte à nota para retomá-lo.
-- As animações pausadas podem ser retomadas juntas. Na própria nota, **Pausar** congela o quadro de um GIF ou WebP e **Parar** volta à miniatura. Para poupar recursos, a atualização dos quadros fica suspensa enquanto a animação está fora da área visível.
+- Clique no triângulo **Retomar** para continuar sem mudar de aba. Quando a reprodução exige voltar à aba de origem, passe o mouse sobre o triângulo para ver **Retomar na nota**. Use essa opção para um YouTube suspenso ou para um vídeo ou animação cuja continuidade esteja desligada. Ao retomar um vídeo do YouTube na nota, o player anterior para enquanto o escolhido carrega. Para apenas localizar o cartão e manter a pausa, clique no título.
+- Em **Mídias abertas**, **Carregando…** indica que o YouTube ainda está preparando a reprodução. Você pode pausar durante a espera. Se o YouTube bloquear o início ou o vídeo ficar dez segundos sem avançar, use **Tentar novamente** no cartão ou no painel. A nova tentativa usa o último segundo registrado para aquele cartão. **Som desativado no YouTube** indica que o player está mudo ou com volume zero. Use os controles do próprio vídeo para voltar a ouvir.
+- **Retomar selecionadas**, **Retomar outras** e **Retomar todas** mantêm o que já toca e ignoram os itens que exigem voltar à nota. Os comandos em grupo podem retomar várias animações, o último áudio ou vídeo pausado de cada nota e um único YouTube já carregado e pausado, inclusive no player flutuante.
+- Na própria nota, **Pausar** congela o quadro de um GIF ou WebP e **Parar** volta à miniatura. Com a continuidade desligada, trocar de aba preserva o quadro em pausa. Para poupar recursos, a atualização dos quadros fica suspensa enquanto a animação está fora da área visível.
 - Para controlar uma nota sem mudar de aba, clique na aba com o botão direito e abra **Mídias desta aba**. Escolha **Pausar todas**, **Retomar todas** ou **Fechar todas**. **Ver mídias desta aba…** abre o painel limitado à nota clicada, com a mesma busca, seleção e filtros.
 - Use o **×** de uma linha para fechar só aquele item. Marque as mídias que deseja manter e escolha **Fechar outras**, ou use **Fechar selecionadas** para encerrar as marcadas. **Fechar todas** vale apenas para o resultado da busca e do filtro atual. Por exemplo, filtre por **Sites** para fechar apenas os navegadores. Os objetos permanecem na nota, mas fechar um site pode descartar o preenchimento de um formulário. A reprodução automática volta a seguir as preferências na próxima entrada na nota.
 - Em **Ferramentas → Preferências → Ao mudar de aba**, escolha separadamente se PDFs e sites continuam abertos e se vídeos, YouTube e animações continuam em reprodução. As cinco opções vêm ativadas. A continuidade dura enquanto a aba da nota estiver aberta. Se desativar a opção correspondente, o ArvoTsuki recolhe o PDF ou site e pausa vídeos ou animações ao sair da aba.
-- O YouTube em reprodução acompanha a troca de abas em um player flutuante. Use **Voltar à nota** para devolvê-lo ao cartão ou **Recolher vídeo** para encerrá-lo. O YouTube pausa ao minimizar o ArvoTsuki ou iniciar outro vídeo do YouTube. Ative **Retomar o vídeo ao voltar à aba** para retomar automaticamente o vídeo interrompido pela minimização ou pela troca de aba com o player flutuante desativado.
+- Para assistir a uma aula do YouTube enquanto escreve em outra nota, abra a segunda nota em uma nova aba. O vídeo passa para um player flutuante. Use **Ir à nota** para voltar ao cartão original ou **Recolher vídeo** para fechar o player. Os vídeos locais continuam tocando na aba de origem. Você pode pausá-los em **Mídias abertas…**.
+- **Abrir outra nota na mesma aba** interrompe a reprodução. Ao voltar, o cartão do YouTube reaparece pausado. Nos vídeos locais, clique em reproduzir para continuar do ponto salvo. Se você configurou um arquivo para tocar automaticamente ao abrir a nota, essa escolha continua valendo.
+- **Trocar de janela** mantém o YouTube tocando enquanto o sistema considerar o ArvoTsuki visível. Isso pode ocorrer mesmo quando outra janela cobre o aplicativo inteiro. Minimizar mantém os vídeos locais tocando e pausa o YouTube. Ative **Retomar o vídeo ao voltar à aba** para continuar a reprodução do YouTube quando pelo menos metade do player voltar à área visível. A opção também vale ao trocar de aba com o player flutuante desativado. Se você pausou o vídeo, ele continua pausado.
+- **YouTube no Windows.** Com o mesmo vídeo em duas abas, **Retomar na nota** pode mostrar a imagem no instante salvo e continuar carregando sem som. Para evitar isso, reproduza o vídeo em uma única aba e use o player flutuante enquanto escreve na outra. Ao minimizar a janela com a retomada automática desligada, o player flutuante pode se recolher.
 - **Reproduzir todos os GIFs ao abrir a nota** vem desligado. Quando ligado, inicia GIFs e WebPs animados ao entrar na nota, inclusive os links com reprodução ao clicar. Isso pode acessar os sites de origem. Itens configurados para aparecer apenas como arquivo ou link ficam fechados. Você ainda pode parar cada animação até a próxima entrada na nota. Ao desligar a opção, volta a valer sua escolha de continuidade das animações.
+
+### Tornar um trecho recolhível
+
+Antes de começar, ative **Ferramentas → Preferências → Expandir ou recolher listas e trechos**.
+
+1. Selecione dois ou mais parágrafos comuns consecutivos, mesmo sem recuo. Os parágrafos devem estar fora de listas e de outros trechos recolhíveis.
+2. Escolha **Editar → Tornar trecho recolhível** ou clique com o botão direito na seleção e escolha **Tornar trecho recolhível**. O trecho começa expandido.
+3. Clique em **▾** ao lado do primeiro parágrafo para recolher o trecho ou em **▸** para expandi-lo. Com a seta em foco, use **Enter** ou **Espaço**.
+
+O primeiro parágrafo fica visível. A seta oculta o texto a partir do segundo parágrafo até o fim do último selecionado. Para continuar escrevendo fora do trecho, pressione **Enter** no fim do último parágrafo.
+
+Ao reabrir a nota, cada trecho volta ao estado em que você o deixou. **Ctrl+F** encontra texto recolhido e abre apenas o trecho e os títulos necessários para mostrar a ocorrência.
+
+Para tirar a seta e manter o texto e a formatação, coloque o cursor no trecho e escolha **Remover recolhimento do trecho** no menu **Editar** ou no menu do botão direito. **Ctrl+Z** desfaz a criação ou a remoção do trecho recolhível.
+
+### Editar e mover conteúdo recolhido
+
+As linhas vazias depois do último conteúdo de uma seção ficam visíveis, inclusive no fim da nota. Nas linhas vazias entre dois títulos fechados, pressione **Enter** quantas vezes quiser para deslocar o segundo título para baixo. As linhas vazias entre parágrafos do corpo ficam recolhidas com eles.
+
+- Com o cursor no início do título fechado, **Enter** cria uma linha acima. No fim do título, **Enter** cria uma linha logo depois de todo o conteúdo recolhido.
+- O que você escrever fora da seção continuará visível, inclusive ao reabrir a nota. Ao expandir e recolher o título novamente, o editor inclui o texto e os subtítulos até o próximo título de nível igual ou superior. As linhas vazias finais continuam disponíveis.
+- Clique abaixo do último título fechado para posicionar o cursor na linha visível mais próxima. Você pode arrastar a seleção de baixo para cima ou de cima para baixo. Ao atravessar uma seção, a seleção inclui o conteúdo oculto sem abrir o título.
+- Para arrastar uma seção fechada, selecione o título inteiro e use a alça. Duas guias laranjas delimitam a prévia. A linha mais grossa marca onde soltar. O contador considera só as linhas visíveis. Para levar linhas vazias junto, inclua essas linhas na seleção.
+- Você pode soltar o título entre parágrafos ou em uma sequência de linhas vazias. O conteúdo oculto acompanha o título. Ao expandir, ele abre espaço e desloca as linhas seguintes para baixo. O título e o corpo usam a mesma largura de recuo, independentemente do tamanho da fonte.
+
+Se você selecionar o título inteiro de uma seção recolhida ou incluir linhas ocultas na seleção, o editor protege o texto original. A mesma proteção vale para a primeira linha inteira de um ramo de lista ou trecho recolhido.
+
+- **Ctrl+C** copia e **Ctrl+X** recorta a seção inteira de uma só vez, sem abri-la. **Ctrl+Z** desfaz o recorte e recupera a seção com os mesmos recolhimentos.
+- **Ctrl+V** preserva os títulos e ramos abertos ou fechados, inclusive ao colar em outra nota do ArvoTsuki. Ao expandir o título colado, você verá os mesmos subtítulos que estavam visíveis na origem. O texto que já estava abaixo continua visível.
+- Em uma linha vazia, o recuo do destino se soma ao de cada linha colada. Os marcadores automáticos se ajustam ao novo nível e os manuais mantêm o estilo escolhido.
+- **Delete**, **Backspace** e **Ctrl+V** sobre uma seleção que inclui conteúdo recolhido primeiro abrem a seção e deixam o conteúdo selecionado. A área de transferência permanece intacta. Solte as teclas e repita o comando para apagar ou colar.
+- Ao digitar, você abre o conteúdo e insere o texto no início da seleção. O original fica logo depois. **Ctrl+Z** desfaz a digitação.
+- Se selecionar só parte do texto do título, digitar, apagar ou recortar afeta apenas os caracteres selecionados. A seção continua fechada.
+- Com o cursor no título recolhido, **Alt+↑** ou **Alt+↓** move a seção uma linha visível por vez. Outro título recolhido conta como uma linha. Os itens de lista permanecem com seus subitens ao atravessar o bloco. Em listas e trechos recolhidos, o conteúdo oculto acompanha a primeira linha mesmo com a opção **Incluir subitens** desmarcada.
+- **Tab** e **Alt+→** aumentam o recuo do conjunto. O limite de 16 níveis inclui os subitens ocultos. O espaço disponível para a linha visível pode limitar o recuo antes disso. Ao expandir, o texto oculto se ajusta à largura disponível.
 
 ### Títulos e listas
 
-- Na barra, escolha **Título 1** a **Título 6** na seta do controle de estilo. O botão ao lado reaplica a escolha. No texto, arraste ou selecione com Shift para incluir um intervalo. Para títulos em linhas separadas, clique na primeira e use Ctrl+clique nas demais.
-- Clique na seta ao lado de um título para recolher (▾) ou expandir (▸) a seção. Com a seta em foco, use **Enter** ou **Espaço**. O próximo título de nível igual ou superior continua visível, e cada subtítulo mantém seu próprio estado quando você reabre o pai. A busca abre os títulos que contêm o resultado.
-- Para ajustar a nota inteira, abra **Exibir → Expandir ou recolher títulos**. **Recolher a partir de H2**, por exemplo, expande os H1 e recolhe os títulos de H2 a H6 que tenham conteúdo. **Expandir todas as seções** volta a mostrar todo o texto.
-- A opção **Ferramentas → Preferências → Expandir ou recolher títulos** vem ativada. Desmarque-a para ocultar as setas e ler as notas por inteiro. Ao reativá-la, cada seção volta ao estado anterior.
+- Na barra, escolha **Título 1** a **Título 6** na seta do controle de estilo. O botão ao lado reaplica a escolha. Em janelas estreitas, passe o mouse sobre a seta para ver o estilo atual. No texto, arraste ou selecione com Shift para incluir um intervalo. Para títulos em linhas separadas, clique na primeira e use Ctrl+clique nas demais.
+- Para conferir o nível de um título, clique nele com o botão direito. O nível aparece no topo do menu, inclusive no modo somente leitura.
+- Se a seção tiver subtítulos, use **Expandir subtítulos** ou **Recolher subtítulos** logo abaixo do nível. O comando abre o título clicado e ajusta todos os níveis de subtítulos dessa seção. Se você já estiver vendo o resultado de um dos comandos, ele fica desativado. Listas e trechos recolhidos mantêm seu próprio estado.
+- No início de um título com número ou bullet, o primeiro **Backspace** retira o marcador e mantém o estilo do título e a coluna do texto. O segundo revela o nível, sem espaço antes do texto, como em `##Plano`. Sem marcador, a prévia aparece no primeiro toque.
+- Para mudar de **Título 2** para **Título 3**, acrescente um `#` à prévia e pressione **Espaço**. O limite é de seis sinais. **Esc** ou **Ctrl+Z** cancela a prévia. Cada **Backspace** retira um sinal. Apagar o último transforma o título em **Parágrafo**. Só então **Backspace** reduz o recuo e, na margem, junta o texto à linha anterior.
+- Essa sequência vale só para **Backspace**. Escolher um estilo como **Título 1** ou **Parágrafo** mantém o número ou bullet, o recuo e os subitens. Mudar ou retirar o marcador preserva o estilo do texto.
+- Clique na seta ao lado de um título para recolher (▾) ou expandir (▸) a seção. A seta permanece sob o ponteiro para que você possa clicar novamente. Perto do fim da nota, o espaço livre abaixo do texto diminui ao rolar para cima. Com a seta em foco, use **Enter** ou **Espaço**. A seção termina antes do próximo título de nível igual ou superior ou no fim da nota. Cada subtítulo mantém seu próprio estado quando você reabre o pai. A busca abre os títulos que contêm o resultado.
+- Para usar um título com número, letra ou bullet, digite `1. `, `a. ` ou `- ` no início da linha e aplique **Título 2**, por exemplo. O nível do título determina até onde a seção se estende, inclusive fora da lista. Um H2 recolhe o texto e os subtítulos até o próximo H2 ou H1, com ou sem marcador. Adicionar, trocar ou retirar o marcador mantém a seção fechada.
+- Em **Ferramentas → Preferências → [Impedir espaços no início do texto](lists.pt-BR.md#impedir-espaços-no-início-do-texto)**, escolha **Títulos**, **Itens com bullets** ou **Itens com numeração**. As três opções vêm desativadas. Em um título numerado, por exemplo, basta ativar **Títulos** ou **Itens com numeração**. O editor remove os espaços iniciais só nas linhas que você criar, editar, converter ou colar. Abrir e salvar uma nota preserva as linhas anteriores que você não editou.
+- Na barra, clique em **Recolher ou expandir títulos**, ao lado do estilo do parágrafo. O painel também está disponível em modo de leitura. **Recolher todos** e **Expandir todos** atuam nos títulos da nota atual, inclusive nos aninhados. Listas e trechos mantêm seus próprios recolhimentos.
+- Para mudar só um nível, clique na linha dele. O painel mostra os níveis com conteúdo recolhível. Se H2 indica **1 / 3**, um dos três H2 está recolhido. Clique em **Recolher** para fechar os três e clique de novo em **Expandir** para abri-los. Se um H2 estiver dentro de um H1 fechado, a mudança ficará visível quando você abrir esse H1. O painel continua aberto até você clicar fora ou pressionar **Esc**.
+- Para ajustar vários níveis de uma vez, abra **Exibir → Expandir ou recolher títulos**. **Recolher a partir de H2**, por exemplo, expande os H1 e recolhe os títulos de H2 a H6 que tenham conteúdo. **Expandir todas as seções** abre os títulos e mantém os ramos de lista e os trechos como estavam.
+- Em [listas com bullets ou números](lists.pt-BR.md#recolher-um-ramo), clique na seta à esquerda do marcador ou use **Enter** ou **Espaço** com a seta em foco. O item permanece visível. Os irmãos conservam seus números e os ramos internos guardam seu estado, inclusive ao reabrir a nota. **Ctrl+F** revela o caminho até a ocorrência.
+- Em **Ferramentas → Preferências**, **Expandir ou recolher títulos** vem ativada e vale também para títulos com marcador. **Expandir ou recolher listas e trechos** vem desativada. Desligar uma dessas opções revela o conteúdo daquela categoria. Ao religá-la, os blocos que estavam fechados voltam a se recolher.
+- **Mostrar as setas de recolhimento ao passar o mouse** vem ativada. Passe o ponteiro sobre a linha ou dê foco à seta pelo teclado. Quando há texto oculto, a seta **▸** fica visível. Desmarque a opção para ver todas as setas disponíveis.
+- As setas dos títulos ficam na mesma coluna junto à margem esquerda da nota, mesmo quando há recuo, número ou bullet. Dentro de uma tabela, cada célula tem sua própria margem. Se o próximo bloco for outro título de nível igual ou superior, o primeiro não terá conteúdo para recolher e ficará sem seta.
 - **Ctrl+.** e **Ctrl+;** alternam bullets e numeração na linha do cursor ou nas linhas escolhidas pelo texto. Com **Ctrl+A**, os mesmos atalhos uniformizam a nota conforme o padrão de cada nível.
 - Use a seta ao lado do botão de numeração ou de bullets para escolher o marcador da linha do cursor. Para mudar vários juntos, clique primeiro no marcador. Os marcadores de mesmo recuo ficam destacados até o limite do ramo. **Ctrl+clique** em outro grupo para incluí-lo. Use **Tab** ou **Shift+Tab** para ajustar o recuo da seleção. Em **Personalizar Numeração**, escolha as sequências e os bullets padrão de cada nível. [Listas, atalhos e recuo](lists.pt-BR.md)
 - **Marcadores por nível**, na barra de formatação, começa marcado. Por padrão, os bullets seguem um ciclo de onze níveis (• ◦ ▪ ▫ ♦ ♢ ▶ ▷ – ▲ △). Desmarque a opção para usar o estilo do primeiro nível em qualquer recuo. No modelo padrão, cada sublista numerada usa decimais e cada sublista de bullets usa •. Os marcadores escolhidos manualmente continuam valendo.
 - Na seta **Escolher bullet**, a seção **Modelo da lista inteira** mostra quatro opções. **Padrão** usa onze níveis. **Xadrez** usa seis peças cheias e seis vazadas, com as coroas mais largas e o novo peão. **Xadrez 2** mantém a sequência com os desenhos originais. **Xadrez e naipes** combina as seis peças cheias de **Xadrez** com ♠ ♥ ♣ ♦. Em **Mais modelos**, você encontra **Xadrez (só cheias)** e as sequências personalizadas nas preferências ou na nota aberta. A numeração permanece como estava.
 - Ao selecionar texto ou marcadores, use **Modelo da seleção** para aplicar o glifo correspondente ao recuo de cada linha. Se você incluir todos os itens de uma lista ou sublista e seus descendentes, os próximos itens também seguirão o modelo. Para usar um único glifo em todas as linhas escolhidas, use **Bullet da seleção**.
 - Dê dois cliques em um número ou clique nele com o botão direito e escolha **Alterar marcador numérico…**. Digite `a`, `vii` ou `III` para escolher o formato e a posição. Marque **Aplicar o formato e a contagem aos itens numerados seguintes** para continuar nesse formato mesmo quando a numeração abaixo for diferente. O diálogo lembra a escolha. [Marcadores e contagem](lists.pt-BR.md#alterar-marcador-numérico)
-- **Backspace** antes do primeiro caractere retira o número ou bullet e conserva a coluna do texto. Sem marcador, cada **Backspace** reduz um nível de recuo. Na margem esquerda, a tecla apaga a quebra de linha e deixa o cursor no ponto de junção, inclusive quando a linha anterior está vazia. Desligar o marcador pelo botão ou pelo atalho também conserva a coluna. Use **Shift+Tab** para reduzir o recuo de um item que ainda tem marcador.
+- Para retirar o número ou bullet, use o botão da lista, o atalho correspondente ou o menu do marcador. O parágrafo ou título volta ao seu recuo original ou à margem se não tinha recuo. Os subitens e os demais itens do mesmo nível conservam suas colunas.
+- No início de um parágrafo comum, **Backspace** retira o número ou bullet e conserva a coluna do texto. Sem marcador, cada **Backspace** reduz um nível de recuo. Na margem esquerda, a tecla apaga a quebra de linha e deixa o cursor no ponto de junção, inclusive quando a linha anterior está vazia. Use **Shift+Tab** para reduzir o recuo de um item que ainda tem marcador.
 - Ao quebrar a linha ou mudar seu recuo, o editor sugere a continuação da sequência acima no mesmo nível. Se faltar essa referência, ele procura abaixo o próximo marcador do mesmo nível, mesmo depois de vários subitens. Uma linha em branco ou de nível menos recuado interrompe a procura. Sem essas referências, a sugestão pode herdar o tipo do marcador de origem e usar o estilo do nível alcançado. Desfazer ou refazer o recuo também mostra a sugestão.
 - Fora das tabelas, **Ctrl+Enter** confirma a sugestão em qualquer posição da linha, sem mover o cursor. Também é possível clicar no marcador, digitar ou colar texto. Em uma linha preenchida, apagar um caractere ou sair da linha confirma o marcador. Se você digitar ou colar outro marcador no início, o editor adota o que você escolheu.
 - **Esc** dispensa a sugestão e mantém o recuo. **Enter** no fim do texto permite continuar escrevendo linhas sem marcador no mesmo recuo. Com a sugestão no início ou no meio do texto, **Enter** dispensa o marcador na própria linha. **Backspace** no início faz o mesmo. Os toques seguintes reduzem um nível por vez e mostram o marcador sugerido quando há uma referência naquele nível.
@@ -419,8 +502,10 @@ Selecione as linhas que deseja mover e arraste a alça de quatro setas. A guia m
 
 Arraste um MP4, MKV, WebM, GIF ou WebP animado do computador para a nota. Também é possível colar o arquivo ou usar **Inserir arquivos…**. Por padrão, o ArvoTsuki guarda a cópia na biblioteca. Para trabalhar sem conexão, use essa cópia local.
 
+No vídeo aberto, arraste o marcador na linha do tempo para mudar de instante. Clique na imagem para pausar ou continuar. Para mover o cartão, use a alça no rodapé. Para selecionar o vídeo junto com outras linhas, comece o arraste no texto acima ou abaixo dele e atravesse o cartão.
+
 1. Abra **⋯ → Controles de precisão** no cartão. A barra mostra o tempo com milissegundos, a velocidade e botões para controlar a reprodução. Em GIF e WebP, também mostra o número do quadro e o total. Para GIFs de pixel art, ampliar a imagem com essa barra aberta conserva o contorno dos pixels.
-2. Clique no vídeo ou na animação, ou use **Tab** para colocar o foco na mídia. Use `[` para voltar um quadro e `]` para avançar um quadro. Se a mídia estiver em reprodução, o primeiro toque já pausa e dá o passo. Cada novo toque mantém a pausa. Ao voltar ao editor, os colchetes voltam a inserir texto.
+2. Com o foco no vídeo ou na animação, use `[` para voltar um quadro e `]` para avançar um quadro. O primeiro toque pausa a reprodução e muda o quadro. No vídeo, você pode usar as teclas logo após clicar na miniatura, em **Reproduzir vídeo**, na imagem ou no botão de reprodução do próprio vídeo. Também pode usar **Tab** para focar a mídia ou **Ctrl+clique** para selecionar um único cartão. Se houver vários objetos selecionados, os colchetes preservam o grupo. Com o cursor no texto, você pode digitar os colchetes normalmente.
 3. Para guardar o trecho, use **Marcar este instante** na barra ou no menu. Vídeos e áudios em arquivo, GIF e WebP aceitam milissegundos como `0:01.250`. Em **Marcadores desta mídia**, um marcador de animação volta ao quadro em pausa. Um marcador de áudio ou vídeo na nota inicia a reprodução no instante escolhido.
 
 Use **⋯ → Velocidade de reprodução** para escolher entre **0,1×** e **4×**. Os botões **−** e **+** ajustam a velocidade em 0,10×. **Restaurar velocidade** volta a 1×. O áudio também tem controle de velocidade. Você pode abrir o menu pelo botão direito na miniatura ou na legenda do cartão.
@@ -528,11 +613,14 @@ Ao inserir uma imagem, um áudio, um vídeo ou um documento local, o ArvoTsuki m
 - **Ctrl+C** e **Ctrl+V** entre notas da biblioteca mantêm o vínculo com o documento, inclusive se ele próprio for uma cópia independente.
 - Para estudar o mesmo PDF duas vezes, clique com o botão direito no cartão e escolha **Criar cópia independente…**. Dê um nome diferente. Por padrão, a cópia recebe os marcadores, os destaques, os comentários e a última página. **Começar em branco** deixa esses dados de fora. As marcações já gravadas no arquivo PDF continuam visíveis.
 - A cópia aparece depois do anexo. **Ctrl+Z** desfaz a inserção. Em **Detalhes do anexo**, consulte a origem, as datas e o identificador. Para voltar a usar uma leitura removida da nota, abra os detalhes de outra ocorrência do mesmo arquivo, escolha o documento e clique em **Inserir referência**.
-- Ao reabrir um áudio ou vídeo local, o ArvoTsuki retoma a posição de reprodução. Ao criar uma cópia independente, você pode escolher se quer manter o progresso.
+- Os cartões vinculados ao mesmo áudio ou vídeo local compartilham uma posição salva. Se um estiver tocando e você iniciar outro cartão ainda recolhido na mesma nota, o primeiro pausa e o segundo continua desse ponto. Um player já aberto mantém a posição que você vê nele.
+- Para guardar dois pontos de reprodução, clique com o botão direito no cartão e escolha **Criar cópia independente…**. Use **Copiar progresso de reprodução** para partir do ponto atual ou **Começar em branco** para partir do início. A partir daí, cada cópia salva seu próprio progresso.
 
 ### Leitor de PDF
 
 Clique em **Abrir PDF na nota**. A leitura começa com texto selecionável e rolagem contínua. O ArvoTsuki retoma a última página de cada leitura local, a menos que você desative essa preferência. Um link para um trecho tem prioridade sobre a retomada.
+
+Com **Manter PDFs abertos** e **Retomar PDF na última página lida** ativados, você pode alternar entre abas sem perder a leitura. Se abrir outra nota na mesma aba, o leitor fecha. Ao voltar, clique em **Retomar · página 2**, por exemplo, para reabrir o PDF. Se for um link da web, o arquivo só será baixado quando você abrir o leitor.
 
 - **Navegar.** Use o número da página, as setas ou o sumário do arquivo. Com foco no PDF, **Page Up** e **Page Down** percorrem a leitura. Para arrastar a página, escolha a mão ou segure **Espaço**. Use **Ctrl** com a roda para ajustar o zoom do PDF. Para rolar a nota, mova o ponteiro para fora do leitor.
 - **Buscar.** Com foco no leitor, **Ctrl+F** pesquisa o texto do PDF aberto. **Enter** e **Shift+Enter** percorrem os resultados. **Esc** limpa os realces da busca. Para pesquisar em digitalizações anexadas, ative [Buscar texto em PDFs digitalizados](#buscar-notas-e-trechos). O OCR destaca as ocorrências. A seleção com o mouse ainda depende da camada de texto original.
@@ -547,11 +635,25 @@ Com **Inserir balões**, clique na página, escreva e salve. A ferramenta fica a
 
 #### Citar e voltar ao trecho
 
-**Criar link** começa desmarcado. Ative para escolher uma ou várias notas, criar outra ou copiar o link. A seta de seleção cria uma citação sem pintar a página. As cores criam destaques vinculados. A seta ao lado de **Criar link** permite mudar os destinos, a cor e a exibição. A escolha vale para os próximos envios nesse leitor.
+**Para copiar texto**, escolha a seta de seleção e arraste sobre o trecho. Pressione **Ctrl+C** ou clique com o botão direito no trecho e escolha **Copiar**, inclusive em tela cheia. Se o cartão estiver selecionado na nota, abrir o PDF ou clicar dentro do leitor encerra essa seleção. Para copiar o cartão inteiro, use o menu do título.
+
+Para citar o trecho uma vez, selecione-o e escolha **Enviar para nota…**. Se quiser criar citações a cada seleção, ative **Ferramentas → Preferências → Leitor de PDF → Permitir criar links ao selecionar texto**. Depois marque **Criar link** na barra do leitor. A seleção cria uma citação sem colorir o texto na página.
+
+**Para destacar e citar**, escolha uma cor antes de arrastar sobre o texto. O marca-texto começa com **Criar link** marcado. No primeiro destaque, escolha uma ou mais notas ou copie o link. Se cancelar, o destaque fica no PDF e os próximos destaques nessa leitura deixam de criar links até você marcar a caixa novamente.
+
+A seta ao lado de **Criar link** abre **Destinos e aparência**. Clique em **Concluir** para aplicar as mudanças ou na seta outra vez para descartá-las. A seleção de texto e o marca-texto têm configurações independentes.
 
 O destino padrão é o fim da nota. Também é possível escolher o início, o cursor da nota atual ou abrir **Prévia** e clicar no bloco após o qual inserir a citação. A indicação **Inserir aqui** mostra a posição antes de confirmar.
 
-Por padrão, a citação aparece em um painel com até quatro linhas e uma seta para expandir textos longos. Com o botão direito no link, escolha painel, trecho e página, somente página, título ou reticências. Clique no link para abrir o PDF no ponto citado.
+Por padrão, a citação aparece em um painel com até quatro linhas e uma seta para expandir textos longos. Com o botão direito no link, escolha painel, trecho e página, somente página, título ou reticências.
+
+Clique na citação para voltar ao trecho. O ArvoTsuki abre a nota e a leitura de PDF citadas, mesmo quando há cópias independentes do mesmo arquivo. Na árvore, o caderno permanece como estava. Dentro da nota, só se abrem os títulos necessários para mostrar o cartão. O trecho fica destacado por dois segundos. Se a passagem for maior que a área de leitura, você verá o início.
+
+Ao recortar o cartão e colá-lo em outra nota, a citação passa a abrir essa nota. Se a leitura continuar na origem, o ArvoTsuki dá preferência a ela. Se a origem já não tiver a leitura e houver várias notas com a mesma leitura, escolha qual abrir.
+
+Se você recortar ou apagar o último cartão, a citação fica indisponível, a menos que uma nota ativa ainda tenha essa leitura em uma propriedade de arquivo. Notas na Lixeira ficam de fora. Para recuperar o destino, cole o cartão, desfaça a remoção ou restaure a nota.
+
+Para consultar várias passagens em sequência, mantenha a nota de referências em uma divisão ao lado. **Voltar à nota de origem** leva o foco de volta à citação nessa divisão e mantém o PDF na página consultada. Se você fechar a divisão, o botão recupera a citação nas abas.
 
 Em **… → Marcadores e destaques**, clique em um item para ver o local na página. **Quem cita** lista as ocorrências e leva à passagem de cada nota. O botão direito sobre uma marcação abre essa lista já filtrada. As setas mostram os detalhes e os controles permitem enviar, mover e remover links.
 
@@ -559,7 +661,7 @@ Em **… → Marcadores e destaques**, clique em um item para ver o local na pá
 
 - Com **Selecionar marcações**, clique nos objetos, use **Ctrl** para combinar itens ou arraste um retângulo. Arraste um balão ou alfinete para mudar sua posição. Com um destaque ou recorte selecionado, clique em outra cor para alterá-la no PDF. As citações já inseridas mantêm a cor escolhida no envio.
 - Pressione **Delete** para remover a seleção. Uma marcação isolada sem links é removida sem confirmação por padrão. Para mudar isso, use as preferências ou a engrenagem do painel nesse PDF.
-- A lixeira no painel, as exclusões em grupo e as remoções de marcações com links pedem confirmação. A caixa no diálogo permite incluir os links ou a marcação correspondente. Se mantiver as citações, elas ainda levam ao ponto original.
+- A lixeira no painel, as exclusões em grupo e as remoções de marcações com links pedem confirmação. A caixa no diálogo permite incluir os links ou a marcação correspondente. Se você remover o destaque e mantiver as citações, o leitor guarda o trecho como uma seleção sem pintura. Os links continuam levando ao ponto exato. Se a própria posição desaparecer, a citação fica indisponível e o texto permanece na nota.
 - Com foco no PDF, use **Ctrl+Z** sucessivamente para desfazer marcações e alterações nos links feitas pelo leitor durante a sessão. Se uma nota envolvida mudou depois, o leitor interrompe o desfazer para preservar a edição.
 - **Salvar arquivo** mantém o original. **Exportar cópia anotada** cria outro PDF com destaques, recortes e marcadores. Marque **Incluir comentários e balões** se quiser compartilhá-los. Links internos e notas ficam na biblioteca. A opção também aparece no botão direito do cartão recolhido. A exportação anotada não aceita arquivos criptografados ou assinados digitalmente.
 
@@ -641,7 +743,7 @@ O Tesseract.js vem no aplicativo e lê a imagem no próprio computador. Portugu�
 
 ### Colar trechos de notas
 
-**Ctrl+V** e **Colar**, no topo do menu do botão direito, conservam os recuos, marcadores, estilos e objetos da seleção copiada no ArvoTsuki. Para alinhar a primeira linha à posição de destino, use **Opções de colagem → Adaptar ao recuo do cursor**.
+Em uma linha vazia, **Ctrl+V** e **Colar** somam o recuo da linha aos recuos da hierarquia copiada ou recortada no ArvoTsuki. Os marcadores automáticos se ajustam e os manuais permanecem. No menu do botão direito, abra **Opções de colagem** e escolha **Colar como copiado** para manter os recuos e marcadores de origem ou **Adaptar ao recuo do cursor** para alinhar a primeira linha ao destino.
 
 Em **Opções de colagem**, você pode retirar apenas o marca-texto, manter o recuo sem os marcadores, colar somente os objetos ou combinar filtros em **Personalizar…**. Confira a prévia e salve uma predefinição para reutilizar a combinação. A escolha vale só para aquela colagem. **Ctrl+Z** desfaz a operação inteira.
 
@@ -716,6 +818,10 @@ Escolha uma pasta privada fora da biblioteca, de preferência em outro disco fí
 
 A primeira cópia começa após a confirmação do destino. Você também pode usar **Fazer backup agora**. É possível fechar o diálogo e continuar trabalhando. Mantenha o aplicativo aberto até aparecer **Último backup completo**.
 
+Você pode deixar a mídia tocando. O ArvoTsuki salva a posição dos áudios e vídeos locais em todas as abas abertas quando você confirma a pasta, clica em **Fazer backup agora** ou chega a hora do backup automático. Se apenas a reprodução avançou, a verificação automática também cria uma cópia.
+
+Se alguma posição não puder ser salva, a última cópia completa permanece intacta. Clique em **Tentar novamente** ou deixe a biblioteca aberta para uma nova tentativa automática em uma hora. O ArvoTsuki consulta as posições de novo a cada tentativa.
+
 Durante a cópia, o ArvoTsuki bloqueia a troca de biblioteca ou de destino, a desativação e a limpeza do histórico. Espere o backup terminar antes de mover a pasta ou desconectar a unidade. Se o ArvoTsuki detectar que o destino desapareceu ou foi substituído, ele avisa que a operação falhou e conserva o registro da última cópia concluída. Esse registro indica onde a cópia foi feita. Se alguém a excluir pelo sistema operacional, o ArvoTsuki não poderá recuperá-la.
 
 Com a opção ativa, o ArvoTsuki verifica a cada 24 horas se a biblioteca mudou. Se o prazo vencer com o aplicativo fechado, a verificação ocorre na próxima abertura.
@@ -745,7 +851,7 @@ Os dois avisos vêm ativados e aparecem em uma faixa na primeira abertura após 
 
 Na faixa, use **Configurar agora**, **Lembrar depois** ou **Não lembrar novamente**. Fechar o aplicativo sem escolher uma ação também adia o aviso. Desativar um lembrete preserva o outro, os backups programados e os alertas de falha.
 
-Cada subpasta datada `folio-local-…` contém uma biblioteca independente com notas, estrutura dos cadernos, anexos locais, lixeira, preferências e cópias de recuperação. As cópias antigas com os prefixos `ArvoTsuki-…` e `Notarium-…` podem ser abertas da mesma forma. Links para arquivos externos ou para sites continuam sendo links. O backup é legível por quem tiver acesso à pasta. Como cada cópia pode incluir vídeos grandes, confira o espaço disponível e remova manualmente as versões de que já não precisar.
+Cada subpasta datada `folio-local-…` contém uma biblioteca independente com notas, estrutura dos cadernos, anexos locais, lixeira, preferências e cópias de recuperação. Siga os mesmos passos para [backups de versões anteriores](storage.pt-BR.md#backup-independente), inclusive as pastas `ArvoTsuki-…` e `Notarium-…`. Links para arquivos externos ou para sites continuam sendo links. O backup é legível por quem tiver acesso à pasta. Como cada cópia pode incluir vídeos grandes, confira o espaço disponível e remova manualmente as versões de que já não precisar.
 
 Para interromper o agendamento, clique em **Desativar** e confirme. As cópias concluídas ficam na pasta. Se abrir o painel com o backup já desativado e clicar em **Concluir**, confirme que deseja continuar sem backup ou use **Voltar** para escolher o destino.
 
@@ -753,7 +859,11 @@ Para retomar, confira **Pastas recentes**. O ArvoTsuki guarda até três pastas 
 
 Use o **×** ao lado de uma pasta para remover o caminho da lista ou **Limpar histórico** para remover todos os caminhos sugeridos. As pastas e os arquivos no disco continuam intactos. Com o backup ativado, expanda **Pastas recentes** para limpar destinos anteriores. A pasta em uso fica separada. Para esquecer esse caminho também, desative o backup primeiro.
 
-Para conferir uma versão sem alterar sua biblioteca atual, feche o ArvoTsuki e **duplique a subpasta datada** para uma pasta de teste. Siga as instruções para [abrir a duplicata em um perfil separado pelo código-fonte](your-files.pt-BR.md#conferir-um-backup-completo). Depois de conferir os arquivos, feche o aplicativo e o terminal antes de voltar à biblioteca habitual.
+Em **Arquivo → Restaurar backup…**, o seletor começa na pasta de backups configurada para a biblioteca atual. Se o backup estiver desativado ou a pasta estiver indisponível, o aplicativo sugere sua pasta pessoal. Selecione a pasta datada que deseja restaurar.
+
+Confira a prévia, dê um nome à nova biblioteca e confirme que conhece a origem do backup. **Restaurar e abrir** cria uma cópia independente com os cadernos, links, marcações de PDFs e a [Lixeira](#exclusão-e-restauração). Para trazer apenas as preferências para a biblioteca atual, escolha **Somente configurações**. Veja [como conferir um backup completo](your-files.pt-BR.md#conferir-um-backup-completo).
+
+Na primeira abertura, você pode consultar versões automáticas e cópias de recuperação antigas antes que os prazos normais voltem a valer. Salve o que quiser conservar antes de fechar o aplicativo ou trocar de biblioteca.
 
 ## Fórmulas matemáticas
 
@@ -762,14 +872,15 @@ Digite `$x^2$` no meio da frase. A prévia acompanha a digitação. Feche com `$
 Também é possível selecionar um trecho e pressionar **Alt+=**, clicar em **∑** na barra ou buscar **Inserir fórmula** na paleta de comandos. No editor, escreva o código TeX sem os cifrões, escolha **No texto** ou **Em bloco** e confirme com **Ctrl+Enter**.
 
 - Use os botões abaixo do código para inserir fração, raiz, potência, índice, somatório, integral, matriz ou onda. Experimente selecionar `x+1` e clicar em **Raiz**. Para uma fração simples, digite `a/b` e pressione **Tab** dentro do editor de fórmulas.
-- Para editar ou **Copiar TeX**, clique com o botão direito na expressão. Com a fórmula em foco, **Enter** abre o editor e **Shift+F10** abre o menu. Se a expressão estiver incompleta, clique nela para corrigir o código. A busca da biblioteca também encontra o TeX.
+- Clique na fórmula para selecioná-la. Para editar, dê um clique duplo ou pressione **Enter** ou **Espaço**. Se a expressão estiver incompleta, basta um clique para corrigir o código.
+- O botão direito e **Shift+F10** abrem o menu com opções como **Copiar TeX**. A busca da biblioteca também encontra o TeX.
 - Em **Ferramentas → Preferências**, desmarque **Ativar fórmulas matemáticas nas notas** para exibir o TeX sem renderização. Você pode reativar o recurso quando quiser. A [gravação em Markdown](markdown.pt-BR.md#fórmulas-matemáticas) preserva as fórmulas nas duas situações.
 
 ### Formato e aparência das fórmulas
 
-Clique na expressão ou pressione **Espaço** com ela em foco para alternar entre linha e bloco. Se a fórmula estava no meio da frase, voltar ao formato em linha na mesma sessão reúne os trechos que o editor separou, desde que continuem intactos. Ao reabrir uma nota com o bloco, a conversão coloca a fórmula em um parágrafo próprio.
+Clique com o botão direito na fórmula e escolha **Converter em linha** ou **Converter em bloco**. Se a fórmula estava no meio da frase, voltar ao formato em linha na mesma sessão reúne os trechos que o editor separou, desde que continuem intactos. Ao reabrir uma nota com o bloco, a conversão coloca a fórmula em um parágrafo próprio.
 
-Para um código com várias linhas, o clique abre o editor. Escolha **No texto** para conferir a prévia com as quebras de linha substituídas por espaços e confirme em **Salvar fórmula**. Se houver comentários com `%`, revise-os antes de juntar as linhas. Fórmulas em títulos, listas e tabelas permanecem em linha.
+Se o TeX ocupar várias linhas, **Converter em linha** abre o editor. Escolha **No texto** para conferir a prévia com as quebras de linha substituídas por espaços e confirme em **Salvar fórmula**. Se houver comentários com `%`, revise-os antes de juntar as linhas. Fórmulas em títulos, listas e tabelas permanecem em linha.
 
 - **Tamanho.** No menu do botão direito, escolha **½×**, **1×**, **1,5×**, **2×** ou **4×** do tamanho original. Use **−** e **+** para ajustar de 10 em 10 pontos percentuais. A seta circular retorna a 100%.
 - **Alinhamento.** Ao criar ou editar uma fórmula **Em bloco**, escolha entre **esquerda**, **centro-esquerda**, **centro**, **centro-direita** e **direita**. A prévia acompanha a escolha. O botão direito sobre a expressão oferece as mesmas posições. Os dois alinhamentos intermediários ficam a meio caminho entre o centro e a respectiva borda, mesmo quando você muda a largura da nota ou o tamanho da fórmula. O gráfico mantém a posição e o tamanho.
@@ -912,7 +1023,14 @@ O aviso após aplicar oferece **Desfazer alteração em lote**. Se uma nota muda
 
 As setas **Subir seleção** e **Descer seleção** movem a seleção uma posição por clique. Use **Shift+clique** para selecionar um intervalo ou **Ctrl+Shift+clique** para acrescentar itens intercalados. Cada bloco avança dentro do seu próprio caderno ou da raiz. Um bloco que já chegou à borda fica no lugar enquanto os demais avançam.
 
-Para levar itens a outro caderno e escolher a posição, arraste-os até a linha de inserção, acima ou abaixo de um irmão. Ao apontar para o centro de um caderno, ele fica destacado e recebe os itens no fim da lista. A preferência **Pedir confirmação ao mover vários itens** vale para o arraste e para as setas.
+Faça uma breve pausa na borda superior da linha de um caderno para ver a marca de inserção **antes do caderno**. O centro da linha destaca o caderno imediatamente. Solte ali para colocar os itens **no fim da lista dentro dele**.
+
+- Com o **caderno aberto** e a lista no início, solte em qualquer ponto da borda inferior do cabeçalho para inserir antes do primeiro item. Se a rolagem ocultou o início da lista, essa borda funciona como o centro.
+- Com o **caderno fechado ou vazio**, a borda inferior insere **depois do caderno**. Para inserir depois de um caderno aberto, use a borda superior do próximo item do mesmo nível ou recolha o caderno e use a borda inferior dele.
+
+A preferência **Pedir confirmação ao mover vários itens** vale para o arraste e para as setas.
+
+Quando o arraste muda a posição dos itens, inclusive ao reordenar um caderno, o aviso aparece à direita do painel. Clique em **Mostrar na árvore** para expandir os cadernos necessários, selecionar e realçar os itens movidos. O primeiro recebe o foco sem abrir outra nota.
 
 Para ordenar por nome ou agrupar por tipo, selecione um item e use o botão de ordenação ao lado de **Expandir tudo**. A cor indica o nível e a dica mostra o tipo e o local da ordenação. Por exemplo, selecionar uma nota em **Estudos › Direito** permite organizar os filhos diretos de **Direito**. Selecionar **Direito** permite organizar seus irmãos em **Estudos**. Sem seleção, o destino é a raiz da biblioteca.
 
@@ -973,7 +1091,7 @@ npm run --silent importar -- exemplos/estrutura.json
 O executável do pacote aceita os mesmos dados, inclusive em máquinas sem Node.js instalado. Ajuste o nome do arquivo conforme a versão que você gerou.
 
 ```sh
-./release/ArvoTsuki-0.21.1.AppImage --importar-arvore exemplos/estrutura.json
+./release/ArvoTsuki-0.22.0-rc.2.AppImage --importar-arvore exemplos/estrutura.json
 ```
 
 Em uma tarefa agendada no Linux sem sessão gráfica, acrescente `--ozone-platform=headless` antes de `--importar-arvore`.
@@ -985,7 +1103,7 @@ import json
 import subprocess
 import sys
 
-executavel = "./release/ArvoTsuki-0.21.1.AppImage"
+executavel = "./release/ArvoTsuki-0.22.0-rc.2.AppImage"
 comando = [executavel]
 if sys.platform == "linux":
     comando.append("--ozone-platform=headless")
@@ -1013,7 +1131,7 @@ print(resultado["created"], resultado["items"][0]["id"])
 
 ## Exclusão e restauração
 
-Na árvore, clique com o botão direito em um item selecionado ou pressione **Shift+F10** com ele em foco. Escolha **Enviar para a lixeira**. A tecla Delete mantém a seleção da árvore intacta.
+Na árvore, clique com o botão direito em um item selecionado ou pressione **Shift+F10** com ele em foco. Escolha **Enviar para a lixeira…**. Na nota aberta, o botão **Opções da nota** (⋯) também oferece esse comando. A tecla **Delete** mantém a seleção da árvore intacta.
 
 **Ctrl+Z** desfaz o último envio à Lixeira quando a árvore está em foco. Após excluir, o foco fica na árvore. Você pode mover o ponteiro para fora do painel e usar o atalho. Quando voltar a editar a nota, **Ctrl+Z** volta a agir no texto. Os atalhos personalizados de desfazer e refazer também valem para a árvore.
 
@@ -1036,9 +1154,11 @@ Quando a seleção combina notas e cadernos, basta uma das regras aplicáveis es
 
 Quando a confirmação aparece, ela informa quantos links de outras notas ficarão indisponíveis. Clique na contagem para ver as referências e abrir uma citação na nota de origem. A **Lixeira** também mostra as referências de cada entrada. Antes da exclusão definitiva, confira o aviso sobre os links que continuarão quebrados.
 
-Na **Lixeira**, marque as entradas desejadas ou use **Selecionar todos**. Clique em **Restaurar selecionados** para escolher os locais originais ou um caderno comum. **Excluir selecionados** apaga só as entradas marcadas. **Esvaziar lixeira** abrange todas as entradas exibidas, inclusive o conteúdo dos cadernos arquivados. Ações individuais e em lote sempre abrem uma confirmação antes de restaurar ou apagar.
+Cada linha da **Lixeira** corresponde a um grupo que você pode restaurar. A contagem de itens inclui cada caderno, subcaderno e nota. Por exemplo, quatro notas avulsas e um caderno com três notas aparecem como **5 grupos · 8 itens** na Lixeira e na prévia do backup. Uma nota excluída antes do caderno continua em um grupo separado.
 
-Um cartão no canto inferior esquerdo mostra quantas notas e cadernos foram enviados à lixeira, restaurados ou excluídos. A contagem inclui os itens dentro dos cadernos. Ao mover itens para outro caderno ou para a raiz, o cartão também informa o destino. Os cartões desaparecem após seis segundos e podem ser fechados no **×**. Para desativá-los, desmarque **Ferramentas → Preferências → Mostrar avisos de ações da biblioteca**.
+Marque as entradas desejadas ou use **Selecionar todos**. A seleção tem sua própria contagem de grupos e itens. Clique em **Restaurar selecionados** para escolher os locais originais ou um caderno comum. **Excluir selecionados** apaga só as entradas marcadas. **Esvaziar lixeira** abrange todas as entradas exibidas, inclusive o conteúdo dos cadernos arquivados. Ações individuais e em lote sempre abrem uma confirmação antes de restaurar ou apagar.
+
+Os avisos da biblioteca aparecem no canto inferior esquerdo, exceto os de movimentação por arraste. A contagem inclui as notas e os cadernos afetados, inclusive os itens aninhados. Ao mover itens para outro caderno ou para a raiz, o aviso também informa o destino. Os avisos desaparecem após seis segundos e podem ser fechados no **×**. Para desativá-los, desmarque **Ferramentas → Preferências → Mostrar avisos de ações da biblioteca**.
 
 **Restaurar** oferece o local original quando disponível, inclusive a raiz da biblioteca. Uma nota excluída antes de seu caderno tem uma entrada independente. Você pode restaurar o caderno primeiro e depois a nota, escolher outro destino para ela ou usar **Recuperados**. Restaurar um caderno traz os subcadernos e notas que estavam nele no momento da exclusão. A exclusão definitiva de uma entrada já arquivada também exige confirmação.
 
@@ -1137,7 +1257,7 @@ Você também pode abrir o gerenciador em **Ferramentas → Preferências → At
 | Ampliar / reduzir a visualização da nota | Ctrl++ / Ctrl+- ou Ctrl+roda do mouse sobre a nota |
 | Voltar ao zoom de 100% | Ctrl+0 |
 
-**Incluir subitens**, ao lado dos botões de recuo, vem marcada e guarda sua escolha entre sessões. Com ela marcada, mudar o recuo da primeira linha desloca o ramo inteiro, inclusive parágrafos mais recuados que estejam fora da lista no Markdown. Isso vale também para um ramo que começa em uma linha sem marcador. Desmarque a caixa para deslocar apenas a linha atual ou as linhas selecionadas.
+**Incluir subitens**, ao lado dos botões de recuo, vem marcada e guarda sua escolha entre sessões. Com ela marcada, mudar o recuo da primeira linha desloca o ramo inteiro, inclusive parágrafos mais recuados que estejam fora da lista no Markdown. Isso vale também para um ramo que começa em uma linha sem marcador. Em ramos abertos, desmarque a caixa para deslocar apenas a linha atual ou as linhas selecionadas. [Conteúdo recolhido](#editar-e-mover-conteúdo-recolhido) acompanha a primeira linha.
 
 Cada passo de recuo equivale a `4ch`. Com a opção marcada, Tab aninha o item sob o anterior quando há um pai disponível. No primeiro item sem esse pai, Tab desloca o ramo um passo. Quando a linha mais profunda chega ao nível 16, o ramo para de avançar. Em uma nota estreita, a rolagem horizontal permite ler os itens mais recuados. Shift+Tab preserva o marcador ao chegar à margem inicial. Use Ctrl+. ou Ctrl+; para desligar o marcador correspondente.
 

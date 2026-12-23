@@ -31,6 +31,30 @@ test('a opção de teclado determina quais comandos ficam com o player', () => {
   expect(frameCommand('off', ']', false)).toBeUndefined()
 })
 
+test('os colchetes na seleção respeitam o atalho e não abrem um player remoto', () => {
+  const state = { rate: 1, paused: true, seconds: 0, requiresRemoteLoad: true, unavailable: false }
+  const step = vi.fn()
+  const player = registerPrecision(document.createElement('figure'), {
+    kind: 'video', src: 'https://example.org/clip.mp4', state: () => state, step, toggle() {}, setRate() {},
+  })
+  try {
+    player.stepFromSelection(']')
+    state.requiresRemoteLoad = false
+    state.unavailable = true
+    player.stepFromSelection('[')
+    state.unavailable = false
+    configurePrecision({ ...defaults, mediaFrameKeys: 'off' })
+    player.stepFromSelection(']')
+    configurePrecision({ ...defaults, mediaFrameKeys: 'punctuation' })
+    player.stepFromSelection('[')
+    expect(step).not.toHaveBeenCalled()
+    configurePrecision(defaults)
+    player.stepFromSelection(']')
+    player.stepFromSelection('[')
+    expect(step.mock.calls).toEqual([[1], [-1]])
+  } finally { player.destroy() }
+})
+
 test('o menu e a barra aberta acompanham a troca e a desativação dos atalhos de quadro', () => {
   const card = document.body.appendChild(document.createElement('figure'))
   const player = registerPrecision(card, { kind: 'animation', src: 'clip.gif', step() {}, toggle() {}, setRate() {},

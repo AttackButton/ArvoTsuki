@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { pdfNavigation } from '../src/editor/pdf-navigation'
+import { markCenter } from '../src/editor/pdf-point'
 import { pdfAppearance } from '../src/editor/pdf-night'
 import { pdfMatchRange, pdfSearch } from '../src/editor/pdf-search'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
@@ -30,6 +31,12 @@ function reader() {
   }
   return { root, nav, pages, actions, press, button, signal: controller.signal }
 }
+
+it('começa pela primeira linha quando a seleção não cabe e limita um alfinete à borda da página', () => {
+  const mark = { id: 'trecho', page: 4, label: 'Trecho' }
+  expect(markCenter({ ...mark, boxes: [[.2, .1, .4, .02], [.2, .9, .2, .02]] }, 500, 800, 300).y).toBe(88)
+  expect(markCenter({ ...mark, boxes: [], point: [1, 1] }, 500, 800, 300)).toEqual({ x: 486, y: 786 })
+})
 
 it('usa a mão comutável e temporária e devolve a ferramenta sem outro evento', () => {
   const { root, nav, pages, press, button } = reader()

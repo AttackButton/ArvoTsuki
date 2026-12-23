@@ -1,6 +1,9 @@
 import { t } from '../i18n'
 import { PendingList, indentSuggestion, markerSuggestion, outdentingSuggestion, pending, numberSequenceAtLevel, setSuggestionKind, suggestAfterIndent, type IndentTarget } from './pending-list'
+import { leadingSpaces, type LeadingSpacePreferences } from './leading-spaces'
 import { recordSuggestedIndent } from './indent-history'
+import { foldHeadsFit, keepIndentedFolds, selectedFolds } from './fold-indent'
+import { deleteFoldBlocks, protectedSelection, revealedFoldSelections } from './fold-selection'
 import { Extension, Node, mergeAttributes, type Editor } from '@tiptap/core'
 import { Fragment, type Attrs, type Node as PMNode, type NodeType, type ResolvedPos } from '@tiptap/pm/model'
 import { AllSelection, EditorState, Plugin, PluginKey, Selection, TextSelection, NodeSelection, type Transaction } from '@tiptap/pm/state'
@@ -15,16 +18,17 @@ import {
 } from '../shared/list-format'
 import { MAX_ORDINAL_INPUT, numberMarker } from './number-marker'
 import { signedIndentAttribute, validIntegerAttribute } from './integer-attribute'
-import { decodeHeadMarkerSpace, decodeMarkerGutter, encodeMarkerGutter, MAX_INLINE_MARKER_EM, parseMarkerWidth, validMarkerWidth } from './marker-gutter'
+import { childMarkerGutter, decodeHeadMarkerSpace, decodeMarkerGutter, encodeMarkerGutter, hasChildGutter, MAX_INLINE_MARKER_EM, parseMarkerWidth, validMarkerWidth } from './marker-gutter'
 import { inlineLineBreaks, selectedLines, pickedLinePositions, setPickedLines, hasPickedMarkers } from './line-selection'
 import { DisjointTextSelection } from './disjoint-text-selection'
-import { selectedMarkerParts } from './marker-text-selection'
+import { selectedMarkerParts, textSelectionForSpan } from './marker-text-selection'
 import { markerLineBreaks, splitMarkerLines } from './marker-lines'
 import { listTaskCheckbox, taskCheckboxBefore, taskCheckboxView, taskReplacesMarker } from './list-task-checkbox'
 import { enterTaskMarkerGap, taskMarkerGap } from './task-marker-gap'
 
 import { branchOffset, depthBefore, headBase, indentExceedsLimit, isList, isMediaHead, isMovableHead, itemOffset, lineDepth, outlineScope, type ListKind, type OutlineMarker } from './list-depth'
-import { consecutiveLists, continueSelectedNumbering, markerOrdinal, reconcileNumbering, renumberFollowing, setTypedOrdinal } from './list-ordinals'
+import { consecutiveLists, continueSelectedNumbering, markerOrdinal, reconcileNumbering, renumberFollowing, renumberPasted,
+  setTypedOrdinal, type NumberSlot, type PastedNumber } from './list-ordinals'
 import { outlineClipboard } from './outline-clipboard'
 import { editObjectLine } from './media-line'
 import { moveAcrossOutline, outlineAt, type OutlineGesture } from './outline-movement'
@@ -193,7 +197,7 @@ export function toggleCurrentList(editor: Editor, kind: ListKind): boolean {
   return editObjectLine(editor, ({ state, view }) => {
     const { tr, linesMap } = markerTransaction(state)
     const toOriginal = linesMap.invert()
-    const gutter = removedMarkerGutters(editor)
+    const gutter = removedMarkerGutters(editor, { restoreIndent: kind !== 'taskList' })
     const marked = kind !== 'taskList' && markEmptyParagraph(tr, kind)
     if (!marked && !toggleListInTransaction(editor.state, tr, kind, replaceBullets, pos => gutter(toOriginal.map(pos)))) return false
     if (kind === 'orderedList') updateFollowingNumbers(editor, tr, selectedLines(tr))
@@ -241,7 +245,7 @@ function editSelectedLines(editor: Editor, kind: ListKind, change: 'add' | 'remo
     const targets = lines.filter(line => test(tr.doc.resolve(line)))
     if (!targets.length) return false
     const toOriginal = linesMap.invert()
-    const gutter = removedMarkerGutters(editor)
+    const gutter = removedMarkerGutters(editor, { restoreIndent: kind !== 'taskList' })
     // Edit each component independently of the display preference that can
     // put a checkbox in the bullet's place. Keep the full selection for undo.
     const before = tr.doc
@@ -458,6 +462,12 @@ export function continueNumberingAfterInsertion(editor: Editor, tr: Transaction,
   updateFollowingNumbers(editor, tr, [line])
 }
 
+export function numberPastedItems(state: EditorState, tr: Transaction, end: number, automatic: PastedNumber, slot?: NumberSlot) {
+  const defaults = markerKey.getState(state)?.defaults ?? STANDARD_LIST_FORMAT
+  renumberPasted(tr, end, numberStyleAt(defaults, listMarkersByLevel(state)), automatic,
+    autoRenumberFollowing(state) ? slot : undefined)
+}
+
 export function renumberFromItem(editor: Editor, value: number, style?: NumberStyle, applyFormatToFollowing = false): boolean {
   if (!Number.isInteger(value) || value < 1 || value > MAX_ORDINAL_INPUT ||
       (style !== undefined && !isNumberStyle(style)) || markerOrdinal(editor) === null) return false
@@ -635,7 +645,7 @@ export function typedNumberSequence(tr: Transaction, defaults: ListFormat, byLev
   if (group) {
     const source = $from.node(group)
     const item = withMarker(tr.doc.type.schema.nodes.listItem, source, source.content)
-    level = Math.max(0, headBase(item, depthBefore($from, group) + 1) + item.attrs.lineIndent)
+    level = itemMarkerLevel(item, depthBefore($from, group) + 1)
   }
   return numberSequenceAtLevel($from, level, defaults, byLevel, {
     allowFollowing: !listKindAt($from), countEmptyNumbers: true,
@@ -668,7 +678,9 @@ function markerLabel(list: PMNode, index: number, level: number, format: ListFor
 
 /** Use the whole proposed sibling sequence to align a pending marker exactly
  * where it will appear once the first character confirms the list item. */
-export function listPreviewAt($pos: ResolvedPos, defaults: ListFormat, widths?: number[], byLevel = true) {
+export function listPreviewAt($pos: ResolvedPos, defaults: ListFormat, state: EditorState, widths?: number[]) {
+  const byLevel = listMarkersByLevel(state)
+  const font = markerKey.getState(state)?.pageFont
   const depth = $pos.depth - 1
   const level = depthBefore($pos, depth)
   const format = listFormatAt($pos, defaults)
@@ -678,9 +690,9 @@ export function listPreviewAt($pos: ResolvedPos, defaults: ListFormat, widths?: 
   let widestEm = Number(list.attrs.markerWidth ?? 0)
   let long = false
   list.forEach((item, _offset, index) => {
-    const itemLevel = byLevel ? Math.max(0, headBase(item, level) + item.attrs.lineIndent) : 0
+    const itemLevel = byLevel ? itemMarkerLevel(item, level) : 0
     const label = markerLabel(list, index, itemLevel, format)
-    const width = measureMarker(label)
+    const width = markerWidth(list, item, label, font)
     if (width <= MAX_INLINE_MARKER_EM) widestEm = Math.max(widestEm, width)
     widths?.push(width <= MAX_INLINE_MARKER_EM ? width : 0)
     if (index === current) {
@@ -691,11 +703,14 @@ export function listPreviewAt($pos: ResolvedPos, defaults: ListFormat, widths?: 
   return { marker, widestEm, long, format }
 }
 
+function itemMarkerLevel(item: PMNode, depth: number) {
+  return Math.max(0, headBase(item, depth) + item.attrs.lineIndent)
+}
+
 export function markerLevel($pos: ResolvedPos): number {
   const depth = itemDepthAt($pos)
   if (!depth) return depthBefore($pos, $pos.depth) + Math.max(0, Number($pos.parent.attrs.indent ?? 0) - 1)
-  const item = $pos.node(depth)
-  return Math.max(0, headBase(item, depthBefore($pos, depth)) + item.attrs.lineIndent)
+  return itemMarkerLevel($pos.node(depth), depthBefore($pos, depth))
 }
 
 // Logical depth still determines sibling relationships and counters in both modes.
@@ -750,10 +765,11 @@ export function positionsAfterListChange(before: PMNode, after: PMNode): Map<num
   return result
 }
 
-interface MarkerGutter { dimensions: string; oneStep: boolean; listFormat: string | null; widestEm: number; widths: number[] }
+interface MarkerGutter { dimensions: string; oneStep: boolean; listFormat: string | null; widestEm: number; widths: number[]; restoreIndent: boolean }
 type GutterAt = (line: number) => MarkerGutter | undefined
 
-export function removedMarkerGutters(editor: Pick<Editor, 'state' | 'view'>, keepTaskGutter = false): GutterAt {
+export function removedMarkerGutters(editor: Pick<Editor, 'state' | 'view'>,
+  { keepTaskGutter = false, restoreIndent = false }: { keepTaskGutter?: boolean; restoreIndent?: boolean } = {}): GutterAt {
   const { state, view } = editor
   const defaults = markerKey.getState(state)?.defaults ?? STANDARD_LIST_FORMAT
   const cache = new Map<number, MarkerGutter>()
@@ -763,7 +779,7 @@ export function removedMarkerGutters(editor: Pick<Editor, 'state' | 'view'>, kee
     let gutter = cache.get(listPos)
     if (!gutter) {
       const widths: number[] = []
-      const { widestEm, format } = listPreviewAt($pos, defaults, widths, listMarkersByLevel(state))
+      const { widestEm, format } = listPreviewAt($pos, defaults, state, widths)
       const element = view.nodeDOM(listPos)
       const style = element instanceof Element ? getComputedStyle(element) : null
       const step = parseFloat(style?.getPropertyValue('--folio-line-step') ?? '')
@@ -772,7 +788,7 @@ export function removedMarkerGutters(editor: Pick<Editor, 'state' | 'view'>, kee
       // writing font for that case. The mounted view supplies the actual step.
       const oneStep = step > 0 && Number.isFinite(width) ? Math.abs(width - step) < 0.02
         : widestEm + format.gapCm * 96 / 2.54 / 16 <= measureMarker('0000')
-      gutter = { dimensions: encodeMarkerGutter(widestEm, format.gapCm), oneStep, widestEm, widths, listFormat: $pos.node(-2).attrs.listFormat }
+      gutter = { dimensions: encodeMarkerGutter(widestEm, format.gapCm), oneStep, widestEm, widths, restoreIndent, listFormat: $pos.node(-2).attrs.listFormat }
       cache.set(listPos, gutter)
     }
     // A simple task returns to its ordinary paragraph. Keep an explicit
@@ -789,26 +805,36 @@ function retainMarkerWidth(list: PMNode, first: number, gutter?: MarkerGutter) {
   return list.type.create({ ...list.attrs, markerWidth: Number(gutter.widestEm.toFixed(3)) }, list.content)
 }
 
-function withoutMarker(item: PMNode, gutter?: MarkerGutter): PMNode {
+function withoutMarker(item: PMNode, list: PMNode, index: number, gutter?: MarkerGutter): PMNode {
   const { itemIndent, lineIndent } = item.attrs
   const head = item.firstChild!
   if (item.childCount === 1 && !itemIndent && !lineIndent) {
     if (!gutter) return head
-    if (gutter.oneStep && head.type.name === 'paragraph' && head.content.size)
+    // An empty line in a sequence and the start of a custom count need to
+    // rejoin their neighbours, even after saving. A group without a gutter
+    // keeps that context without moving the text away from its own margin.
+    const keepSequence = list.type.name === 'orderedList' &&
+      (index === 0 ? list.attrs.start > 1 && list.childCount > 1 : !head.content.size)
+    if (gutter.restoreIndent && !keepSequence) return head
+    if (!gutter.restoreIndent && gutter.oneStep && head.type.name === 'paragraph' && head.content.size)
       return head.type.create({ ...head.attrs, indent: Math.max(1, head.attrs.indent) }, head.content, head.marks)
   }
   const content = gutter?.listFormat ? inheritListFormat(item, gutter.listFormat).content : item.content
-  return item.type.schema.nodes.unmarkedItem.create({ itemIndent, lineIndent, markerGutter: gutter?.dimensions }, content)
+  let markerGutter = gutter?.dimensions
+  if (gutter?.restoreIndent) {
+    // The empty head of a block object and the object share a single line.
+    const children = item.childCount > (isMediaHead(item, 1) ? 2 : 1)
+    markerGutter = children ? childMarkerGutter(gutter.dimensions) : undefined
+  }
+  return item.type.schema.nodes.unmarkedItem.create({ itemIndent, lineIndent, markerGutter }, content)
 }
 
 function withMarker(type: NodeType, source: PMNode, content: Fragment, checked?: boolean) {
   const { itemIndent, lineIndent } = source.attrs
   const value = checked ?? source.attrs.taskChecked ?? source.attrs.checked
   const task = type.name === 'taskItem' ? { checked: value ?? false } : { taskChecked: value ?? null }
-  if (type.name === 'listItem' && source.isTextblock && source.attrs.indent === 1) {
-    const head = content.firstChild!
-    content = content.replaceChild(0, head.type.create({ ...head.attrs, indent: 0 }, head.content, head.marks))
-  }
+  // The list visually absorbs the first indent step. Preserve it in the head
+  // so removing the marker after a reload can restore the original margin.
   // A newly marked item regains its list's gutter. Keep a continuation's
   // adjustment on the head using the marker's existing signed line offset.
   if (itemIndent < 0)
@@ -909,7 +935,7 @@ function changeSelectedLists(tr: Transaction, positions: readonly number[], kind
             if (replaceBullets && node.type.name === 'bulletList') {
               if (remove || (item.attrs.taskChecked == null && !preserveBullet)) {
                 const source = node.attrs.listFormat ? inheritListFormat(item, node.attrs.listFormat) : item
-                if (remove) return plain(withoutMarker(source, columns.get(pos)))
+                if (remove) return plain(withoutMarker(source, node, itemIndex, columns.get(pos)))
                 return marked(withMarker(itemType, source, source.content, false), node, pos, itemIndex, requested)
               }
             }
@@ -929,7 +955,7 @@ function changeSelectedLists(tr: Transaction, positions: readonly number[], kind
             const task = withMarker(schema.nodes.taskItem, item, content)
             return marked(task, node, pos, itemIndex, schema.nodes.taskList)
           }
-          if (selected && remove) return plain(withoutMarker(item, columns.get(pos)))
+          if (selected && remove) return plain(withoutMarker(item, node, itemIndex, columns.get(pos)))
           const result = selected && node.type !== requested ? withMarker(itemType, item, item.content) : item
           marked(result, node, pos, itemIndex, selected ? requested : node.type, mayRenumber)
         })
@@ -1037,7 +1063,7 @@ export function changeListInTransaction(
   }
 
   if (remove) {
-    const unmarked = withoutMarker(oldItem, column)
+    const unmarked = withoutMarker(oldItem, container, $from.index(groupDepth), column)
     middle = [unmarked]
     mappedOffset = relative - Number(unmarked.isTextblock)
   } else {
@@ -1083,8 +1109,11 @@ export function changeListInTransaction(
     }
     if (kind === 'orderedList' && !attrs && right?.type === target && right.attrs.start > 1 &&
       (unmarkedDepth || oldItem.attrs.indent > 0)) {
-      // With automatic numbering the successor took the removed item's slot.
-      attrs = { ...right.attrs, start: right.attrs.start - (autoRenumber ? 0 : 1) }
+      // Automatic numbering only closes gaps between peers. A successor
+      // at another visual level kept its ordinal even in the same list.
+      const depth = depthBefore($from, groupDepth) + 1
+      const shifted = autoRenumber && itemMarkerLevel(item, depth) === itemMarkerLevel(right.firstChild!, depth)
+      attrs = { ...right.attrs, start: right.attrs.start - (shifted ? 0 : 1) }
     }
     const nextOrdinal = (attrs?.start ?? 1) + items.length
     // Adding a task between consecutive numbers shifts the old successor by one.
@@ -1127,8 +1156,13 @@ function rebaseItemOffsets(tr: Transaction, start: number, count: number, delta:
   let pos = start
   for (let i = 0; i < count; i++) {
     const item = tr.doc.nodeAt(pos)!
-    const next = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, item.attrs.itemIndent + delta))
+    const balance = item.attrs.itemIndent + delta
+    const next = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, balance))
     if (item.attrs.itemIndent !== next) tr.setNodeAttribute(pos, 'itemIndent', next)
+    // A paragraph may already have been indented when it became a list item.
+    // Its first step is the marker gutter. Only the extra steps can be absorbed.
+    const indent = item.firstChild!.attrs.indent
+    if (balance < 0 && indent > 1) tr.setNodeAttribute(pos + 1, 'indent', Math.max(1, indent + balance))
     pos += item.nodeSize
   }
 }
@@ -1344,13 +1378,14 @@ function indentCellLines(editor: Editor, target: IndentTarget, direction: 1 | -1
 
 export function changeIndent(editor: Editor, direction: 1 | -1, includeDescendants = true, onLimit?: () => void,
   gesture?: OutlineGesture, staged?: IndentTarget): boolean {
+  const folds = selectedFolds((staged ?? editor).state)
   const defaults = () => encodeListFormat(markerKey.getState(editor.state)?.defaults ?? STANDARD_LIST_FORMAT)
   const move = (target: IndentTarget, provisional = false) => {
     // A preview occupies one logical line. A temporary list wrapper can
     // contain the following blocks after Enter splits their original parent.
     const include = provisional || includeDescendants
     const indent = (current: IndentTarget) => indentOutline(current, direction, include,
-      provisional ? { lineCount: 1 } : gesture, defaults, row => changeCurrentIndent(row, direction, include))
+      provisional ? { lineCount: 1 } : gesture, defaults, row => changeCurrentIndent(row, direction, include || !!folds), folds)
     let applied = false
     function dispatch(tr: Transaction) {
       if (direction > 0 && indentExceedsLimit(tr.before, tr.doc)) {
@@ -1358,11 +1393,18 @@ export function changeIndent(editor: Editor, direction: 1 | -1, includeDescendan
         return
       }
       if (!provisional) updateNumbering(editor.state, tr, tr.before)
+      if (folds) keepIndentedFolds(target.state, tr)
       target.view.dispatch(tr)
       applied = true
     }
     indent({ state: target.state, view: { dispatch } })
     return applied
+  }
+  // A closed row represents the whole section. Do not split cell lines,
+  // create a provisional marker or exchange an object selection for a caret.
+  if (folds) {
+    if (!staged && direction > 0 && !foldHeadsFit(editor.view, folds)) return false
+    return move(staged ?? editor)
   }
   // The drag source can be a different line from the live caret. Do not
   // commit a pending marker or create a suggestion during its preview.
@@ -1412,21 +1454,7 @@ function changeCurrentIndent(editor: IndentTarget, direction: 1 | -1, includeDes
     // At the beginning of a list there is no preceding item to own a sublist.
     // Store only this item's additional offset; the list and numbering stay intact.
     if ((direction > 0 && first === 0) || direction < 0) {
-      for (let index = first; index <= last; index++) {
-        const item = list.child(index)
-        const pos = $from.posAtIndex(index, listDepth)
-        const itemIndent = Math.max(
-          0,
-          Math.min(Number.MAX_SAFE_INTEGER, item.attrs.itemIndent + direction),
-        )
-        if (itemIndent !== item.attrs.itemIndent) {
-          tr.setNodeAttribute(pos, 'itemIndent', itemIndent)
-        } else if (direction < 0 && item.firstChild?.attrs.indent > 1) {
-          // Existing paragraphs can carry their own indent into the list.
-          // One step is already occupied by the marker gutter.
-          tr.setNodeAttribute(pos + 1, 'indent', item.firstChild!.attrs.indent - 1)
-        }
-      }
+      rebaseItemOffsets(tr, $from.posAtIndex(first, listDepth), last - first + 1, direction)
       if (tr.docChanged) {
         if (state.storedMarks) tr.setStoredMarks(state.storedMarks)
         view.dispatch(closeHistory(tr).scrollIntoView())
@@ -1472,7 +1500,8 @@ function changeCurrentIndent(editor: IndentTarget, direction: 1 | -1, includeDes
       view.dispatch(closeHistory(tr).scrollIntoView())
       return true
     }
-    if (direction < 0 && node.attrs.markerGutter) {
+    if (direction < 0 && node.attrs.markerGutter &&
+        (!hasChildGutter(node.attrs.markerGutter) || node.firstChild!.attrs.indent)) {
       const pos = $from.before(group)
       const head = node.firstChild!
       if (head.attrs.indent > 1) {
@@ -1604,7 +1633,9 @@ function removeLineBlock(tr: Transaction, $line: ResolvedPos, state: EditorState
   return $line.before(depth)
 }
 
-function pullMarkedLine(editor: Editor, cursor: ResolvedPos, lower: ResolvedPos, lowerStartsBlank: boolean): boolean {
+function pullFollowingLine(editor: Editor, cursor: ResolvedPos, lower: ResolvedPos, lowerStartsBlank: boolean): boolean {
+  const marked = listKindAt(lower)
+  if (!marked && cursor.parent.type.name !== 'heading' && lower.parent.type.name !== 'heading') return false
   // A trailing Shift+Enter or literal newline leaves an empty editing line
   // even when this paragraph also contains earlier text.
   const before = cursor.nodeBefore
@@ -1614,10 +1645,11 @@ function pullMarkedLine(editor: Editor, cursor: ResolvedPos, lower: ResolvedPos,
   const { state, view } = editor
   const tr = state.tr
   const suggestion = pending.getState(state)
-  if (before && !breakSize) {
+  if (!marked || (before && !breakSize)) {
     if (lowerStartsBlank) return false
-    // Join the text only. Removing its former item separately keeps children
-    // at their original columns even when the two items have different parents.
+    // As for Backspace at the margin, append only inline content. A generic
+    // join may keep the lower heading as a second block in the upper item.
+    // Removing its former wrapper separately keeps children at their columns.
     removeLineBlock(tr, lower, state)
     tr.insert(cursor.pos, lower.parent.content)
     tr.setSelection(TextSelection.create(tr.doc, cursor.pos))
@@ -1657,12 +1689,40 @@ function pullMarkedLine(editor: Editor, cursor: ResolvedPos, lower: ResolvedPos,
 
 // A native text deletion can leave empty list heads. Build the same edit
 // for cut, Delete and Backspace, without dispatching before clipboard copy.
-export function selectedListLineDeletion(editor: Editor): Transaction | undefined {
+export function selectedLineDeletion(editor: Editor): Transaction | undefined {
   const { state } = editor
-  const { selection } = state
-  if (!(selection instanceof TextSelection) || pickedLinePositions(state).length) return
+  return selectedListLineDeletion(editor) ??
+    (revealedFoldSelections.has(state.selection) ? deleteFoldBlocks(state.tr) : undefined)
+}
+
+// Build the edit against the complete ranges without changing the visible
+// selection. The clipboard and the undo bookmark both need the original.
+export function foldedCut(editor: Editor): Transaction | null | undefined {
+  const { state } = editor
+  const target = protectedSelection(state)
+  if (!target) return
+  const { selection } = target
+  const tr = closeHistory(state.tr)
+  if (selection instanceof AllSelection) return tr.deleteSelection().scrollIntoView()
+  if (pickedLinePositions({ selection }).length) return null
+  // Work backwards so removing a later section does not shift an earlier one.
+  const spans = selection instanceof DisjointTextSelection ? selection.spans.toReversed() : [null]
+  for (const span of spans) {
+    const range = span ? textSelectionForSpan(tr.doc, span) : selection
+    tr.setSelection(range)
+    const start = tr.steps.length
+    if (!selectedListLineDeletion(editor, tr) && !deleteFoldBlocks(tr)) tr.deleteSelection()
+    if (tr.steps.length === start) return null
+  }
+  return tr.scrollIntoView()
+}
+
+function selectedListLineDeletion(editor: Editor, cut?: Transaction): Transaction | undefined {
+  const { state } = editor
+  const { selection } = cut ?? state
+  if (!(selection instanceof TextSelection) || pickedLinePositions({ selection }).length) return
   const { $from, $to } = selection
-  if ($from.sameParent($to) ||
+  if (($from.sameParent($to) && !(cut && pickedLinePositions(state).length)) ||
       [$from, $to].some(pos => pos.parentOffset > 0 && pos.parentOffset < pos.parent.content.size)) return
   const depth = outlineScope($from)
   if (outlineScope($to) !== depth || $to.start(depth) !== $from.start(depth)) return
@@ -1674,7 +1734,8 @@ export function selectedListLineDeletion(editor: Editor): Transaction | undefine
   const start = a + Number($from.parentOffset > 0)
   const last = b - Number(!$to.parent.content.size)
   const selected = lines.slice(start, last + 1)
-  if (!selected.some(line => line.list) || selected.some(line => line.headCount > 1 || line.quotes.length ||
+  if (!cut && !revealedFoldSelections.has(selection) && !selected.some(line => line.list)) return
+  if (selected.some(line => line.headCount > 1 || line.quotes.length ||
     !['paragraph', 'heading'].includes((line.headCount ? line.node.firstChild! : line.node).type.name))) return
 
   // At the first text offset the user may have left the number, the
@@ -1697,8 +1758,10 @@ export function selectedListLineDeletion(editor: Editor): Transaction | undefine
     if (owner) owner.children.push(line)
     else roots.push(line)
   }
-  const tr = state.tr
-  const defaults = getListFormat(editor, state.doc.resolve(0))
+  const tr = cut ?? state.tr
+  const before = tr.doc
+  const step = tr.steps.length
+  const defaults = getListFormat(editor, before.resolve(0))
   const end = $to.posAtIndex(outline.end, depth)
   if (!roots.length && !outline.first && outline.end === outline.container.childCount) {
     // Even an empty note (or table cell) needs a text insertion point.
@@ -1711,12 +1774,12 @@ export function selectedListLineDeletion(editor: Editor): Transaction | undefine
     if (parts?.task) tr.setNodeAttribute(tr.selection.$from.before(-1), 'taskChecked', null)
   } else {
     const following = lines[last + 1]
-    const next = following ? absolutePosition(following, outline.start) : tr.mapping.map(end)
+    const next = following ? absolutePosition(following, outline.start) : tr.mapping.slice(step).map(end)
     const forward = first === a && (following || outline.end < outline.container.childCount)
     tr.setSelection(Selection.near(tr.doc.resolve(next), forward ? 1 : -1))
   }
   const removed = lines.slice(first, last + 1)
-  updateNumbering(state, tr, state.doc, removed.filter(line => line.list).map(line => line.pos + 1))
+  updateNumbering(state, tr, before, removed.filter(line => line.list).map(line => line.pos + 1))
   if (keepTask && parts?.marker && kind && !toggleSingleMarker(state, tr, kind)) return
   return closeHistory(tr).scrollIntoView()
 }
@@ -1754,7 +1817,7 @@ function deleteAtLineEnd(editor: Editor): boolean {
     const line = state.doc.resolve(pos + 1)
     const br = inlineLineBreaks(line.parent).next().value
     const startsBlank = !line.parent.textBetween(0, br?.offset ?? line.parent.content.size, '', '\ufffc').trim()
-    if (listKindAt(line) && pullMarkedLine(editor, cursor, line, startsBlank)) return true
+    if (pullFollowingLine(editor, cursor, line, startsBlank)) return true
     if (!startsBlank || (line.index(-1) === 0 && isMovableHead(line.node(-1), 1))) return false
     if (br) tr.delete(line.pos, line.pos + br.offset + br.width)
     else removeLineBlock(tr, line, state)
@@ -1897,7 +1960,7 @@ export function moveLine(editor: Editor, direction: -1 | 1, gesture?: OutlineGes
   if (cells && !wholeTableSelected(state)) return false
   const table = cells && currentTable(state)
   if (table) tr.setSelection(NodeSelection.create(tr.doc, table.pos))
-  const crossed = moveAcrossOutline(tr, direction,
+  const crossed = moveAcrossOutline(state, tr, direction,
     () => encodeListFormat(markerKey.getState(editor.state)?.defaults ?? STANDARD_LIST_FORMAT), gesture)
   if (!(crossed ?? swapSiblingLines(tr, direction))) return false
   if (cells && table) {
@@ -1909,19 +1972,40 @@ export function moveLine(editor: Editor, direction: -1 | 1, gesture?: OutlineGes
   return true
 }
 
-// Size the gutter in em so it scales with the page font and zoom. Use the
-// same metrics for each marker and reserve enough room for the widest one.
+// Heading sizes relative to the page font in app.css (including Chromium's
+// h4–h6). Only the leading block determines the typography of its marker.
+const headingSizes = [1, 2.25, 1.42, 1.22, 1, .83, .67]
+function markerHeading(item: PMNode): number {
+  return item.firstChild?.type.name === 'heading' ? item.firstChild.attrs.level : 0
+}
+
+function markerWidth(list: PMNode, item: PMNode, label: string, pageFont = 'Inter') {
+  const level = markerHeading(item)
+  const font = level && list.type.name === 'orderedList' ? '620 100px ' + pageFont + ', Inter, sans-serif' : undefined
+  // Canvas uses proportional digits. Reserve the full tabular advance for
+  // narrow digits too, especially for large chapter numbers such as 111.
+  const text = font ? label.replace(/[0-9]/g, '0') : label
+  return Number((measureMarker(text, font) * headingSizes[level]).toFixed(3))
+}
+
+// Only align an object that occupies the line on its own. DOM selectors
+// alone cannot distinguish an image from an image next to a text node.
+function singleInlineObject(head: PMNode) {
+  return head.childCount === 1 && (head.firstChild!.type.name === 'image' || head.firstChild!.type.name === 'inlineMath')
+}
+
 const markerWidths = new Map<string, number>()
-function measureMarker(label: string) {
-  const cached = markerWidths.get(label)
+function measureMarker(label: string, font = '600 100px "Folio Bullets", Inter, sans-serif') {
+  const key = font + '\n' + label
+  const cached = markerWidths.get(key)
   if (cached !== undefined) return cached
   const context = typeof OffscreenCanvas === 'function'
     ? markerMeasureContext ??= new OffscreenCanvas(1, 1).getContext('2d')
     : null
-  if (context) context.font = '600 100px "Folio Bullets", Inter, sans-serif'
+  if (context) context.font = font
   const width = context ? Math.ceil(context.measureText(label).width + 4) / 100 : label.length * 0.62
   if (markerWidths.size >= 4096) markerWidths.clear()
-  markerWidths.set(label, width)
+  markerWidths.set(key, width)
   return width
 }
 let markerMeasureContext: OffscreenCanvasRenderingContext2D | null = null
@@ -1969,7 +2053,7 @@ function crossedGutterWidth(columns: readonly GutterColumn[], from: number, to: 
   return extra.length ? 'calc(' + extra.join(' + ') + ')' : '0px'
 }
 
-export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'measure', byLevel = true) {
+export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'measure', byLevel = true, pageFont?: string) {
   const result: Decoration[] = []
   function visit(node: PMNode, start: number, depth: number, inherited: ListFormat, columns: readonly GutterColumn[],
     parentLineIndent = 0, parentOverhang = '0px', cell?: CellIndent) {
@@ -1992,15 +2076,20 @@ export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'm
           style: '--folio-head-marker-space: calc(' + space.widthEm + ' * var(--page-size, 1em) + ' + space.gapCm + 'cm)',
         }))
       const gutter = decodeMarkerGutter(child.attrs.markerGutter)
+      let continuationSpace: string | undefined
       if (gutter) {
         const width = gutterWidth(gutter.widthEm, gutter.gapCm)
+        const extra = Math.max(0, child.firstChild!.attrs.indent - 1)
         childColumns = [...childColumns, { level: Math.min(depth, childBase) + 1, width }]
-        result.push(Decoration.node(pos, pos + child.nodeSize, {
-          style: '--folio-saved-gutter: ' + width
-            + '; --folio-item-indent: ' + Math.max(0, child.firstChild!.attrs.indent - 1),
-        }))
+        if (hasChildGutter(child.attrs.markerGutter)) {
+          continuationSpace = 'calc(' + width + ' + ' + extra + ' * var(--folio-line-step))'
+        } else {
+          result.push(Decoration.node(pos, pos + child.nodeSize, {
+            style: '--folio-saved-gutter: ' + width + '; --folio-item-indent: ' + extra,
+          }))
+        }
       }
-      if (index > 0 && parentLineIndent && !child.isInline && !isMediaHead(node, index)) {
+      if (index > 0 && (parentLineIndent || parentOverhang !== '0px') && !child.isInline && !isMediaHead(node, index)) {
         result.push(
           Decoration.node(pos, pos + child.nodeSize, {
             'data-line-continuation': '',
@@ -2046,7 +2135,7 @@ export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'm
       const base = raw ? headBase(child, depth) : 0
       const lineIndent = Math.max(-base, raw)
       const overhang = child.type.name === 'unmarkedItem' && lineIndent < 0
-        ? crossedGutterWidth(childColumns, base, base + lineIndent) : '0px'
+        ? crossedGutterWidth(continuationSpace ? columns : childColumns, base, base + lineIndent) : '0px'
       if (raw) {
         result.push(
           Decoration.node(pos, pos + child.nodeSize, {
@@ -2062,11 +2151,19 @@ export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'm
         )
       }
       if (measuredList) {
+        const heading = markerHeading(child)
+        if (heading) result.push(Decoration.node(pos, pos + child.nodeSize, {
+          'data-marker-heading': String(heading),
+          style: '--folio-marker-size: ' + headingSizes[heading] + 'em',
+        }))
+        if (singleInlineObject(child.firstChild!)) result.push(Decoration.node(pos + 1, pos + 1 + child.firstChild!.nodeSize, {
+          'data-marker-object': '',
+        }))
         if (typeof child.attrs.taskChecked === 'boolean')
           result.push(...listTaskCheckbox(pos, child, editorId), taskMarkerGap(pos + child.nodeSize - 1, toggleSingleMarker))
         const level = byLevel ? Math.max(0, depth - 1 + local + lineIndent) : 0
         const label = markerLabel(node, index, level, inherited)
-        const width = measureMarker(label)
+        const width = markerWidth(node, child, label, pageFont)
         // For long labels put the full marker above the item. A large start
         // spelled out in words should never consume the entire writing area.
         const long = width > MAX_INLINE_MARKER_EM
@@ -2091,7 +2188,8 @@ export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'm
         ? { base: depth, levels: 0, markerEm: 0, align: child.attrs.align } : cell
       const outerList: CellIndent['list'] = cell && list && !cell.list ? {} : undefined
       if (cell && outerList) cell.list = outerList
-      visit(child, pos + 1, depth + Number(list) + local, format, childColumns, lineIndent, overhang, inner)
+      const continuation = continuationSpace ? 'calc(' + continuationSpace + ' + ' + overhang + ')' : overhang
+      visit(child, pos + 1, depth + Number(list) + local, format, childColumns, lineIndent, continuation, inner)
       if (cell && outerList) {
         result.push(Decoration.node(pos, pos + child.nodeSize, {
           'data-cell-list-align': outerList.align ?? cell.align ?? 'left',
@@ -2120,6 +2218,7 @@ export function listDecorations(doc: PMNode, defaults: ListFormat, editorId = 'm
 
 interface MarkerState {
   defaults: ListFormat
+  pageFont?: string
   decorations: DecorationSet
   autoRenumberFollowing?: () => boolean
   listMarkersByLevel?: () => boolean
@@ -2135,7 +2234,9 @@ export function listMarkersByLevel(state: EditorState): boolean {
 }
 
 export const ListEditing = Extension.create<{
+  leadingSpacePreferences?: () => LeadingSpacePreferences | undefined
   listFormat?: () => ListFormat
+  pageFont?: () => string
   includeListDescendants?: () => boolean
   autoRenumberFollowing?: () => boolean
   listMarkersByLevel?: () => boolean
@@ -2230,14 +2331,16 @@ export const ListEditing = Extension.create<{
   },
   addProseMirrorPlugins() {
     const defaults = () => this.options.listFormat?.() ?? STANDARD_LIST_FORMAT
-    const { autoRenumberFollowing, listMarkersByLevel: byLevel } = this.options
+    const { autoRenumberFollowing, listMarkersByLevel: byLevel, pageFont: currentFont } = this.options
     const editorId = this.editor.instanceId
     function markers(doc: PMNode): MarkerState {
       const format = defaults()
-      return { defaults: format, decorations: listDecorations(doc, format, editorId, byLevel?.() ?? true),
+      const pageFont = currentFont?.()
+      return { defaults: format, pageFont, decorations: listDecorations(doc, format, editorId, byLevel?.() ?? true, pageFont),
         autoRenumberFollowing, listMarkersByLevel: byLevel }
     }
     return [
+      leadingSpaces(() => this.editor.options.editable ? this.options.leadingSpacePreferences?.() : undefined),
       outlineClipboard(this.editor, ($pos) => {
         const item = $pos.node(-1)
         const format = listFormatAt($pos, defaults())
@@ -2260,9 +2363,11 @@ export const ListEditing = Extension.create<{
               if (!$from.parent.inlineContent || !$from.sameParent(before.resolve(step.to))) return false
               // Filling or clearing the required head changes the layout of
               // both that paragraph and its following block object.
-              if ($from.depth < 2 || $from.index(-1) !== 0 || $from.node(-1).childCount < 2) return true
+              if ($from.depth < 2 || $from.index(-1) !== 0) return true
               const after = tr.docs[index + 1] ?? tr.doc
-              return isMediaHead($from.node(-1), 1) === isMediaHead(after.resolve(step.from).node(-1), 1)
+              const $after = after.resolve(step.from)
+              return singleInlineObject($from.parent) === singleInlineObject($after.parent)
+                && isMediaHead($from.node(-1), 1) === isMediaHead($after.node(-1), 1)
             })
             return canMapMarkers
               ? { ...existing, decorations: existing.decorations.map(tr.mapping, tr.doc) }
@@ -2271,14 +2376,6 @@ export const ListEditing = Extension.create<{
         },
         props: {
           decorations: (state) => markerKey.getState(state)?.decorations,
-          handleTextInput(view, from, _to, text) {
-            if (!/^[ \u00a0]+$/.test(text)) return false
-            const pos = view.state.doc.resolve(from)
-            const item = itemDepthAt(pos)
-            return (
-              item > 0 && pos.depth === item + 1 && pos.index(item) === 0 && pos.parentOffset === 0
-            )
-          },
           handleKeyDown: (view, event) => {
             if (enterTaskMarkerGap(view, event)) return true
             if (
@@ -2292,7 +2389,7 @@ export const ListEditing = Extension.create<{
               return false
             if (!view.state.selection.empty) {
               if (event.key === 'Enter') return false
-              const tr = selectedListLineDeletion(this.editor)
+              const tr = selectedLineDeletion(this.editor)
               if (!tr) return false
               view.dispatch(tr)
               return true

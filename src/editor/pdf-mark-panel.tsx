@@ -30,7 +30,7 @@ export type PanelState =
   | { type: 'marks' | 'links'; filter?: string }
   | { type: 'delete'; marks: ReadingMark[]; rows: LibraryOccurrence[]; fromLink: boolean }
   | { type: 'comment'; mark: ReadingMark; fresh?: boolean; rename?: boolean }
-  | { type: 'target'; send?: ReadingMark[]; move?: LibraryOccurrence[]; enable?: boolean }
+  | { type: 'target'; send?: ReadingMark[]; move?: LibraryOccurrence[]; enable?: boolean; firstHighlight?: string }
   | { type: 'settings' }
 export interface PdfPanelProps {
   panel: PanelState
@@ -44,6 +44,7 @@ export interface PdfPanelProps {
   selected: Set<string>
   show(panel?: PanelState): void
   go(mark: ReadingMark): void
+  follow(row: LibraryOccurrence): void
   select(marks: ReadingMark[]): void
   comment(mark: ReadingMark, next: ReadingMark, fresh: boolean): void
   remove(marks: ReadingMark[], rows: LibraryOccurrence[]): void
@@ -164,7 +165,13 @@ function Targets({
 }: PdfPanelProps & { panel: Extract<PanelState, { type: 'target' }> }) {
   const workspace = pdfWorkspace()!
   const moving = !!panel.move
-  const [dest, setDest] = useState<PdfPosition[]>(moving ? [] : config.targets)
+  const current = workspace.current()
+  const [dest, setDest] = useState<PdfPosition[]>(() => {
+    if (moving) return []
+    if (!panel.send && !config.copy && !config.targets.length && current &&
+        !workspace.preferences()?.readOnlyPageIds.includes(current)) return [{ pageId: current, at: 'end' }]
+    return config.targets
+  })
   const [copy, setCopy] = useState(!moving && config.copy)
   const [format, setFormat] = useState(config.format)
   const [color, setColor] = useState(config.color)
@@ -174,7 +181,6 @@ function Targets({
   const [busy, setBusy] = useState(false)
   const tree = workspace.pages()
   const labels = new Map(tree.map((item) => [item.id, item]))
-  const current = workspace.current()
   const titles = (id: string) => {
     const names: string[] = []
     let item = labels.get(id)
@@ -384,7 +390,7 @@ function List(props: PdfPanelProps) {
     return (
       <div key={row.pageId + '-' + row.from} className="pdf-row pdf-citing">
         <Detail label={row.sourcePath}>
-          <button className="pdf-jump" onClick={() => pdfWorkspace()?.follow(row)}>
+          <button className="pdf-jump" onClick={() => props.follow(row)}>
             {row.sourcePath}
           </button>
           <div>
@@ -558,7 +564,7 @@ export function PdfPanel(props: PdfPanelProps) {
         {panel.type === 'comment' ? (
           <Editor {...props} panel={panel} key={panel.mark.id} />
         ) : panel.type === 'target' ? (
-          <Targets {...props} panel={panel} />
+          <Targets {...props} panel={panel} key={panel.move ? 'move' : panel.send ? 'send' : 'configure'} />
         ) : panel.type === 'delete' ? (
           <Delete {...props} panel={panel} />
         ) : panel.type === 'settings' ? (

@@ -7,7 +7,7 @@ import { cellAround, CellSelection } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
 import { BULLET_STYLES, isNumberStyle, plainMarker } from '../shared/list-format'
 import { depthBefore, headBase, isList, isMovableHead, lineDepth, MAX_INDENT_LEVEL, outlineDepthBounds } from './list-depth'
-import { continueNumberingAfterInsertion, selectedListLineDeletion } from './lists'
+import { continueNumberingAfterInsertion, foldedCut, numberPastedItems, selectedLineDeletion } from './lists'
 import { parseOrdinalInput } from './number-marker'
 import { inheritListFormat, relocate } from './relocate-outline'
 import { beginOutlinePaste, pending } from './pending-list'
@@ -21,7 +21,10 @@ import { handleRequestedPaste, pasteRequest } from './paste-request'
 import { BlockTextSpan, selectedMarkerParts, textSelectionForSpan } from './marker-text-selection'
 import { taskCheckboxBefore, taskReplacesMarker } from './list-task-checkbox'
 import { clipboardIndentOverride, type ClipboardIndentChoice } from './clipboard-indent'
+import { copiedRun, listRun, outlineHints, outlineSerializer, restoreAutomaticMarkers } from './clipboard-markers'
 import { deleteMarkerParts } from './delete-marker-parts'
+import { completeFoldSelection } from './fold-selection'
+import { includesFold, pasteClipboardFolds, recordCutFolds, writeClipboardFolds } from './clipboard-folds'
 
 const isItem = (node: PMNode) => ['listItem', 'taskItem', 'unmarkedItem'].includes(node.type.name)
 const isLine = (node: PMNode) => node.type.name === 'paragraph' || node.type.name === 'heading'
@@ -44,11 +47,6 @@ class ContextSlice extends Slice {
     super(slice.content, slice.openStart, slice.openEnd)
   }
 }
-function listRun(list: PMNode, index: number, items: readonly PMNode[]) {
-  const attrs = list.type.name === 'orderedList' ? { ...list.attrs, start: list.attrs.start + index } : list.attrs
-  return list.type.create(attrs, items)
-}
-
 function sameLogicalLine(end: ResolvedPos, start: ResolvedPos) {
   if (!end.sameParent(start) || !end.parent.isTextblock) return false
   const gap = end.parent.cut(end.parentOffset, start.parentOffset)
@@ -144,7 +142,7 @@ function copyOutline(slice: Slice, selection: Selection, view: EditorView, style
       // that are wholly selected still borrow their column from the source.
       const { taskList, taskItem } = doc.type.schema.nodes
       const attrs = { ...owner.attrs, itemIndent: 0, lineIndent: 0, markerGutter: null, headMarkerSpace: null }
-      const node = flags.marker ? listRun($edge.node(-2), $edge.index(-2),
+      const node = flags.marker ? copiedRun($edge.node(-2), $edge.index(-2),
         [owner.type.create({ ...attrs, markerStyle: styleAt($edge), taskChecked: null }, head)]) :
         taskList.create(null, taskItem.create({ ...attrs, checked: owner.attrs.taskChecked }, head))
       return { node, text: plainRow(view, selection, doc.resolve(pos), head).text, level: 0 }
@@ -212,7 +210,7 @@ function copyOutline(slice: Slice, selection: Selection, view: EditorView, style
       let run: PMNode[] = []
       let start = 0
       function flush() {
-        if (run.length) parts.push({ node: listRun(node, start, run), pos })
+        if (run.length) parts.push({ node: copiedRun(node, start, run), pos })
         run = []
       }
       node.forEach((item, offset, index) => {
@@ -347,6 +345,7 @@ export function cellBlocksClipboard(view: EditorView, selection: Selection, cell
 }
 
 export function contextClipboardContent(view: EditorView, selection: Selection = view.state.selection, indent?: ClipboardIndentChoice) {
+  selection = completeFoldSelection(view.state, selection, true)
   const { $from } = selection
   const target = cellCopyTarget(selection)
   if (target) return cellBlocksClipboard(view, selection, [target])
@@ -384,6 +383,7 @@ export function contextClipboardContent(view: EditorView, selection: Selection =
   }
   const { dom, text, slice: serialized } = view.serializeForClipboard(
     new ContextSlice(slice, selection, rows.blocks.size ? rows : undefined, indent))
+  writeClipboardFolds(view.state, selection, dom, serialized)
   const html = dom.innerHTML
   if (plain.length) return { html, text: plainRowsText(plain, plain.length === 1 ? 0 : undefined) }
   if (serialized instanceof OutlineSlice) return { html, text: serialized.plainText }
@@ -494,11 +494,13 @@ function writeClipboardSelection(view: EditorView, data: DataTransfer) {
 export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (pos: ResolvedPos) => string) {
   return new Plugin({
     props: {
+      clipboardSerializer: outlineSerializer(editor.schema),
       handleDOMEvents: {
         copy(view, event) {
           const selection = view.state.selection
           if (!event.clipboardData || (!pickedLinePositions(view.state).length &&
-              !(selection.empty && selection.$from.parent.isTextblock))) return false
+              !(selection.empty && selection.$from.parent.isTextblock) &&
+              completeFoldSelection(view.state) === selection && !includesFold(view.state, selection))) return false
           if (cellCopyTarget(selection)?.empty) return true
           writeClipboardSelection(view, event.clipboardData)
           event.preventDefault()
@@ -507,8 +509,18 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
         cut(view, event) {
           if (!event.clipboardData || !view.editable) return false
           const { selection } = view.state
+          const cut = foldedCut(editor)
+          if (cut !== undefined) {
+            event.preventDefault()
+            if (cut) {
+              writeClipboardSelection(view, event.clipboardData)
+              recordCutFolds(view.state, completeFoldSelection(view.state), cut)
+              view.dispatch(cut.setMeta('uiEvent', 'cut'))
+            }
+            return true
+          }
           if (!selection.$from.sameParent(selection.$to)) {
-            const tr = selectedListLineDeletion(editor)
+            const tr = selectedLineDeletion(editor)
             if (!tr) return false
             writeClipboardSelection(view, event.clipboardData)
             event.preventDefault()
@@ -526,10 +538,18 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
         },
       },
       transformCopied(slice, view) {
-        if (!(slice instanceof ContextSlice)) return copyOutline(slice, view.state.selection, view, styleAt)
+        if (!(slice instanceof ContextSlice)) {
+          const { selection } = view.state
+          const full = completeFoldSelection(view.state)
+          if (full !== selection && slice.eq(selection.content())) return copyOutline(full.content(), full, view, styleAt)
+          return copyOutline(slice, selection, view, styleAt)
+        }
         const selection = slice.source
+        // A folded section can end after a table, card or empty heading.
+        // It still needs the same marker metadata as an ordinary text range.
         if (!slice.rows && !(selection instanceof TextSelection || selection instanceof AllSelection ||
-            selection instanceof DisjointTextSelection || selection instanceof MediaRangeSelection && cellAround(selection.$from))) return slice
+            selection instanceof DisjointTextSelection || selection instanceof MediaRangeSelection &&
+            (cellAround(selection.$from) || includesFold(view.state, selection)))) return slice
         return copyOutline(slice, selection, view, styleAt, slice.rows, slice.indent)
       },
       clipboardTextSerializer: slice => slice instanceof OutlineSlice ? slice.plainText : '',
@@ -542,18 +562,24 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
         if (!slice.content.size) return false
         const suggestion = pending.getState(view.state)
         const first = slice.content.firstChild!
-        const options = pasteRequest(event)?.options
-        const internal = /\bdata-pm-slice\s*=/i.test(event.clipboardData?.getData('text/html') ?? '')
+        const request = pasteRequest(event)
+        const options = request?.options
+        const html = event.clipboardData?.getData('text/html') ?? ''
+        const internal = /\bdata-pm-slice\s*=/i.test(html)
+        const hints = internal ? outlineHints(html) : undefined
+        const automatic = internal && (!request || request.automatic) && view.state.selection.empty &&
+          !view.state.selection.$from.parent.content.size
         const keepColumn = !options?.adapt && (internal || options?.indent === false)
-        const copiedBlocks = internal && slice.content.childCount > 1 && slice.content.content.some(isLine) &&
+        // One quote or list can contain an entire folded outline.
+        const foldedBlocks = hints?.folds && slice.content.content.some(node => node.type.name !== 'paragraph' || node.attrs.foldGroup)
+        const copiedBlocks = internal && (foldedBlocks || slice.content.childCount > 1 && slice.content.content.some(isLine)) &&
           slice.content.content.every(node => node.isBlock && node.type.validContent(node.content))
         const replacesMarker = suggestion && !view.state.selection.$from.parentOffset && isList(first.type.name)
         if (!replacesMarker && (slice.openStart || slice.openEnd)) {
           // Preserve the inline join for partial prose pasted between words.
-          // On an empty line the original zero indent is meaningful too.
           const { $from, $to } = view.state.selection
           const wholeLine = $from.sameParent($to) && !$from.parentOffset && $to.parentOffset === $to.parent.content.size
-          if (!wholeLine || !copiedBlocks)
+          if ((!wholeLine && !foldedBlocks) || !copiedBlocks)
             return pasteProse(editor, view, event, slice)
         }
         let outline = copiedBlocks || slice.content.childCount > 1 && slice.content.content.every(isLine)
@@ -592,8 +618,12 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
         // than the available levels, retain its structure at the nearest margin.
         const minimum = -leftRoom
         const maximum = MAX_INDENT_LEVEL - deepest
-        const delta = keepColumn ? 0 : Math.max(minimum, Math.min(target - firstTextLevel, maximum))
-        const inserted = slice.content.content.map(node => relocate(node, 0, containing, delta, node.type.name !== 'horizontalRule'))
+        // The destination marker's gutter is already part of the copied list.
+        const delta = automatic ? Math.max(0, Math.min(target - Number(marked), maximum))
+          : keepColumn ? 0 : Math.max(minimum, Math.min(target - firstTextLevel, maximum))
+        const restored = automatic && restoreAutomaticMarkers(slice.content, hints?.markers)
+        const content = restored ? restored.content : slice.content
+        const inserted = content.content.map(node => relocate(node, 0, containing, delta, node.type.name !== 'horizontalRule'))
         const prefix = line.cut(0, $from.parentOffset)
         let suffix = line.cut($from.parentOffset)
         // A single pasted item replaces the provisional marker in place.
@@ -622,9 +652,11 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
         const attachTail = !prefix.content.size && !suffix.content.size && tail.length > 0
         if (attachTail && isLine(inserted.at(-1)!))
           inserted[inserted.length - 1] = tr.doc.type.schema.nodes.unmarkedItem.create(null, inserted.at(-1)!)
-        const throughPaste = Fragment.from([...before, ...inserted])
-        tr.replaceWith(start, start + original.nodeSize, throughPaste.append(Fragment.from(after)))
-        const end = start + throughPaste.size
+        const left = Fragment.from(before), pasted = Fragment.from(inserted)
+        tr.replaceWith(start, start + original.nodeSize, left.append(pasted).append(Fragment.from(after)))
+        const insertedFrom = start + left.size
+        const end = insertedFrom + pasted.size
+        let insertedTo = end
         tr.setSelection(Selection.near(tr.doc.resolve(end), -1))
         if (joinedSize) tr.setSelection(TextSelection.create(tr.doc, tr.selection.head - joinedSize))
         if (attachTail) {
@@ -632,6 +664,7 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
           // the caret. They keep their old columns and stay outside the paste.
           const last = inserted.at(-1)!
           const tailAt = end - (isList(last.type.name) ? 2 : Number(isItem(last)))
+          insertedTo = tailAt
           const $tail = tr.doc.resolve(tailAt)
           const oldBase = depthBefore($from, $from.depth)
           const newBase = depthBefore($tail, $tail.depth + 1)
@@ -640,7 +673,15 @@ export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (po
           tr.insert(tailAt, tail.map(node => relocate(formatChanged ? inheritListFormat(node, oldFormat) : node,
             oldBase, newBase, 0, true)))
         }
-        if (singleItem) continueNumberingAfterInsertion(editor, tr, tr.selection.$from.before())
+        const numbering = tr.steps.length
+        if (restored && restored.automaticNumber) {
+          const slot = marked && original.type.name === 'orderedList' ? { level: target, occupied: !replacesMarker } : undefined
+          numberPastedItems(view.state, tr, end, restored.automaticNumber, slot)
+        } else if (singleItem) continueNumberingAfterInsertion(editor, tr, tr.selection.$from.before())
+        if (hints?.folds) {
+          const mapping = tr.mapping.slice(numbering)
+          pasteClipboardFolds(tr, mapping.map(insertedFrom), mapping.map(insertedTo, -1), hints.folds)
+        }
         view.dispatch(closeHistory(tr).setMeta('paste', true).setMeta('uiEvent', 'paste').scrollIntoView())
         return true
       },

@@ -55,7 +55,7 @@ export class DisjointTextSelection extends Selection {
   eq(other: Selection) {
     return other instanceof DisjointTextSelection && this.anchor === other.anchor && this.head === other.head &&
       this.spans.length === other.spans.length && this.spans.every((s, i) =>
-        s.from === other.spans[i].from && s.to === other.spans[i].to && s.wholeBlock === other.spans[i].wholeBlock &&
+        s.from === other.spans[i].from && s.to === other.spans[i].to && !!s.wholeBlock === !!other.spans[i].wholeBlock &&
         sameMarkerParts(s.fromParts, other.spans[i].fromParts) && sameMarkerParts(s.toParts, other.spans[i].toParts))
   }
 

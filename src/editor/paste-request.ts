@@ -10,7 +10,7 @@ import { relocate } from './relocate-outline'
 
 type Notify = (error: unknown) => void
 type NativePaste = () => Promise<void>
-export type PasteRequest = { options: PasteOptions; notify: Notify; transformed?: boolean }
+export type PasteRequest = { options: PasteOptions; notify: Notify; automatic?: boolean; transformed?: boolean }
 const requests = new WeakMap<ClipboardEvent, PasteRequest>()
 const waiting = new WeakSet<Document>()
 const nothing = t('Não há conteúdo para colar com essas opções.')
@@ -65,10 +65,16 @@ export function capturePaste(view: EditorView, paste: NativePaste, notify: Notif
   })
 }
 
-export function requestPaste(view: EditorView, options: PasteOptions, paste: NativePaste, notify: Notify,
+export function requestPaste(view: EditorView, options: PasteOptions | undefined, paste: NativePaste, notify: Notify,
   matches?: (data: DataTransfer) => boolean) {
   nextPaste(view, paste, notify, (event, data) => {
     if (matches && !matches(data)) throw Error(t('A área de transferência mudou. Abra as opções de colagem novamente.'))
+    if (!options) {
+      // The main Paste command follows Ctrl+V but still requests rich HTML
+      // when Shift+F10 opened the menu. The submenu is always explicit.
+      requests.set(event, { options: defaultPasteOptions, automatic: true, notify })
+      return
+    }
     if (options.subtopic && (!(view.state.selection instanceof TextSelection) || !view.state.selection.empty))
       throw Error(t('Posicione o cursor na linha que receberá o subtópico.'))
     // A request belongs to this event only. Ordinary Ctrl+V and the default

@@ -1,9 +1,9 @@
 import { t } from '../i18n'
 import { editorBindings, keyboardAction } from './shortcut-map'
 import { Extension } from '@tiptap/core'
-import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
+import { DOMSerializer, type Node as PMNode, type Slice } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
-import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { __pastedCells, CellSelection, findTable, isInTable, selectedRect } from '@tiptap/pm/tables'
 import { insertPastedCells, tablePasteFits } from './tables'
@@ -11,12 +11,15 @@ import { imageFromWeb, importedFilesSlice, mediaInput, type MediaInputOptions, t
 import { structuredTextSlice } from './clipboard-structured-text'
 import { resolvePastedFootnotes } from './footnote-reference'
 import { indentPastedTables, measureTablePaste } from './table-paste-width'
+import { beginOutlinePaste } from './pending-list'
+import { isMovableHead } from './list-depth'
 import { imageClipboardEvent } from './copy-image'
 import { pasteRequest, requestedSlice, subtopicTransaction, type PasteRequest } from './paste-request'
 import { defaultPasteOptions } from './paste-settings'
 import { savedConversationInput } from './saved-conversation'
 import { attachmentNodeType } from './attachment-node'
 import { assetPath } from '../shared/image-asset'
+import { documentFormat } from '../shared/document-file'
 import type { ImportedImage } from '../shared/api'
 import type { ImportedMedia } from '../shared/av-media'
 import { webAddress } from '../shared/web-links'
@@ -65,6 +68,27 @@ function formattedPaste(view: EditorView, data: DataTransfer, event: ClipboardEv
     if (line) p.append(serializer.serializeNode(schema.text(line, marks)))
   }
   return view.pasteHTML(container.innerHTML, event)
+}
+
+// replaceRange can lift a lone block out of an empty list, or discard the
+// paragraph's indent. Use the same logical row as an explicitly indented PDF.
+function pastePdfOnEmptyLine(state: EditorState, at: number, slice: Slice) {
+  const pdf = slice.content.firstChild
+  if (slice.content.childCount !== 1 || pdf?.type.name !== 'documentFile' || documentFormat(pdf.attrs.src) !== 'pdf') return
+  const line = state.doc.resolve(at).parent
+  if (line.type.name !== 'paragraph' || line.content.size) return
+
+  const tr = state.selection.empty && state.selection.from === at ? beginOutlinePaste(state) : state.tr
+  const $line = tr.doc.resolve(tr.mapping.map(at))
+  const owner = $line.node(-1)
+  if ($line.index(-1) === 0 && ['listItem', 'taskItem', 'unmarkedItem'].includes(owner.type.name)) {
+    if (isMovableHead(owner, 1)) return
+    return tr.replaceWith($line.before(), $line.after(), [$line.parent, pdf])
+  }
+  if (!line.attrs.indent) return
+  const head = line.type.create({ ...line.attrs, indent: 0 })
+  const row = state.schema.nodes.unmarkedItem.create({ itemIndent: line.attrs.indent }, [head, pdf])
+  return tr.replaceWith($line.before(), $line.after(), row)
 }
 
 export function createMediaTransfer(options: MediaInputOptions) {
@@ -219,8 +243,12 @@ export function createMediaTransfer(options: MediaInputOptions) {
           throw Error(t('A colagem ultrapassa o limite de tamanho da tabela.'))
         insertPastedCells(state, { ...initialGrid, tableStart: destination.pos + 1 }, slice, cells,
           gridState.selection instanceof CellSelection, tr => commit(tr, true))
-      } else commit(state.tr.replaceRange(target.from, until, request && request.options !== defaultPasteOptions
-        ? slice : indentPastedTables(slice, context)), false)
+      } else {
+        const custom = request && request.options !== defaultPasteOptions
+        const pdf = !drop && !custom && target.from === until
+          ? pastePdfOnEmptyLine(state, target.from, slice) : undefined
+        commit(pdf ?? state.tr.replaceRange(target.from, until, custom ? slice : indentPastedTables(slice, context)), false)
+      }
     }).finally(() => {
       if (!view.isDestroyed && transfers.getState(view.state)?.some(item => item.id === id))
         view.dispatch(view.state.tr.setMeta(transfers, { remove: id }))

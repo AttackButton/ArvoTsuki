@@ -104,7 +104,12 @@ test('a barra superior aparece sob o ponteiro, permite arrastar e some quando to
   await page.mouse.move(1, 1)
   await expect(track).toHaveCSS('opacity', '0')
 
-  await page.setViewportSize({ width: 1400, height: 640 })
+  // Measure with the wide layout. Fonts and navigation controls affect where the tabs fit.
+  await page.setViewportSize({ width: 1000, height: 640 })
+  const fit = await bar.evaluate(el => window.innerWidth - el.clientWidth + el.scrollWidth)
+  await page.setViewportSize({ width: fit - 1, height: 640 })
+  await expect(track).toBeVisible()
+  await page.setViewportSize({ width: fit, height: 640 })
   await tabs.first().hover()
   await expect.poll(() => bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   await expect(track).toBeHidden()

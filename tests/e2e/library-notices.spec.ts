@@ -4,6 +4,7 @@ import { childNames, trashViaContextMenu, treeRow } from './tree'
 
 const notices = (page: Page) => page.getByRole('region', { name: 'Avisos da biblioteca' })
 const dismiss = (page: Page) => notices(page).getByRole('button', { name: 'Dispensar aviso' })
+const reveal = (page: Page) => notices(page).getByRole('button', { name: 'Mostrar na árvore', exact: true })
 
 async function openPreferences(page: Page) {
   await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
@@ -61,12 +62,119 @@ test('mover uma nota informa o destino e o aviso expira automaticamente', async 
   await picker.getByRole('button', { name: 'Mover', exact: true }).click()
   await expect(notices(page)).toContainText(/movida/i)
   await expect(notices(page)).toContainText('Projetos')
+  await expect(reveal(page)).toHaveCount(0)
+  expect((await notices(page).locator('.library-notice').boundingBox())!.x).toBeLessThan(30)
   await dismiss(page).hover()
   await page.clock.fastForward(10_000)
   await expect(dismiss(page)).toBeVisible()
   await page.mouse.move(5, 5)
   await page.clock.fastForward(10_000)
   await expect(dismiss(page)).toHaveCount(0)
+})
+
+test('soltar no caderno fechado informa o fim e localiza a nota sem trocar a aba', async ({ page }) => {
+  const note = treeRow(page, 'ArcoVerde')
+  const folder = treeRow(page, 'Constitucional')
+  await folder.getByRole('button', { name: 'Recolher Constitucional' }).click()
+  await note.dragTo(folder)
+  await expect(notices(page)).toContainText('1 nota movida para o fim de “Estudos / Direito / Constitucional”.')
+  expect(await childNames(page, 'Constitucional')).toEqual(['Artigo 5º', 'ArcoVerde'])
+  await treeRow(page, 'Estudos').getByRole('button', { name: 'Recolher Estudos' }).click()
+  await expect(note).toHaveCount(0)
+  await reveal(page).press('Enter')
+  await expect(note).toBeFocused()
+  await expect(note).toHaveAttribute('aria-selected', 'true')
+  await expect(note).toBeInViewport()
+  await expect(page.getByRole('tab', { name: 'Artigo 5º', selected: true })).toBeVisible()
+  await expect(dismiss(page)).toHaveCount(0)
+})
+
+test('reordenar na raiz deixa a última linha clicável e o aviso reencontra o caderno fora de vista', async ({ page, app }) => {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 24; i++) await window.desktop.create('notebook', null, 'Grupo ' + i)
+    await window.desktop.setPreferences({ panelWidth: 420 })
+  })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(680, 600))
+  await page.reload()
+  const tree = page.getByRole('tree')
+  const moved = treeRow(page, 'Grupo 22')
+  const last = treeRow(page, 'Grupo 23')
+  await tree.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await moved.dragTo(last, { targetPosition: { x: 80, y: 29 } })
+  const card = notices(page).locator('.library-notice')
+  await expect(reveal(page)).toBeVisible()
+  const panel = (await page.locator('.library').boundingBox())!
+  const box = (await card.boundingBox())!
+  expect(box.x).toBeGreaterThan(panel.x + panel.width)
+  expect(box.x + box.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth))
+  const point = await moved.evaluate(el => {
+    const row = el.getBoundingClientRect()
+    return { x: row.left + 80, y: row.top + row.height / 2 }
+  })
+  expect(point.y).toBeGreaterThan(box.y)
+  await page.mouse.click(point.x, point.y)
+  await expect(moved).toHaveAttribute('aria-selected', 'true')
+  await tree.evaluate(el => { el.scrollTop = 0 })
+  await expect(moved).not.toBeInViewport()
+  await reveal(page).click()
+  await expect(moved).toBeFocused()
+  // Chromium rounds scrollTop to a pixel even with a fractional footer height.
+  await expect(moved).toBeInViewport({ ratio: 0.97 })
+})
+
+test('avisos simultâneos preservam o destino de cada arraste e a posição do Desfazer', async ({ page }) => {
+  const first = treeRow(page, 'Informática')
+  const second = treeRow(page, 'Administrativo')
+  await first.dragTo(treeRow(page, 'Projetos'))
+  await expect(reveal(page)).toHaveCount(1)
+  await second.dragTo(treeRow(page, 'ArcoVerde'), { targetPosition: { x: 75, y: 3 } })
+  await expect(reveal(page)).toHaveCount(2)
+  await expect(reveal(page).last()).toHaveAccessibleDescription('1 caderno movido para “Projetos”.')
+  await trashViaContextMenu(page, 'ArcoVerde')
+  const undo = notices(page).getByRole('button', { name: 'Desfazer' })
+  await expect(undo).toBeVisible()
+  const right = (await page.locator('.library').boundingBox())!.width
+  expect((await undo.boundingBox())!.x).toBeLessThan(right)
+  for (const row of [second, first]) {
+    const button = reveal(page).last()
+    expect((await button.boundingBox())!.x).toBeGreaterThan(right)
+    await button.click()
+    await expect(row).toBeFocused()
+  }
+  await undo.click()
+  await expect(treeRow(page, 'ArcoVerde')).toBeVisible()
+})
+
+test('o aviso do lote confirmado localiza as raízes na ordem do arraste e mantém o caderno fechado', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const book = treeRow(page, 'Direito')
+  const other = treeRow(page, 'Informática')
+  const target = treeRow(page, 'Projetos')
+  await book.getByRole('button', { name: 'Recolher Direito' }).click()
+  await other.click()
+  await book.click({ modifiers: ['Control', 'Shift'] })
+  await book.dragTo(target)
+  await expect(reveal(page)).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('button', { name: 'Mover', exact: true }).click()
+  await expect(notices(page)).toContainText('para o fim de “Projetos”')
+  expect(await childNames(page, 'Projetos')).toEqual(['ArcoVerde', 'Direito', 'Informática'])
+  await target.getByRole('button', { name: 'Recolher Projetos' }).click()
+  await reveal(page).click()
+  await expect(book).toBeFocused()
+  await expect(book).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('treeitem', { selected: true })).toHaveCount(2)
+  for (const row of [book, other]) await expect(row).toHaveAttribute('data-revealed', '')
+})
+
+test('soltar na Lixeira ou sem alterar a posição não move nem gera aviso', async ({ page }) => {
+  const before = await page.evaluate(() => window.desktop.list())
+  const trash = page.getByRole('button', { name: 'Lixeira', exact: true })
+  for (const name of ['ArcoVerde', 'Direito']) await treeRow(page, name).dragTo(trash)
+  await treeRow(page, 'ArcoVerde').dragTo(treeRow(page, 'Projetos'))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(dismiss(page)).toHaveCount(0)
+  expect(await page.evaluate(() => window.desktop.list())).toEqual(before)
+  expect(await page.evaluate(() => window.desktop.listTrash())).toEqual([])
 })
 
 test('dois avisos de exclusão permanente deixam o botão Lixeira acessível ao mouse', async ({ page }) => {

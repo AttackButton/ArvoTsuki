@@ -51,7 +51,7 @@ export function deleteMarkerParts(view: EditorView): boolean {
       parts.marker || (removeBox && kind === 'bulletList' && taskReplacesMarker(view.dom, true))
     if (!removeBox && !removeMarker) return false
     if (removeBox) tr.setNodeAttribute($from.before(-1), 'taskChecked', null)
-    if (removeMarker && !toggleSingleMarker(state, tr, kind, removedMarkerGutters({ state, view }, true))) return false
+    if (removeMarker && !toggleSingleMarker(state, tr, kind, removedMarkerGutters({ state, view }, { keepTaskGutter: true }))) return false
   } else if (!parts.indent || !hasUnmarkedIndent(state.doc.resolve($from.before()))) return false
 
   if (!tr.selection.empty) tr.deleteSelection()

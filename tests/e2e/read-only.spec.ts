@@ -88,6 +88,7 @@ test('mantém a proteção ao reabrir, permite pesquisar e copiar com teclado e 
   await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim())).toBe('Direitos')
   await heading.click({ button: 'right' })
   const menu = page.getByRole('group', { name: 'Opções da nota', exact: true })
+  await expect(menu.getByRole('heading', { name: 'Título 1', exact: true })).toBeVisible()
   await expect(menu.getByRole('button', { name: 'Colar', exact: true })).toHaveCount(0)
   await menu.getByRole('button', { name: 'Copiar', exact: true }).click()
   await expect.poll(async () => (await clip()).trim()).toBe('Direitos')
@@ -156,7 +157,7 @@ test('a paleta permite consultas, impede alterações de plugins e oferece a vol
 
 test('mantém o áudio e a tabela disponíveis e rejeita arraste, soltar e comandos que alteram o documento', async ({ page, dataDir }) => {
   const audio = '3e79a355-d379-46d6-aaf3-ea182bf399d8.mp3'
-  await copyFile(join(mediaPath('playback/audio.mp3')), join(dataDir, 'assets', audio))
+  await copyFile(mediaPath('playback/audio.mp3'), join(dataDir, 'assets', audio))
   const note = await page.evaluate(async file => {
     const api = window.desktop
     const md = '<figure data-notarium="media"><a href="../assets/' + file + '">Faixa</a></figure>\n\n' +

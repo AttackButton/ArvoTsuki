@@ -41,6 +41,123 @@ it('não inicia antes da escolha, rejeita a biblioteca e não acompanha atalhos 
   expect(backups.status().folder).toBeNull()
 })
 
+it('aguarda as posições antes de calcular a assinatura e não duplica a cópia agendada sem mudanças', async () => {
+  await backups.close()
+  const filename = randomUUID() + '.mp4'
+  const ref = { src: '../assets/' + filename, name: 'Aula' }
+  await writeFile(join(root, 'assets', filename), 'Aula')
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  const save = vi.fn(async () => {
+    await waiting
+    await library.attachmentDocument(ref, { type: 'position', position: 11.95 })
+    return true
+  })
+  backups = new Backups(library, warn, undefined, save)
+  const digest = vi.spyOn(library, 'backupMetadataDigest')
+  await backups.configure(folder)
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+  expect(backups.start()).toMatchObject({ running: true, lastBackup: null })
+  expect(digest).not.toHaveBeenCalled()
+  expect(await readdir(folder)).toEqual([])
+  release()
+  const first = await completed()
+  expect(first.error).toBeNull()
+  backups.start(false)
+  expect(await completed()).toEqual(first)
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(await readdir(folder)).toHaveLength(1)
+  const restored = await Library.open(first.lastBackup!)
+  try {
+    expect((await restored.attachmentDocument(ref)).position).toBe(11.95)
+  } finally { await restored.close() }
+})
+
+it('se só o vídeo avançou, o backup diário aguarda a gravação e consulta o tempo atual de novo após falha', async () => {
+  await backups.close()
+  const filename = randomUUID() + '.mp4'
+  const ref = { src: '../assets/' + filename, name: 'Aula' }
+  await writeFile(join(root, 'assets', filename), 'Aula')
+  let position = 6
+  const save = vi.fn(async () => {
+    await library.attachmentDocument(ref, { type: 'position', position })
+    return true
+  })
+  backups = new Backups(library, warn, undefined, save)
+  const hour = 3_600_000
+  const clock = vi.useFakeTimers()
+  await backups.configure(folder)
+  const first = await completed()
+  const digest = vi.spyOn(library, 'backupMetadataDigest')
+  position = 11.95
+  save.mockResolvedValueOnce(false)
+  clock.advanceTimersByTime(24 * hour)
+  const failed = await completed()
+  expect(failed.error).toContain('Não foi possível guardar a posição de reprodução.')
+  expect(warn).toHaveBeenCalledWith(failed.error)
+  expect(failed.lastBackup).toBe(first.lastBackup)
+  expect(failed.completedAt).toBe(first.completedAt)
+  expect(digest).not.toHaveBeenCalled()
+  expect(await readdir(folder)).toHaveLength(1)
+  position = 25.5
+  clock.advanceTimersByTime(59 * 60_000)
+  expect(backups.status()).toEqual(failed)
+  clock.advanceTimersByTime(60_000)
+  expect(backups.status().running).toBe(true)
+  const retried = await completed()
+  expect(retried.error).toBeNull()
+  expect(retried.lastBackup).not.toBe(first.lastBackup)
+  expect(save).toHaveBeenCalledTimes(3)
+  clock.advanceTimersByTime(24 * hour)
+  expect(await completed()).toEqual(retried)
+  expect(save).toHaveBeenCalledTimes(4)
+  expect(await readdir(folder)).toHaveLength(2)
+  vi.useRealTimers()
+  const restored = await Library.open(retried.lastBackup!)
+  try {
+    expect((await restored.attachmentDocument(ref)).position).toBe(25.5)
+  } finally { await restored.close() }
+})
+
+it('uma falha ao salvar o progresso mantém a última cópia e uma nova tentativa consulta os players outra vez', async () => {
+  await backups.close()
+  const save = vi.fn(async () => true)
+  backups = new Backups(library, warn, undefined, save)
+  await backups.configure(folder)
+  const first = await completed()
+  save.mockResolvedValueOnce(false)
+  backups.start()
+  const failed = await completed()
+  expect(failed.error).toContain('Não foi possível guardar a posição de reprodução.')
+  expect(failed.lastBackup).toBe(first.lastBackup)
+  expect(await readdir(folder)).toHaveLength(1)
+  expect(warn).toHaveBeenCalledWith(failed.error)
+  backups.start()
+  const next = await completed()
+  expect(next.error).toBeNull()
+  expect(next.lastBackup).not.toBe(first.lastBackup)
+  expect(await readdir(folder)).toHaveLength(2)
+  expect(save).toHaveBeenCalledTimes(3)
+})
+
+it.each([true, false])('fechar durante a coleta de posições cancela a cópia e não anuncia falha (manual = %s)', async manual => {
+  await backups.configure(folder)
+  const first = await completed()
+  await backups.close()
+  const save = vi.fn((signal: AbortSignal) => new Promise<boolean>(resolve => {
+    signal.addEventListener('abort', () => resolve(false), { once: true })
+  }))
+  backups = new Backups(library, warn, undefined, save)
+  await backups.open()
+  backups.start(manual)
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+  await backups.close()
+  expect(backups.status().running).toBe(false)
+  expect(backups.status().lastBackup).toBe(first.lastBackup)
+  expect(await readdir(folder)).toHaveLength(1)
+  expect(warn).not.toHaveBeenCalled()
+})
+
 it('não procura uma pasta nem avisa na abertura quando o usuário não configurou o backup', async () => {
   await backups.close()
   const changed = vi.fn()
@@ -467,6 +584,9 @@ it('percebe a posição do YouTube e o recolhimento de títulos sem repetir um b
   await library.saveHeadingFolds(id, revision, [9, 5])
   backups.start(false)
   expect(await completed()).toEqual(third)
+  await library.saveHeadingFolds(id, revision, [5, 9], { 5: 22 })
+  backups.start(false)
+  expect((await completed()).lastBackup).not.toBe(third.lastBackup)
   expect(warn).not.toHaveBeenCalled()
 })
 
@@ -481,14 +601,53 @@ async function reopenWithMovedFolder() {
   const id = (await library.preferences()).lastPageId!
   await library.savePage(id, 'Edição pendente', (await library.readPage(id)).revision)
   const changed = vi.fn()
-  backups = new Backups(library, warn, changed)
+  const save = vi.fn(async () => true)
+  backups = new Backups(library, warn, changed, save)
   const clock = vi.useFakeTimers()
   await backups.open()
-  return { clock, changed, first, id, path, moved }
+  return { clock, changed, first, id, path, moved, save }
 }
 
+it('sugere para restauração apenas a pasta original, inclusive após reconectar, sem alterar os avisos nem o agendamento', async () => {
+  const { clock, changed, path, moved, save } = await reopenWithMovedFolder()
+  clock.advanceTimersByTime(5_000)
+  await vi.waitFor(() => expect(backups.status().destinationError).toBeTruthy())
+  const before = backups.status()
+  changed.mockClear()
+  await expect(backups.restoreFolder()).resolves.toBeUndefined()
+  await expect(readdir(path)).rejects.toMatchObject({ code: 'ENOENT' })
+  await mkdir(path)
+  await expect(backups.restoreFolder()).resolves.toBeUndefined()
+  await rm(path, { recursive: true })
+  await symlink(moved, path, 'junction')
+  await expect(backups.restoreFolder()).resolves.toBeUndefined()
+  await rm(path, { recursive: true })
+  await rename(moved, path)
+  clock.setSystemTime(Date.now() + 25 * 3_600_000)
+  await expect(backups.restoreFolder()).resolves.toBe(path)
+  expect(backups.status()).toEqual(before)
+  expect(changed).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  expect(await readdir(path)).toHaveLength(1)
+  await backups.configure(null)
+  expect(backups.status().recentFolders).toEqual([path])
+  await expect(backups.restoreFolder()).resolves.toBeUndefined()
+})
+
+it('limita a espera do seletor de restauração e ignora uma consulta pendente ao fechar', async () => {
+  const { clock, first, moved, path } = await reopenWithMovedFolder()
+  await rename(moved, path)
+  const slow = backups.restoreFolder()
+  clock.advanceTimersByTime(4_000)
+  await expect(slow).resolves.toBeUndefined()
+  expect(backups.status()).toEqual(first)
+  const pending = backups.restoreFolder()
+  await backups.close()
+  await expect(pending).resolves.toBeUndefined()
+})
+
 it('avisa ao reabrir com a pasta ausente e reconhece seu retorno após uma hora sem antecipar a cópia diária', async () => {
-  const { clock, changed, first, path, moved } = await reopenWithMovedFolder()
+  const { clock, changed, first, path, moved, save } = await reopenWithMovedFolder()
   const plan = join(root, 'backup-location.json')
   const saved = await readFile(plan, 'utf8')
   clock.advanceTimersByTime(5000)
@@ -501,24 +660,27 @@ it('avisa ao reabrir com a pasta ausente e reconhece seu retorno após uma hora 
   expect(backups.status().destinationError).toBeTruthy()
   clock.advanceTimersByTime(60_000)
   await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith(first))
+  expect(save).not.toHaveBeenCalled()
   expect(await readFile(plan, 'utf8')).toBe(saved)
   expect(await readdir(path)).toHaveLength(1)
   expect(warn).not.toHaveBeenCalled()
 })
 
 it('recusa outra pasta no mesmo caminho e só faz a cópia vencida ao verificar de novo com o destino original', async () => {
-  const { clock, first, id, path, moved } = await reopenWithMovedFolder()
+  const { clock, first, id, path, moved, save } = await reopenWithMovedFolder()
   await mkdir(path)
   clock.advanceTimersByTime(5000)
   await vi.waitFor(() => expect(backups.status().destinationError).toContain('mudou'))
   expect(backups.status().lastBackup).toBe(first.lastBackup)
   expect(await readdir(path)).toEqual([])
+  expect(save).not.toHaveBeenCalled()
   await rename(path, path + '-outra')
   await rename(moved, path)
   clock.setSystemTime(Date.parse(first.completedAt!) + 25 * 3_600_000)
   await backups.recheck()
   const next = await completed()
   expect(next).toMatchObject({ folder: path, error: null, destinationError: null })
+  expect(save).toHaveBeenCalledOnce()
   expect(next.lastBackup).not.toBe(first.lastBackup)
   expect(await readFile(join(next.lastBackup!, 'pages', id + '.md'), 'utf8')).toBe('Edição pendente')
   expect(await readdir(path)).toHaveLength(2)

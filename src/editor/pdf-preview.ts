@@ -3,6 +3,8 @@ import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } 
 import { loadPdfDocument } from './pdf-loader'
 import type { Reading } from './attachment-reading'
 import { pdfMarks } from './pdf-marks'
+import { centerPdfInNote, markCenter, type PdfPoint } from './pdf-point'
+import type { PdfReturnPoint } from './pdf-return'
 import { pdfAppearance, watchPdfNightMode } from './pdf-night'
 import { pdfNavigation } from './pdf-navigation'
 import { pdfSearch } from './pdf-search'
@@ -18,6 +20,11 @@ interface PageControls {
   onPage(current: number, max: number, resume?: number): void
 }
 
+interface CardReading {
+  resume?: PdfReturnPoint
+  onRead(point: PdfReturnPoint): void
+}
+
 interface PageView {
   page?: PDFPageProxy
   paint?: RenderTask
@@ -27,9 +34,12 @@ interface PageView {
   ready?: Promise<void>
 }
 
-export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, reading?: Reading, controls?: PageControls) {
+export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, reading?: Reading, options?: PageControls | CardReading) {
   const loading = loadPdfDocument(bytes)
 
+  const controls = options && 'onPage' in options ? options : undefined
+  const card = options && 'onRead' in options ? options : undefined
+  let fingerprint: string | null = null
   const thumbnail = !!controls?.thumbnail
   const abort = new AbortController()
   const { signal } = abort
@@ -47,13 +57,14 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
   let top = 0, fraction = 0, scheduled = 0
   let columnWidth = 0, visibleHeight = 0
   let targetY: number | undefined
-  let pending: { page: number; y?: number } | undefined
+  let pending: PdfPoint | undefined
+  let visit = 0
   const navigation = !thumbnail && pdfNavigation(root, nav, pages, !!controls, {
     jump: show, zoom, mode, search: () => search?.open(),
     dismiss: (): boolean => !!(appearance?.close() || review?.close() || search?.close() || outline?.close()),
   }, signal)
   const outline = navigation ? pdfOutline(root, nav, navigation.mode, show, signal) : undefined
-  const marks = reading && pdfMarks(nav, pages, reading, show)
+  const marks = reading && pdfMarks(nav, pages, reading, showPoint)
   const tools = document.createElement('div')
   tools.className = 'pdf-nav-options'
   const search = thumbnail ? undefined : pdfSearch(root, pages, tools, () => pdf, show, signal, !!reading)
@@ -191,6 +202,7 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
     if (navigation) navigation.page(current, pdf!.numPages)
     marks?.page(number, remember)
     if (remember) resume = number
+    if (fingerprint) card?.onRead({ page: number, fingerprint })
     controls?.onPage(number, pdf!.numPages, resume)
   }
   function pageOffset(frame: HTMLElement, y?: number) {
@@ -198,11 +210,46 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
   }
   function show(number: number, y?: number, remember = true) {
     if (!pdf || !Number.isInteger(number) || !slots[number] || signal.aborted) return
+    visit++
     activate(number, remember)
     const frame = slots[number]
     targetY = y != null && Number.isFinite(y) ? Math.max(0, Math.min(1, y)) : undefined
     position(frame.offsetTop + pageOffset(frame, targetY))
     return updateVisible()
+  }
+  function showPoint(point: PdfPoint, remember = false) {
+    if (signal.aborted || point.signal?.aborted || !Number.isInteger(point.page)) return
+    if (!pdf) {
+      pending = point
+      return
+    }
+    if (root.clientWidth < 665) nav.dispatchEvent(new Event('pdf-close-panel'))
+    if (root.clientWidth < 840) outline?.close(false)
+    const mark = marks?.find(point.id)
+    const number = mark?.page ?? point.page
+    const task = show(number, mark?.point?.[1] ?? mark?.boxes[0]?.[1], remember)
+    if (!task) return
+    const request = visit
+    // Wait for PDF.js, the text layer and the card's loading label to settle.
+    // A later page choice, scroll or zoom supersedes this navigation.
+    void task.then(() => requestAnimationFrame(() => {
+      if (signal.aborted || point.signal?.aborted || request !== visit || !root.isConnected || !root.clientWidth) return
+      const frame = slots[number]
+      if (!frame.hasAttribute('data-rendered')) return
+      const room = height()
+      const center = mark && markCenter(mark, frame.clientWidth, frame.clientHeight, room)
+      if (center) {
+        const left = nav.querySelector<HTMLElement>('.pdf-outline:not([hidden])')?.offsetWidth ?? 0
+        const right = nav.querySelector<HTMLElement>('.pdf-side')?.offsetWidth ?? 0
+        root.scrollLeft = pages.offsetLeft + center.x - (root.clientWidth + left - right) / 2
+        position(frame.offsetTop + center.y - room / 2)
+        updateVisible()
+      }
+      centerPdfInNote(root, frame, center?.y ?? Math.min(frame.clientHeight, room) / 2)
+      root.focus({ preventScroll: true })
+      if (mark) marks?.pulse(mark.id)
+    }))
+    return task
   }
   function scrolled() {
     scheduled = 0
@@ -210,6 +257,7 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
     // Chromium can clamp scrollTop before ResizeObserver runs. The resulting
     // scroll event is a layout adjustment, not a request to change page.
     if (pages.clientWidth !== columnWidth || height() !== visibleHeight) return refreshSize()
+    visit++
     targetY = undefined
     const number = root.scrollTop + root.clientHeight >= root.scrollHeight - 1 && continuous && root.scrollHeight > 0
       ? slots.length - 1 : at(root.scrollTop + height() * .3)
@@ -228,6 +276,7 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
   }
   function zoom(percent: number, point?: { clientX: number; clientY: number }) {
     if (!current || !root.clientWidth) return
+    visit++
     targetY = undefined
     const bounds = root.getBoundingClientRect()
     const ratio = root.offsetWidth / bounds.width
@@ -256,12 +305,6 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
     size.observe(nav)
     // A docked annotations panel can resize only the page column.
     size.observe(pages)
-    pages.addEventListener('pdf-goto', event => {
-      const target = (event as CustomEvent<{ page: number; y?: number }>).detail
-      if (!Number.isInteger(target?.page)) return
-      if (current) show(target.page, target.y, false)
-      else pending = target
-    }, { signal })
   }
   const ready = loading.promise.then(async file => {
     if (signal.aborted) return
@@ -269,8 +312,13 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
     const lastPage = await marks?.load()
     if (signal.aborted) return
     if (valid(lastPage)) resume = lastPage
-    const pin = controls?.pinned
-    const initial = valid(pin) ? pin : reading?.preferences()?.pdfResume === false ? 1 : resume ?? 1
+    // A URL may now serve a different PDF. Verify the document only after
+    // the user asks to reopen it, and give explicit link targets precedence.
+    if (card && (!marks || lastPage !== undefined)) fingerprint = file.fingerprints[1] ?? file.fingerprints[0]
+    const previous = card?.resume
+    const pin = previous ? (previous.fingerprint === fingerprint ? previous.page : 1) : controls?.pinned
+    const requested = pending && !pending.signal?.aborted ? pending.page : undefined
+    const initial = valid(requested) ? requested : valid(pin) ? pin : reading?.preferences()?.pdfResume === false ? 1 : resume ?? 1
     const sample = await file.getPage(initial).catch(() => undefined)
     if (signal.aborted) return
     pdf = file
@@ -282,7 +330,9 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
       frame.className = 'pdf-page-slot'
       frame.dataset.page = String(number)
     }
-    const first = valid(pending?.page) ? show(pending.page, pending.y, false) : show(initial, undefined, false)
+    const first = pending && !pending.signal?.aborted && valid(pending.page)
+      ? showPoint(pending) : show(initial, undefined, false)
+    pending = undefined
     search?.ready()
     await first
   }).catch(error => {
@@ -292,6 +342,7 @@ export function openPDF(root: HTMLElement, bytes: Uint8Array<ArrayBuffer>, readi
   })
   return {
     ready,
+    showPoint,
     showPage(number: number, remember = true) { show(number, undefined, remember) },
     destroy() {
       abort.abort()

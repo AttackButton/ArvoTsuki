@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
-import { openTreeNoteInNewTab } from './tree'
+import { openTreeNoteInNewTab, treeRow } from './tree'
 import type { AnimationMode } from '../../src/shared/api'
 
 // 64 × 40 images. The animated fixtures alternate red and blue.
@@ -51,6 +51,18 @@ async function expectMovingFrames(page: Page, app: ElectronApplication, image: L
   }, { intervals: [70, 110, 130] }).toBe(2)
 }
 
+async function pauseOnBlue(card: Locator) {
+  // Pause in the same task that sees blue. A return to the poster would
+  // produce red, even if the button text and the panel said "Pausado".
+  await expect.poll(() => card.evaluate(el => {
+    const canvas = el.querySelector('canvas')!
+    const blue = canvas.getContext('2d')!.getImageData(10, 10, 1, 1).data[2]
+    if (blue > 230) el.querySelector<HTMLButtonElement>('button[aria-label^="Pausar"]')!.click()
+    return blue
+  }), { intervals: [40, 70, 100] }).toBeGreaterThan(230)
+  await expect(card.getByRole('button', { name: /^Retomar/ })).toBeVisible()
+}
+
 test('Pausar mantém o segundo quadro de GIF e WebP, Retomar volta a animar e Parar libera os quadros', async ({ app, page }) => {
   await page.evaluate(async files => {
     const api = window.desktop
@@ -68,17 +80,7 @@ test('Pausar mantém o segundo quadro de GIF e WebP, Retomar volta a animar e Pa
   const cards = editor.locator('.animation-card')
   await expect(cards.locator('canvas')).toHaveCount(2)
   const original = await saved(page)
-  for (const card of await cards.all()) {
-    // Pause in the same task that sees blue. A return to the poster would
-    // produce red, even if the button text and the panel said "Pausado".
-    await expect.poll(() => card.evaluate(el => {
-      const canvas = el.querySelector('canvas')!
-      const blue = canvas.getContext('2d')!.getImageData(10, 10, 1, 1).data[2]
-      if (blue > 230) el.querySelector<HTMLButtonElement>('button[aria-label^="Pausar"]')!.click()
-      return blue
-    }), { intervals: [40, 70, 100] }).toBeGreaterThan(230)
-    await expect(card.getByRole('button', { name: /^Retomar/ })).toBeVisible()
-  }
+  for (const card of await cards.all()) await pauseOnBlue(card)
   await page.waitForTimeout(360)
   for (const card of await cards.all()) {
     const img = card.locator('img')
@@ -95,7 +97,7 @@ test('Pausar mantém o segundo quadro de GIF e WebP, Retomar volta a animar e Pa
   expect(await saved(page)).toBe(original)
 })
 
-test('a continuidade do GIF e WebP respeita a parada manual até a próxima entrada com reprodução de todos', async ({ page }) => {
+test('a continuidade de GIF e WebP preserva pausas entre abas e respeita a reprodução de todos ao entrar', async ({ page }) => {
   await page.evaluate(async files => {
     const api = window.desktop
     const id = (await api.preferences()).lastPageId!
@@ -115,6 +117,12 @@ test('a continuidade do GIF e WebP respeita a parada manual até a próxima entr
   await expect(play).toHaveCount(2)
   await play.first().click()
   await expect(stop).toHaveCount(1)
+  await treeRow(page, 'ArcoVerde').click()
+  await expect(page.locator('.animation-card canvas')).toHaveCount(0)
+  await treeRow(page, 'Artigo 5º').click()
+  await expect(play).toHaveCount(2)
+  await play.first().click()
+  await expect(stop).toHaveCount(1)
   const source = await editor.locator('.animation-card img').first().getAttribute('src')
   const back = page.getByRole('tab', { name: /Artigo 5º$/ })
   const other = page.getByRole('tab', { name: 'ArcoVerde' })
@@ -122,6 +130,10 @@ test('a continuidade do GIF e WebP respeita a parada manual até a próxima entr
   await back.click()
   await expect(stop).toHaveCount(1)
   await expect(editor.locator('.animation-card img').first()).toHaveAttribute('src', source!)
+  const webp = editor.locator('.animation-card').last()
+  await play.click()
+  await expect(webp.locator('canvas')).toBeVisible()
+  await pauseOnBlue(webp)
   const dialog = page.getByRole('dialog', { name: 'Preferências' })
   const open = async () => {
     await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
@@ -137,8 +149,29 @@ test('a continuidade do GIF e WebP respeita a parada manual até a próxima entr
   await keep.uncheck()
   await save.click()
   await other.click()
+  const panel = page.getByRole('dialog', { name: 'Mídias abertas' })
+  const showPanel = async () => {
+    await page.getByRole('button', { name: 'Exibir', exact: true }).click()
+    await page.getByRole('button', { name: /^Mídias abertas/ }).click()
+    await expect(panel.getByRole('button', { name: /^Pausadas/ })).toContainText('2')
+    await expect(panel.getByRole('button', { name: 'Retomar todas', exact: true })).toBeDisabled()
+  }
+  await showPanel()
+  await page.keyboard.press('Escape')
   await back.click()
-  await expect(play).toHaveCount(2)
+  await expect(editor.getByRole('button', { name: /^Retomar/ })).toHaveCount(2)
+  await expect(editor.locator('.animation-card img').first()).toHaveAttribute('src', source!)
+  expect(await webp.locator('canvas').evaluate((el: HTMLCanvasElement) =>
+    el.getContext('2d')!.getImageData(10, 10, 1, 1).data[2])).toBeGreaterThan(230)
+  await other.click()
+  await showPanel()
+  await panel.getByRole('button', { name: /Retomar na nota.*Pisca/ }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(back).toHaveAttribute('aria-selected', 'true')
+  await expect(editor.getByRole('button', { name: /^Pausar.*Pisca/ })).toBeVisible()
+  await expect(webp.getByRole('button', { name: /^Retomar/ })).toBeVisible()
+  await webp.getByRole('button', { name: /^Parar/ }).click()
+  await expect(play).toHaveCount(1)
   await open()
   await all.check()
   await expect(keep).toBeDisabled()

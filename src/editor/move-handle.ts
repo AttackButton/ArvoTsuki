@@ -5,6 +5,7 @@ import { createDragMovement } from './drag-movement'
 import { recordMove } from './move-history'
 import { moveLayout, moveTargetBounds, objectTarget, resizedTarget, selectedRange, type MoveTarget } from './move-layout'
 import { createMoveScroll, createMoveWheel, movePreview, moveScrollZone, type MoveEdge } from './move-scroll'
+import { editorBindings, shortcutHint } from './shortcut-map'
 import { selectTableObject } from './table-ranges'
 import './move-handle.css'
 
@@ -52,6 +53,9 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
   outline.className = 'note-move-preview'
   const guide = layer.appendChild(doc.createElement('div'))
   guide.className = 'note-move-guide'
+  const opposite = layer.appendChild(doc.createElement('div'))
+  opposite.className = 'note-move-guide-opposite'
+  opposite.hidden = true
   const badge = layer.appendChild(doc.createElement('div'))
   badge.className = 'note-move-badge'
   doc.body.append(handle, layer)
@@ -125,7 +129,18 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
     for (const row of rows ?? [element]) observer?.observe(row)
     for (const item of media ?? []) observer?.observe(item)
     handle.setAttribute('aria-label', label)
-    handle.title = label + ' ' + t('· Arraste para mudar a posição e o recuo. Esc cancela.')
+    if (candidate.separated) {
+      const bindings = editorBindings(view.state)
+      const keys = [shortcutHint('moveLineUp', bindings), shortcutHint('moveLineDown', bindings)].filter(Boolean)
+      handle.title = t('Para arrastar a faixa inteira, clique no primeiro objeto e use Shift+clique no último.') +
+        (keys.length ? ' ' + t('Para mover só as linhas escolhidas, use {0}.', keys.join(' / ')) : '')
+      handle.setAttribute('aria-disabled', 'true')
+      handle.setAttribute('aria-description', handle.title)
+    } else {
+      handle.title = label + ' ' + t('· Arraste para mudar a posição e o recuo. Esc cancela.')
+      handle.removeAttribute('aria-disabled')
+      handle.removeAttribute('aria-description')
+    }
     handle.hidden = false
   }
 
@@ -178,9 +193,12 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
   }
 
   function begin(event: PointerEvent) {
-    if (!candidate || drag || event.button !== 0 || !event.isPrimary || !available()) return
+    if (!candidate || drag || !event.isPrimary || !available()) return
+    // Keep focus in the editor for the movement shortcuts, even on right-click.
+    if (event.button !== 0 && !candidate.separated) return
     event.preventDefault()
     event.stopPropagation()
+    if (candidate.separated) return
     const { selection } = candidate
     if (selection.$from.doc !== view.state.doc) return hide()
     const layout = moveLayout(view, candidate)
@@ -236,9 +254,16 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
     if (!guide.hidden) Object.assign(guide.style, {
       top: lineY + 'px', left: line + 'px', width: extent - line + 'px',
     })
+    // The solid guide marks the insertion point. A thinner line on the
+    // other side brackets the visible footprint of a collapsed heading.
+    const otherY = result.rows > 0 ? y - 6 : y + height + 6
+    opposite.hidden = guide.hidden || !layout.foldedHeading || otherY < viewport.top || otherY > viewport.bottom
+    if (!opposite.hidden) Object.assign(opposite.style, {
+      top: otherY + 'px', left: line + 'px', width: extent - line + 'px',
+    })
     const count = layout.count > 1 ? layout.count + ' ' + t('block::linhas') : active.target.label.replace(/^Mover /, '')
     const shift = result.indent ? ' · ' + (result.indent > 0 ? '→ ' : '← ') + Math.abs(result.indent) : ''
-    const move = result.rows ? ' · ' + (result.rows > 0 ? '↓ ' : '↑ ') + Math.abs(result.rows) : ''
+    const move = result.rows ? ' · ' + (result.rows > 0 ? '↓ ' : '↑ ') + Math.abs(layout.visibleDistance(result.rows)) : ''
     badge.textContent = count + move + shift + (limited ? ' ' + t('· Limite') : '')
     const badgeWidth = badge.offsetWidth
     const badgeX = clamp(point.x + 14, viewport.left, viewport.right - badgeWidth - 4)
@@ -351,6 +376,7 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
       stop()
     } else if (event.target === handle && (event.key === 'Enter' || event.key === ' ') && candidate && !drag) {
       event.preventDefault()
+      if (candidate.separated) return
       const selection = candidate.selection
       hide()
       view.dispatch(view.state.tr.setSelection(selection))
@@ -381,7 +407,7 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
   handle.addEventListener('pointerdown', begin)
   handle.addEventListener('contextmenu', event => {
     event.preventDefault()
-    if (drag || !candidate || !available()) return
+    if (drag || !candidate || candidate.separated || !available()) return
     const target = candidate.selection
     hide()
     openMenu(target, { x: event.clientX, y: event.clientY })

@@ -7,9 +7,10 @@ import { avFormat, avKind, avPlaybackURL } from '../../shared/av-media'
 import type { DocumentReaderProps } from './DocumentReader'
 import { PositionControls } from './PositionControls'
 
-const checkpoints = new Set<() => Promise<void>>()
+const checkpoints = new Set<() => Promise<boolean>>()
 export async function flushPropertyPlayback() {
-  await Promise.all(Array.from(checkpoints, save => save()))
+  const saved = await Promise.all(Array.from(checkpoints, save => save()))
+  return !saved.includes(false)
 }
 
 export function MediaReader({ api, field, mark, reading }: DocumentReaderProps & { reading?: Reading }) {
@@ -35,7 +36,7 @@ export function MediaReader({ api, field, mark, reading }: DocumentReaderProps &
     let pendingJump: number | undefined
     let conversion: string | undefined
     let last = 0
-    let pending = Promise.resolve()
+    let pending = Promise.resolve(true)
     const position = () => media.currentTime
     const precision = new NativePrecision(media instanceof HTMLVideoElement ? 'video' : 'audio', src, {
       videoFrameTimes: api.videoFrameTimes,
@@ -48,14 +49,19 @@ export function MediaReader({ api, field, mark, reading }: DocumentReaderProps &
       },
     })
     function checkpoint(force = true) {
-      if (!ready || preparing || media.error || media.seeking) return pending
+      if (!ready || preparing || media.error || (media.seeking && !force)) return pending
       const value = media.ended ? 0 : position()
       if (value === last || (!force && Math.abs(last - value) < 10)) return pending
       last = value
       if (reading) {
-        pending = reading.change({ type: 'position', position: value }).then(() => {}, () => {
+        const message = t('Não foi possível guardar a posição de reprodução.')
+        pending = reading.change({ type: 'position', position: value }).then(() => {
+          if (active) setError(current => current === message ? '' : current)
+          return true
+        }, () => {
           if (last === value) last = -1
-          if (active) setError(t('Não foi possível guardar a posição de reprodução.'))
+          if (active) setError(message)
+          return false
         })
       }
       return pending

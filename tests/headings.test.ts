@@ -20,6 +20,82 @@ function select(a: number, b = a) {
 }
 afterEach(() => editor?.destroy())
 
+describe('prefixo de título com Backspace', () => {
+  function key(key: string, flags: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...flags })
+    editor.view.dom.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const prefix = () => editor.view.dom.querySelector('[data-heading-prefix]')?.getAttribute('data-heading-prefix')
+
+  it('o título na continuação de um item revela os # sem remover o bullet da linha anterior', () => {
+    open('<ul><li><p>Pai</p><h2>Plano</h2></li></ul>')
+    let start = 0
+    editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading') start = pos + 1 })
+    select(start)
+    const original = editor.state.doc
+    expect(key('Backspace')).toBe(true)
+    expect(prefix()).toBe('##')
+    expect(editor.state.doc).toBe(original)
+    key('#')
+    key(' ')
+    expect(editor.view.dom.querySelector('ul > li > h3')?.textContent).toBe('Plano')
+    expect(editor.view.dom.querySelector('ul > li > p')?.textContent).toBe('Pai')
+  })
+
+  it('não inicia durante repetição, composição, leitura ou no meio de um título', () => {
+    open('## Plano')
+    select(1)
+    const original = editor.state.doc
+    expect(key('Backspace', { repeat: true })).toBe(true)
+    key('Backspace', { isComposing: true })
+    expect(prefix()).toBeUndefined()
+    editor.setEditable(false)
+    key('Backspace')
+    expect(prefix()).toBeUndefined()
+    editor.setEditable(true)
+    select(3)
+    key('Backspace')
+    expect(prefix()).toBeUndefined()
+    expect(editor.state.doc).toBe(original)
+  })
+
+  it('mudar o cursor ou confirmar o mesmo nível não grava o rascunho nem consome o histórico', () => {
+    open('## Plano\n\nTexto')
+    select(1)
+    const original = editor.state.doc
+    key('Backspace')
+    key('#', { shiftKey: true })
+    expect(prefix()).toBe('###')
+    expect(serializeMarkdown(editor.state.doc).trim()).toBe('## Plano\n\nTexto')
+    select(2)
+    expect(prefix()).toBeUndefined()
+    select(1)
+    key('Backspace')
+    key(' ')
+    expect(prefix()).toBeUndefined()
+    expect(editor.state.doc).toBe(original)
+    expect(editor.can().undo()).toBe(false)
+  })
+
+  it('limita a edição à célula atual e não deixa a prévia escapar para o texto', () => {
+    open('<table><tr><td><h2>Plano</h2></td><td><p>Vizinha</p></td></tr></table>')
+    let start = 0
+    editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading') start = pos + 1 })
+    select(start)
+    key('Backspace')
+    key('Backspace')
+    key(' ')
+    expect(editor.state.selection.from).toBe(start)
+    expect(editor.view.dom.querySelector('td h1')?.textContent).toBe('Plano')
+    key('Backspace')
+    editor.commands.insertContent('Meu ')
+    expect(prefix()).toBeUndefined()
+    expect(editor.view.dom.querySelector('td h1')?.textContent).toBe('Meu Plano')
+    expect(editor.view.dom.querySelector('td + td p')?.textContent).toBe('Vizinha')
+  })
+})
+
 describe('títulos por linhas lógicas', () => {
   it('restaura as linhas avulsas em voltas repetidas e mantém o histórico da edição seguinte independente', () => {
     open('Alfa\n\nBeta\n\nGama')

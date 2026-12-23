@@ -25,7 +25,10 @@ import { DOMSerializer, type DOMOutputSpec, type Node as PMNode } from '@tiptap/
 import './media.css'
 import { HeadingAnchors } from './heading-anchors'
 import { HeadingLines } from './headings'
+import { HeadingPrefix } from './heading-prefix'
 import { HeadingFolding } from './heading-fold'
+import { FoldProtection } from './fold-protection'
+import { ParagraphFolding } from './paragraph-fold'
 import { FootnoteReference, readFootnoteElement } from './footnote-reference'
 import { InlineTag, readInlineTagElement } from './inline-tag'
 import { InlineMath, BlockMath } from './math-node'
@@ -319,6 +322,7 @@ export function sanitizeClipboardHTML(html: string, widths?: TablePasteWidths): 
       'style',
       'data-color',
       'data-indent',
+      'data-fold-group',
       'data-list-format',
       'data-marker-style',
       'data-marker-gutter',
@@ -386,6 +390,8 @@ export function sanitizeClipboardHTML(html: string, widths?: TablePasteWidths): 
       } else el.removeAttribute('style')
     }
     if (el.hasAttribute('data-heading-id') && (!el.matches('h1,h2,h3,h4,h5,h6') || !isLibraryId(el.dataset.headingId))) el.removeAttribute('data-heading-id')
+    if (el.hasAttribute('data-fold-group') && (el.tagName !== 'P' || !isLibraryId(el.dataset.foldGroup)))
+      el.removeAttribute('data-fold-group')
     if ((el.hasAttribute('data-footnote-id') || el.hasAttribute('data-footnote-text')) && !readFootnoteElement(el)) {
       el.removeAttribute('data-footnote-id')
       el.removeAttribute('data-footnote-text')
@@ -417,9 +423,11 @@ export function sanitizeClipboardHTML(html: string, widths?: TablePasteWidths): 
     if (tableIndent !== null && (el.tagName !== 'TABLE' || !validIntegerAttribute(tableIndent) || Number(tableIndent) > MAX_INDENT_LEVEL))
       el.removeAttribute('data-table-indent')
     el.removeAttribute('span')
-    // A complete block selection needs no serialized schema context. Keep
-    // only that fixed signal, so imported HTML cannot supply node attributes.
-    if (el.getAttribute('data-pm-slice') !== '0 0 []') el.removeAttribute('data-pm-slice')
+    // Preserve whitespace for complete blocks and copied text within a line.
+    // Only fixed signals with an empty schema context may reach ProseMirror.
+    const slice = el.getAttribute('data-pm-slice')
+    if (slice !== '0 0 []' && !(slice === '1 1 []' && el.matches('p,h1,h2,h3,h4,h5,h6')))
+      el.removeAttribute('data-pm-slice')
     if (el.hasAttribute('class')) {
       const language =
         el.tagName === 'CODE' && [...el.classList].find((name) => /^language-[\w+#.-]+$/.test(name))
@@ -678,7 +686,8 @@ const YoutubeCard = Node.create<{ playback?: YoutubePlayback }>({
       return {
         dom: figure,
         update(next) {
-          if (next.type !== node.type || next.attrs.videoId !== node.attrs.videoId || next.attrs.title !== node.attrs.title) return false
+          if (next.type !== node.type || next.attrs.videoId !== node.attrs.videoId) return false
+          const renamed = next.attrs.title !== node.attrs.title
           const changed = next.attrs.start !== node.attrs.start || next.attrs.resume !== node.attrs.resume
           sizing.update(next)
           if (next.attrs.width !== node.attrs.width) {
@@ -686,6 +695,10 @@ const YoutubeCard = Node.create<{ playback?: YoutubePlayback }>({
             else image.removeAttribute('width')
           }
           node = next
+          if (renamed) {
+            figure.dataset.title = node.attrs.title
+            if (!playback) figure.querySelector('figcaption strong')!.textContent = node.attrs.title
+          }
           if (changed) {
             const url = videoURL(node.attrs.videoId, node.attrs.start)
             source.setAttribute('href', url)
@@ -693,8 +706,8 @@ const YoutubeCard = Node.create<{ playback?: YoutubePlayback }>({
             figure.querySelector('.youtube-title')?.setAttribute('href', url)
             if (node.attrs.resume === false) figure.dataset.resume = 'false'
             else delete figure.dataset.resume
-            playback?.cardUpdated(figure)
           }
+          if (changed || renamed) playback?.cardUpdated(figure)
           return true
         },
         stopEvent: event => event.target instanceof Element && !!event.target.closest('button, a, iframe') &&
@@ -897,8 +910,11 @@ export function editorExtensions(typingPreferences?: TypingPreferences, playback
     LineSelection,
     ClipboardIndentHighlight,
     HeadingLines,
+    HeadingPrefix,
     HeadingAnchors,
     HeadingFolding,
+    FoldProtection,
+    ParagraphFolding,
     Extension.create({ name: 'codeHighlighting', addProseMirrorPlugins: () => [codeHighlighting()] }),
     CleanPaste,
   ].map((extension) => withTypingRules(extension, typingPreferences, getHighlightColor))

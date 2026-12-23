@@ -28,8 +28,16 @@ function group(dialog: Locator, name: string) {
   return dialog.getByRole('button', { name: new RegExp('^' + name) })
 }
 
-async function asset(dataDir: string, path: string, title: string) {
-  const filename = '3e79a355-d379-46d6-aaf3-ea182bf399d8.' + path.split('.').at(-1)
+// The UUID alone identifies the reading. Only repeated references to the
+// same file should share it, even when the extensions differ.
+const assets = {
+  'duas-paginas.pdf': '3383bc6a-0049-4707-a894-ab8e19b227bb.pdf',
+  'playback/video.mp4': '3e79a355-d379-46d6-aaf3-ea182bf399d8.mp4',
+  'playback/audio.mp3': 'b512ece9-75ae-400b-b4ed-f1b6fac4144b.mp3',
+}
+
+async function asset(dataDir: string, path: keyof typeof assets, title: string) {
+  const filename = assets[path]
   await copyFile(mediaPath(path), join(dataDir, 'assets', filename))
   const kind = path.endsWith('.pdf') ? 'document' : 'media'
   return '<figure data-notarium="' + kind + '"><a href="../assets/' + filename + '">' + title + '</a></figure>'

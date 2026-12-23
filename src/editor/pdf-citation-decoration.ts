@@ -109,11 +109,9 @@ async function preview(link: HTMLAnchorElement, dest: PdfDestination, signal: Ab
   const workspace = pdfWorkspace()
   if (!workspace || signal.aborted || !link.isConnected) return
   const { api } = workspace
-  const src = '../assets/' + dest.file + '.pdf'
-  const reading = await api.attachmentDocument({ src, name: 'PDF', documentId: dest.reading })
+  const { ref, mark } = await workspace.locate(dest)
   if (signal.aborted || !link.isConnected || workspace !== pdfWorkspace()) return
-  const mark = reading.marks.find(item => item.id === dest.mark)
-  if (!mark || (mark.kind !== 'crop' && dest.format === 'panel')) return
+  if (mark.kind !== 'crop' && dest.format === 'panel') return
   const tip = document.createElement('div')
   tip.className = 'pdf-citation-preview'
   tip.setAttribute('role', 'tooltip')
@@ -123,7 +121,7 @@ async function preview(link: HTMLAnchorElement, dest: PdfDestination, signal: Ab
     const id = crypto.randomUUID()
     const cancel = () => { void api.cancelDocumentRead(id).catch(() => {}) }
     signal.addEventListener('abort', cancel, { once: true })
-    const file = await api.readDocument(src, id).finally(() => signal.removeEventListener('abort', cancel))
+    const file = await api.readDocument(ref.src, id).finally(() => signal.removeEventListener('abort', cancel))
     if (file.format !== 'pdf' || signal.aborted) return
     const { cropPreview } = await import('./pdf-crop-preview')
     if (signal.aborted) return
@@ -134,7 +132,7 @@ async function preview(link: HTMLAnchorElement, dest: PdfDestination, signal: Ab
   if (signal.aborted || !link.isConnected || !link.getClientRects().length || workspace !== pdfWorkspace()) return
   const text = mark.kind === 'comment' ? mark.comment || mark.label : mark.label
   tip.appendChild(document.createElement('span')).textContent = text.slice(0, 600)
-  tip.appendChild(document.createElement('small')).textContent = reading.name + ' · ' + t('Pág.') + ' ' + mark.page
+  tip.appendChild(document.createElement('small')).textContent = ref.name + ' · ' + t('Pág.') + ' ' + mark.page
   document.body.append(tip)
   signal.addEventListener('abort', () => tip.remove(), { once: true })
   const bounds = link.getBoundingClientRect()

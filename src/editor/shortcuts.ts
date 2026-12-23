@@ -1,21 +1,27 @@
 import { Extension, type Editor } from '@tiptap/core'
-import { AllSelection, Plugin, PluginKey, Selection, type EditorState, type Transaction, type SelectionBookmark } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction, type SelectionBookmark } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 import { undo, redo } from '@tiptap/pm/history'
 import { CellSelection } from '@tiptap/pm/tables'
 import type { Mark } from '@tiptap/pm/model'
 import { applyMarkerStyle, changeIndent, cycleTaskState, moveLine, toggleCurrentList } from './lists'
-import { hasPickedMarkers } from './line-selection'
+import { hasPickedMarkers, pickedLinePositions } from './line-selection'
 import { selectionHistoryAction } from './selection-history'
 import { deleteMarkerParts } from './delete-marker-parts'
 import type { OutlineGesture } from './outline-movement'
 import { restoreMoveSelection } from './move-history'
 import { currentTable, shiftSelectedTable } from './selected-table'
+import { noteEnd } from './table-navigation'
 import { cellCopyTarget, emptyCellArea } from './copy-cell'
 import { invertTableSelection, selectedCellArea } from './table-ranges'
 import { expandSelection } from './expand-selection'
 import { jumpToBlock } from './block-navigation'
+import { animatedImageURL } from '../shared/animated-image'
+import { avKind } from '../shared/av-media'
+import { selectedMedia } from './media-actions'
+import { precisionAt } from './precision'
 
-import { keyboardAction, shortcutSource, type Bindings, type EditorAction } from './shortcut-map'
+import { keyboardAction, shortcutFromEvent, shortcutSource, type Bindings, type EditorAction } from './shortcut-map'
 import { runFormatShortcut } from './format-shortcuts'
 export { defaultShortcuts, formatShortcut, keyboardAction, shortcutFromEvent, type EditorAction } from './shortcut-map'
 
@@ -163,6 +169,39 @@ export function runEditorAction(
   }
 }
 
+// Ctrl+click and the caption leave focus in the editor. Typing would replace
+// the selection, even when no player is available to handle the bracket.
+function selectedFrameKey(view: EditorView, text: string | null) {
+  if ((text !== '[' && text !== ']') || view.composing || view.state.selection.empty) return false
+  const items = selectedMedia(view.state)
+  if (!items.some(({ node }) => {
+    const src = node.attrs.src
+    return node.type.name === 'youtubeCard' ||
+      node.type.name === 'mediaFile' && avKind(src) === 'video' ||
+      node.type.name === 'image' && (/\.(gif|webp)$/i.test(src) || animatedImageURL(src))
+  })) return false
+  if (items.length === 1 && view.state.selection instanceof NodeSelection) {
+    const dom = view.nodeDOM(items[0].pos)
+    if (dom instanceof HTMLElement) precisionAt(dom)?.stepFromSelection(text)
+  }
+  return true
+}
+
+// A native jump updates the DOM before ProseMirror sees selectionchange.
+// Commit the caret on keydown so refocusing or typing cannot use the old one.
+function moveToNoteEdge(view: EditorView, end: boolean) {
+  const { doc, selection } = view.state
+  if (!(selection instanceof TextSelection || selection instanceof AllSelection) ||
+      pickedLinePositions(view.state).length) return false
+  const target = end ? noteEnd(view.state) : Selection.atStart(doc)
+  // Selecting an attachment would let the next keystroke replace it.
+  if (!(target instanceof TextSelection)) return false
+  const tr = view.state.tr
+  if (!selection.eq(target)) tr.setSelection(target)
+  view.dispatch(tr.scrollIntoView())
+  return true
+}
+
 export const EditorShortcuts = Extension.create<ShortcutOptions>({
   name: 'folioShortcuts',
   priority: 1200,
@@ -222,10 +261,28 @@ export const EditorShortcuts = Extension.create<ShortcutOptions>({
           }
         },
         props: {
+          // Some keyboard layouts deliver the printable bracket only on
+          // keypress (ProseMirror text input) or Chromium's beforeinput.
+          handleTextInput: (view, _from, _to, text) => selectedFrameKey(view, text),
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              if (event.target !== view.dom || event.inputType !== 'insertText' || event.isComposing ||
+                  !event.cancelable || event.defaultPrevented || !selectedFrameKey(view, event.data)) return false
+              event.preventDefault()
+              return true
+            },
+          },
           handleKeyDown: (view, event) => {
+            if (event.target === view.dom && !event.defaultPrevented && !event.isComposing &&
+                !event.ctrlKey && !event.altKey && !event.metaKey && selectedFrameKey(view, event.key)) return true
             const bindings = this.options.getBindings?.() ?? this.options.bindings
             const action = keyboardAction(event, bindings)
-            if (currentTable(view.state)) {
+            // A selected animation holds focus for frame controls. Move it
+            // back before indenting can detach and reinsert the image.
+            if ((action === 'indent' || action === 'outdent') && event.target instanceof HTMLImageElement)
+              view.focus()
+            const table = currentTable(view.state)
+            if (table) {
               const tableAction = keyboardAction(event, bindings, 'table')
               if (tableAction === 'tableExpandRow' || tableAction === 'tableExpandColumn')
                 return event.repeat || expandSelection(view, tableAction === 'tableExpandRow' ? 'row' : 'column')
@@ -253,6 +310,10 @@ export const EditorShortcuts = Extension.create<ShortcutOptions>({
             }
             if (!event.altKey || (event.key === 'Alt' && !event.repeat)) finish()
             if (!action) {
+              if ((event.key === 'Home' || event.key === 'End') && !event.metaKey &&
+                  shortcutFromEvent(event) === 'Ctrl+' + event.key &&
+                  !table && !event.defaultPrevented && !view.composing && event.target === view.dom &&
+                  view.editable && view.hasFocus()) return moveToNoteEdge(view, event.key === 'End')
               if (!event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
                   (event.key === 'Delete' || event.key === 'Backspace') && deleteMarkerParts(view)) return true
               // Suppress a reassigned default before StarterKit's fallback keymap.

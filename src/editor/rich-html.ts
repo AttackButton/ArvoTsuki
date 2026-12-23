@@ -306,16 +306,19 @@ function readBlockElement(el: Element): JSONContent {
   }
   if (tag === 'table') return readTable(el)
   if (/^(p|h[1-6])$/.test(tag)) {
-    attrs(el, tag === 'p' ? ['data-indent', 'style'] : ['data-indent', 'style', 'data-heading-id'])
+    attrs(el, ['data-indent', 'style', tag === 'p' ? 'data-fold-group' : 'data-heading-id'])
     const headingId = el.getAttribute('data-heading-id')
     if (headingId !== null && !isLibraryId(headingId)) return unsupported()
+    const foldGroup = el.getAttribute('data-fold-group')
+    if (foldGroup !== null && !isLibraryId(foldGroup)) return unsupported()
     const style = approvedStyles(el, ['text-align'])
     return {
       type: tag === 'p' ? 'paragraph' : 'heading',
       attrs: {
         indent: integerAttribute(el, 'data-indent'),
         textAlign: style['text-align'] ?? null,
-        ...(tag !== 'p' && { level: +tag[1], headingId: headingId?.toLowerCase() ?? null }),
+        ...(tag === 'p' ? { foldGroup: foldGroup?.toLowerCase() ?? null }
+          : { level: +tag[1], headingId: headingId?.toLowerCase() ?? null }),
       },
       content: [...el.childNodes].flatMap((n) => inlineHTML(n)),
     }
@@ -616,8 +619,10 @@ export function writeRich(node: JSONContent, leadingCheck?: boolean): string {
         : ''
       const input = leadingCheck == null ? '' : '<input type="checkbox" disabled' + (leadingCheck ? ' checked' : '') + '>'
       if (a.headingId && (node.type !== 'heading' || !isLibraryId(a.headingId))) unsupported()
+      if (a.foldGroup != null && (node.type !== 'paragraph' || !isLibraryId(a.foldGroup))) unsupported()
       const anchor = a.headingId ? ' data-heading-id="' + a.headingId + '"' : ''
-      html = '<' + tag + indent + align + anchor + '>' + input + content + '</' + tag + '>'
+      const group = a.foldGroup ? ' data-fold-group="' + a.foldGroup + '"' : ''
+      html = '<' + tag + indent + align + anchor + group + '>' + input + content + '</' + tag + '>'
       break
     }
     case 'text':

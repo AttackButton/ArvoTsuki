@@ -4,12 +4,16 @@ import type { PlaybackMode } from '../src/shared/api'
 import { avPlaybackURL } from '../src/shared/av-media'
 import { serializeMarkdown } from '../src/editor/codec'
 import { editorExtensions } from '../src/editor/schema'
-import { mediaCardTime, refreshMediaFileViews, seekMediaCard, type MediaPlaybackOptions } from '../src/editor/media-file-view'
+import { mediaCardTime, refreshMediaFileViews, savePlaybackPositions, seekMediaCard, type MediaPlaybackOptions } from '../src/editor/media-file-view'
 import { precisionAt } from '../src/editor/precision'
 import type { CopyControls } from '../src/editor/keep-copy-control'
 
 const local = '../assets/11111111-1111-1111-1111-111111111111.mkv'
 const web = 'https://example.org/aula.m4a?lang=pt'
+const saved = {
+  id: '11111111-1111-1111-1111-111111111111', name: 'Aula', createdAt: '', updatedAt: '',
+  sourceId: null, suggestedName: '', position: 78, marks: [],
+}
 let editor: Editor
 let host: HTMLElement
 beforeEach(() => {
@@ -73,10 +77,7 @@ it.each(['click', 'auto', 'file'] as const)('abre marcadores de áudio em modo %
 })
 
 it('o marcador zero prevalece sobre uma retomada pendente sem interferir nas próximas aberturas normais', async () => {
-  const attachmentDocument = vi.fn<NonNullable<MediaPlaybackOptions['attachmentDocument']>>(async () => ({
-    id: '11111111-1111-1111-1111-111111111111', name: 'Aula', createdAt: '', updatedAt: '',
-    sourceId: null, suggestedName: '', position: 78, marks: [],
-  }))
+  const attachmentDocument = vi.fn<NonNullable<MediaPlaybackOptions['attachmentDocument']>>(async () => saved)
   const { card, action } = mount(local, 'click', false, { attachmentDocument })
   const open = () => {
     action.click()
@@ -93,6 +94,198 @@ it('o marcador zero prevalece sobre uma retomada pendente sem interferir nas pr�
   action.click()
   const second = open()
   await vi.waitFor(() => expect(second.currentTime).toBe(78))
+})
+
+it('uma leitura tardia aplica a posição sem ligar o som depois de sair da nota', async () => {
+  let finish!: () => void
+  const read = new Promise<void>(resolve => { finish = resolve })
+  const { card, action, isActive, refresh } = mount(local, 'click', false, {
+    attachmentDocument: async () => { await read; return saved },
+    isTabOpen: () => false,
+  })
+  action.click()
+  const video = card.querySelector('video')!
+  Object.defineProperty(video, 'duration', { value: 240 })
+  video.dispatchEvent(new Event('loadedmetadata'))
+  expect(video.play).not.toHaveBeenCalled()
+  isActive.mockReturnValue(false)
+  refresh()
+  expect(video.pause).toHaveBeenCalledOnce()
+  finish()
+  await vi.waitFor(() => expect(video.currentTime).toBe(saved.position))
+  expect(video.play).not.toHaveBeenCalled()
+})
+
+it('ao sair durante um salto, o flush espera a gravação já iniciada sem duplicá-la', async () => {
+  let finish!: () => void
+  const writing = new Promise<void>(resolve => { finish = resolve })
+  const attachmentDocument = vi.fn<NonNullable<MediaPlaybackOptions['attachmentDocument']>>(async (_, action) => {
+    if (action) await writing
+    return saved
+  })
+  const { card, action } = mount(local, 'click', false, { attachmentDocument })
+  action.click()
+  const video = card.querySelector('video')!
+  Object.defineProperty(video, 'duration', { value: 240 })
+  video.dispatchEvent(new Event('loadedmetadata'))
+  await vi.waitFor(() => expect(video.play).toHaveBeenCalledOnce())
+  Object.defineProperty(video, 'seeking', { value: true })
+  video.currentTime = 8.75
+  video.dispatchEvent(new Event('pause'))
+  const flushed = vi.fn()
+  const done = savePlaybackPositions(editor.view).then(flushed)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(flushed).not.toHaveBeenCalled()
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 8.75 })
+  finish()
+  await done
+  expect(flushed).toHaveBeenCalledOnce()
+})
+
+async function switchCards(independent = false) {
+  let finish!: () => void, fail!: (error: Error) => void
+  const writing = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject })
+  let position = 12
+  const notify = vi.fn()
+  const attachmentDocument = vi.fn<NonNullable<MediaPlaybackOptions['attachmentDocument']>>(async (ref, action) => {
+    if (action?.type === 'position') {
+      await writing
+      position = action.position
+    }
+    return { ...saved, position: ref.documentId ? 3 : position }
+  })
+  mount([local, local], 'click', false, { attachmentDocument, notify })
+  if (independent) {
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(1, 'documentId', '22222222-2222-2222-2222-222222222222'))
+  }
+  const [a, b] = host.querySelectorAll<HTMLElement>('figure.media-file')
+  const toggle = (card: HTMLElement) => card.querySelector<HTMLButtonElement>('.media-file-actions button')!.click()
+  const open = (card: HTMLElement) => {
+    toggle(card)
+    const video = card.querySelector('video')!
+    Object.defineProperty(video, 'duration', { value: 60 })
+    Object.defineProperty(video, 'readyState', { value: video.HAVE_METADATA })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    return video
+  }
+  const first = open(a)
+  await vi.waitFor(() => expect(first.currentTime).toBe(12))
+  first.currentTime = 15.75
+  // Native pause changes paused synchronously but queues the pause event.
+  let paused = false
+  Object.defineProperty(first, 'paused', { get: () => paused })
+  vi.spyOn(first, 'pause').mockImplementation(() => { paused = true })
+  return { first, b, open: () => open(b), close: () => toggle(b), attachmentDocument, notify, finish, fail }
+}
+
+it('a coleta para o backup informa a falha de gravação e tenta novamente sem pausar', async () => {
+  const { first, attachmentDocument, fail, notify } = await switchCards()
+  const saving = savePlaybackPositions(editor.view, 'backup')
+  fail(Error('Falha ao gravar'))
+  expect(await saving).toBe(false)
+  expect(notify).not.toHaveBeenCalled()
+  expect(first.paused).toBe(false)
+  first.currentTime = 17.125
+  attachmentDocument.mockResolvedValueOnce({ ...saved, position: 17.125 })
+  expect(await savePlaybackPositions(editor.view, 'backup')).toBe(true)
+  expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 17.125 })
+  expect(first.paused).toBe(false)
+})
+
+it.each(['automática', 'manual'])('aguarda a gravação da pausa %s antes de ler o ponto do cartão vinculado', async method => {
+  const { first, open, attachmentDocument, finish } = await switchCards()
+  if (method === 'manual') first.pause()
+  const next = open()
+  expect(first.paused).toBe(true)
+  first.dispatchEvent(new Event('pause'))
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 15.75 })
+  expect(next.currentTime).toBe(0)
+  finish()
+  await vi.waitFor(() => expect(next.currentTime).toBe(15.75))
+  expect(attachmentDocument).toHaveBeenCalledTimes(3)
+})
+
+it('o marcador zero escolhido durante a troca prevalece sobre a posição do cartão anterior', async () => {
+  const { b, open, attachmentDocument, finish } = await switchCards()
+  const next = open()
+  expect(seekMediaCard(b, 0)).toBe(true)
+  finish()
+  await vi.waitFor(() => expect(attachmentDocument).toHaveBeenLastCalledWith(expect.anything(), { type: 'position', position: 0 }))
+  expect(next.currentTime).toBe(0)
+})
+
+it('a cópia independente abre com seu próprio tempo mesmo durante a gravação do original', async () => {
+  const { first, open, finish } = await switchCards(true)
+  const next = open()
+  first.dispatchEvent(new Event('pause'))
+  await vi.waitFor(() => expect(next.currentTime).toBe(3))
+  finish()
+  await savePlaybackPositions(editor.view)
+  expect(first.currentTime).toBe(15.75)
+  expect(next.currentTime).toBe(3)
+})
+
+it('recolher o cartão de destino durante a gravação cancela a retomada', async () => {
+  const { open, close, finish, attachmentDocument } = await switchCards()
+  const next = open()
+  const play = vi.spyOn(next, 'play')
+  play.mockClear()
+  close()
+  finish()
+  await savePlaybackPositions(editor.view)
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  expect(next.isConnected).toBe(false)
+  expect(play).not.toHaveBeenCalled()
+})
+
+it('uma falha de gravação interrompe a troca e permite repetir sem reproduzir o instante antigo', async () => {
+  const { b, first, open, fail, attachmentDocument, notify } = await switchCards()
+  const next = open()
+  const error = Error('Falha ao gravar')
+  fail(error)
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(error))
+  expect(next.isConnected).toBe(false)
+  expect(b.textContent).toContain('Tentar novamente')
+  expect(first.currentTime).toBe(15.75)
+  expect(attachmentDocument).toHaveBeenCalledTimes(2)
+  attachmentDocument.mockImplementation(async () => ({ ...saved, position: 15.75 }))
+  const retry = open()
+  await vi.waitFor(() => expect(retry.currentTime).toBe(15.75))
+  expect(attachmentDocument.mock.calls[2][1]).toEqual({ type: 'position', position: 15.75 })
+})
+
+it('se a leitura falhar depois da pausa, a troca não recomeça do zero nem apaga o ponto salvo', async () => {
+  const { first, open, finish, attachmentDocument, notify } = await switchCards()
+  const next = open()
+  const error = Error('Falha ao consultar a posição')
+  attachmentDocument.mockRejectedValueOnce(error)
+  finish()
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(error))
+  expect(next.isConnected).toBe(false)
+  expect(first.currentTime).toBe(15.75)
+  expect(attachmentDocument).toHaveBeenCalledTimes(3)
+  const retry = open()
+  await vi.waitFor(() => expect(retry.currentTime).toBe(15.75))
+})
+
+it('a conversão MKV respeita a pausa solicitada ao trocar de aba, mesmo se o usuário já voltou', async () => {
+  let finish!: (url: string) => void
+  const conversion = new Promise<string>(resolve => { finish = resolve })
+  const { card, action, refresh, isActive } = mount(local, 'click', false, {
+    preferences: () => ({ keepVideoPlaying: false }), prepareCompatibleVideo: () => conversion,
+  })
+  action.click()
+  const video = card.querySelector('video')!
+  video.dispatchEvent(new Event('loadeddata'))
+  isActive.mockReturnValue(false)
+  refresh()
+  isActive.mockReturnValue(true)
+  refresh()
+  finish('folio-media://compatible/teste')
+  await vi.waitFor(() => expect(video.src).toBe('folio-media://compatible/teste'))
+  expect(video.play).toHaveBeenCalledOnce()
 })
 
 it('o último marcador escolhido durante a conversão MKV acompanha a mudança de bloco e a troca de fonte', async () => {

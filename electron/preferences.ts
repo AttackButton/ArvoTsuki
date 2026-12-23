@@ -25,6 +25,7 @@ export interface WindowBounds {
   y?: number
   width: number
   height: number
+  maximized?: boolean
 }
 
 export const defaults: Preferences = {
@@ -47,7 +48,7 @@ export const defaults: Preferences = {
   autoLinkWebUrls: true,
   confirmExternalLinks: false,
   linkSuggestionsExplicit: true,
-  linkSuggestionsProse: true,
+  linkSuggestionsProse: false,
   reviewLinksOnRename: true,
   showLinkCounts: true,
   showTagCounts: true,
@@ -89,6 +90,7 @@ export const defaults: Preferences = {
   previewPdf: true,
   pdfColors: defaultPdfColors,
   pdfConfirmDelete: false,
+  pdfSelectionLinks: false,
   pdfResume: true,
   pdfExpand: false,
   previewMarkdown: true,
@@ -101,6 +103,7 @@ export const defaults: Preferences = {
   pastePdfCards: true,
   pageEmbedOverrides: {},
   pasteYoutubeCards: true,
+  fetchYoutubeTitleOnInsert: true,
   includeYoutubeSourceLink: false,
   resumeYoutubeOnReturn: false,
   keepPdfOpen: true,
@@ -136,6 +139,8 @@ export const defaults: Preferences = {
   treeIconColors: {},
   showPageOutline: true,
   showHeadingFoldControls: true,
+  showListFoldControls: false,
+  foldControlsOnHover: true,
   enableFootnotes: true,
   enableMath: true,
   footnoteCopyPageIds: [],
@@ -156,6 +161,9 @@ export const defaults: Preferences = {
   includeListDescendants: true,
   listMarkersByLevel: true,
   autoRenumberFollowing: true,
+  preventHeadingLeadingSpaces: false,
+  preventBulletLeadingSpaces: false,
+  preventNumberLeadingSpaces: false,
   applyNumericMarkerFormatToFollowing: false,
   listFormat: STANDARD_LIST_FORMAT,
   taskCheckboxPosition: 'after',
@@ -296,6 +304,7 @@ export function validatePrefs(patch: Partial<Preferences>) {
     pdfColors: v => Array.isArray(v) && v.length === defaultPdfColors.length &&
       [...v].every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)),
     pdfConfirmDelete: v => typeof v === 'boolean',
+    pdfSelectionLinks: v => typeof v === 'boolean',
     pdfResume: v => typeof v === 'boolean',
     pdfExpand: v => typeof v === 'boolean',
     previewMarkdown: (v) => typeof v === 'boolean',
@@ -311,6 +320,7 @@ export function validatePrefs(patch: Partial<Preferences>) {
       Object.entries(entry).every(([key, flag]) =>
         (key === 'pasteWebsiteCards' || key === 'pastePdfCards') && typeof flag === 'boolean')),
     pasteYoutubeCards: (v) => typeof v === 'boolean',
+    fetchYoutubeTitleOnInsert: v => typeof v === 'boolean',
     includeYoutubeSourceLink: (v) => typeof v === 'boolean',
     resumeYoutubeOnReturn: (v) => typeof v === 'boolean',
     keepPdfOpen: v => typeof v === 'boolean',
@@ -350,6 +360,8 @@ export function validatePrefs(patch: Partial<Preferences>) {
     treeIconColors: (v) => itemMap(v, color => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)),
     showPageOutline: (v) => typeof v === 'boolean',
     showHeadingFoldControls: (v) => typeof v === 'boolean',
+    showListFoldControls: (v) => typeof v === 'boolean',
+    foldControlsOnHover: (v) => typeof v === 'boolean',
     enableFootnotes: (v) => typeof v === 'boolean',
     enableMath: (v) => typeof v === 'boolean',
     footnoteCopyPageIds: uniqueIds,
@@ -370,6 +382,9 @@ export function validatePrefs(patch: Partial<Preferences>) {
     includeListDescendants: (v) => typeof v === 'boolean',
     listMarkersByLevel: (v) => typeof v === 'boolean',
     autoRenumberFollowing: (v) => typeof v === 'boolean',
+    preventHeadingLeadingSpaces: (v) => typeof v === 'boolean',
+    preventBulletLeadingSpaces: (v) => typeof v === 'boolean',
+    preventNumberLeadingSpaces: (v) => typeof v === 'boolean',
     applyNumericMarkerFormatToFollowing: (v) => typeof v === 'boolean',
     listFormat: isListFormat,
     taskCheckboxPosition: (v) => v === 'after' || v === 'before',

@@ -1,4 +1,5 @@
 import { sharedUndo } from './split-editors'
+import { headingPrefix } from './heading-prefix'
 import type { AnyExtension, ExtensionConfig } from '@tiptap/core'
 import { closeHistory, redo, undo } from '@tiptap/pm/history'
 import { AllSelection, NodeSelection, Plugin, PluginKey, type EditorState, type Selection, type Transaction } from '@tiptap/pm/state'
@@ -112,6 +113,10 @@ export function rememberSelectionClear(tr: Transaction) {
 export function selectionHistoryAction(
   state: EditorState, action: Direction, dispatch?: (tr: Transaction) => void,
 ) {
+  if (action === 'undo' && headingPrefix.getState(state)) {
+    dispatch?.(state.tr.setMeta(headingPrefix, 0))
+    return true
+  }
   const history = pending.getState(state) ?? empty
   const saved = history[action].at(-1)
   if (!saved || saved.selection.$anchor.doc !== state.doc) return false

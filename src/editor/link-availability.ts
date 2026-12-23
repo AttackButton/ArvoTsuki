@@ -12,6 +12,7 @@ export interface LinkTargets {
   items: Map<string, TreeItem>
   pending: Record<string, string>
   location: string
+  unavailablePdfs?: Map<string, string>
 }
 
 export const linkModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
@@ -50,10 +51,12 @@ function decorate(doc: Node, targets: LinkTargets, open?: OpenDestination) {
   for (const link of documentLinks(doc)) {
     const pdf = pdfDestination(link.href)
     if (pdf) {
+      const reason = targets.unavailablePdfs?.get(link.href)
       decorations.push(Decoration.inline(link.from, link.to, {
         class: 'pdf-citation pdf-citation-' + pdf.format,
         style: '--pdf-color:' + (pdf.color === 'none' ? 'var(--line)' : '#' + pdf.color),
-        'aria-label': t('Ir à marcação no PDF') + ' · ' + t('Página') + ' ' + pdf.page,
+        'aria-label': reason ?? t('Ir à marcação no PDF') + ' · ' + t('Página') + ' ' + pdf.page,
+        ...(reason && { 'data-link-state': 'unavailable', title: reason }),
       }))
       continue
     }

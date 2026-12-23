@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import type { Page } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
 import { expect, launch, test } from './electronFixture'
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
@@ -18,6 +18,86 @@ async function seed(page: Page, markdown: string) {
   await expect(editor(page)).toBeVisible()
   return saved
 }
+
+async function restart(app: ElectronApplication, dataDir: string) {
+  const exited = once(app.process(), 'exit')
+  const closed = app.waitForEvent('close')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+  await Promise.all([closed, exited])
+  return launch(dataDir)
+}
+
+test('digitar em títulos vazios com seta preserva o texto ao editar, recolher e reiniciar', async ({ app, page, dataDir }) => {
+  const levels = [1, 2, 3, 4, 5, 6]
+  const { id } = await seed(page, levels.map(n => '<p></p>\n\nCorpo ' + n).join('\n\n'))
+  const body = editor(page)
+  for (const n of levels) {
+    const heading = body.locator('h' + n)
+    await body.locator('p').filter({ hasText: /^$/ }).first().click()
+    await page.keyboard.type('#'.repeat(n) + ' T')
+    // The button label comes from the document, even if the DOM shows stray text in the widget.
+    await expect(toggle(page, 'T', 'Recolher')).toBeVisible()
+    await page.keyboard.type('íxytulo ' + n)
+    await page.keyboard.press('Home')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Backspace')
+    await expect(heading).toHaveText('Tíytulo ' + n)
+    await page.keyboard.press('Delete')
+    await expect(heading).toHaveText('Título ' + n)
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await page.keyboard.press('Control+z')
+    await expect(heading).toHaveText('Título ' + n)
+    await page.keyboard.press('Control+y')
+    await expect(toggle(page, 'Título ' + n + '!', 'Recolher')).toBeVisible()
+  }
+  const expected = levels.map(n => '#'.repeat(n) + ' Título ' + n + '!\n\nCorpo ' + n).join('\n\n')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(async id => (await window.desktop.readPage(id)).markdown.trim(), id)).toBe(expected)
+  for (const n of levels.toReversed()) await toggle(page, 'Título ' + n + '!', 'Recolher').click()
+  await expect(body.getByText('Corpo 1')).toBeHidden()
+
+  const reopened = await restart(app, dataDir)
+  try {
+    const next = await reopened.firstWindow()
+    for (const n of levels) {
+      await toggle(next, 'Título ' + n + '!', 'Expandir').click()
+      await expect(editor(next).locator('h' + n)).toHaveText('Título ' + n + '!')
+      await expect(editor(next).getByText('Corpo ' + n, { exact: true })).toBeVisible()
+    }
+    expect((await next.evaluate(id => window.desktop.readPage(id), id)).markdown.trim()).toBe(expected)
+  } finally { await reopened.close() }
+})
+
+test('Backspace mostra o prefixo recém-convertido e permite apagar e reescrever o texto do título', async ({ page }) => {
+  await seed(page, '<p></p>\n\n#### Subtítulo\n\nCorpo')
+  const body = editor(page)
+  const caretInHeading = () => body.evaluate(el => {
+    const { view, state } = (el as HTMLElement & { editor: import('@tiptap/core').Editor }).editor
+    const caret = view.coordsAtPos(state.selection.head)
+    const box = el.querySelector('h3')!.getBoundingClientRect()
+    return caret.bottom > box.top && caret.top < box.bottom && caret.left >= box.left && caret.left <= box.right
+  })
+  await body.locator('p').first().click()
+  await page.keyboard.type('### ')
+  await expect(body.locator('h3')).toBeVisible()
+  expect(await caretInHeading()).toBe(true)
+  await page.keyboard.press('Backspace')
+  await expect(body.locator('h3')).toHaveAttribute('data-heading-prefix', '###')
+  await expect(body.locator('h3')).toHaveText('')
+  await page.keyboard.type(' A')
+  await expect(toggle(page, 'A', 'Recolher')).toBeVisible()
+  await page.keyboard.press('Backspace')
+  await expect(body.locator('h3')).toHaveText('')
+  await page.keyboard.type('Novo')
+  expect(await caretInHeading()).toBe(true)
+  await toggle(page, 'Novo', 'Recolher').press('Space')
+  await expect(body.locator('h4')).toBeHidden()
+  await toggle(page, 'Novo', 'Expandir').press('Enter')
+  await expect(body.locator('h4')).toHaveText('Subtítulo')
+  await expect(body.locator('h3')).toHaveText('Novo')
+  await expect(body.locator('img[data-page-image]')).toHaveCount(0)
+})
 
 test('uma seção preserva os ramos internos e alcança até o fim da nota em qualquer nível', async ({ page }) => {
   const markdown = '# Guia\n\n### Preparação\n\nMaterial de apoio\n\n### Prática\n\nTarefa do dia\n\n# Apêndice\n\n###### Referências\n\nÚltima referência'
@@ -60,12 +140,7 @@ test('os títulos recolhidos acompanham a edição e voltam no mesmo estado apó
   await page.keyboard.type(' anual')
   await expect(toggle(page, 'Plano anual', 'Expandir')).toBeVisible()
   await expect(editor(page).getByText('Prazo de abril')).toBeHidden()
-  const exited = once(app.process(), 'exit')
-  const closed = app.waitForEvent('close')
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
-  await Promise.all([closed, exited])
-
-  const reopened = await launch(dataDir)
+  const reopened = await restart(app, dataDir)
   try {
     const next = await reopened.firstWindow()
     await expect(editor(next).getByText('Abertura revisada')).toBeVisible()
@@ -125,34 +200,52 @@ test('Exibir recolhe a partir do nível escolhido e expande todas as seções', 
 test('a preferência das setas vale em todas as abas e recupera os recolhimentos ao reativar', async ({ page }) => {
   await page.evaluate(async () => {
     const api = window.desktop
-    const plan = await api.create('page', null, 'Planejamento', '# Meta\n\nPrimeira entrega\n\n# Prazo\n\nSexta-feira')
-    const work = await api.create('page', null, 'Execução', '# Revisão\n\nSegunda entrega')
-    await api.setPreferences({ openPageIds: [plan.id, work.id], lastPageId: plan.id })
+    const plan = await api.create('page', null, 'Planejamento', '# Meta\n\nPrimeira entrega\n\n# Prazo\n\nSexta-feira\n\nÀ tarde')
+    const work = await api.create('page', null, 'Execução', '# Revisão\n\nSegunda entrega\n\nDetalhes da entrega')
+    await api.setPreferences({ openPageIds: [plan.id, work.id], lastPageId: plan.id, showListFoldControls: true })
   })
   await page.reload()
   const body = editor(page)
   const tab = (name: string) => page.getByRole('tab', { name, exact: true })
-  const arrows = body.locator('.heading-fold-toggle:visible')
+  const arrows = body.locator('.heading-fold-toggle:visible, .paragraph-fold-toggle:visible')
   const first = body.getByText('Primeira entrega', { exact: true })
   const second = body.getByText('Segunda entrega', { exact: true })
+  const details = body.getByText('Detalhes da entrega', { exact: true })
+
+  async function foldCommandFrom(text: string) {
+    await body.getByText(text, { exact: true }).click()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Control+Shift+End')
+    await page.keyboard.press('Shift+F10')
+    return page.getByRole('group', { name: 'Opções da nota', exact: true })
+      .getByRole('button', { name: 'Tornar trecho recolhível', exact: true })
+  }
 
   async function setArrows(enabled: boolean) {
     await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
     await page.getByRole('button', { name: 'Preferências', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Preferências' })
-    await dialog.getByRole('searchbox', { name: 'Pesquisar configurações' }).fill('recolher titulos')
-    const checkbox = dialog.getByRole('checkbox', { name: 'Expandir ou recolher títulos', exact: true })
-    await expect(checkbox).toBeChecked({ checked: !enabled })
-    await checkbox.setChecked(enabled)
+    await dialog.getByRole('searchbox', { name: 'Pesquisar configurações' }).fill('recolher')
+    for (const name of ['Expandir ou recolher títulos', 'Expandir ou recolher listas e trechos']) {
+      const checkbox = dialog.getByRole('checkbox', { name, exact: true })
+      await expect(checkbox).toBeChecked({ checked: !enabled })
+      await checkbox.setChecked(enabled)
+    }
     await dialog.getByRole('button', { name: 'Salvar', exact: true }).click()
     await expect(dialog).toBeHidden()
   }
 
   await toggle(page, 'Meta', 'Recolher').click()
   await tab('Execução').click()
+  const create = await foldCommandFrom('Segunda entrega')
+  await create.press('Enter')
+  await expect(body).toBeFocused()
+  await body.getByRole('button', { name: 'Recolher trecho: Segunda entrega', exact: true }).click()
+  await expect(details).toBeHidden()
   await toggle(page, 'Revisão', 'Recolher').click()
   await setArrows(false)
   await expect(second).toBeVisible()
+  await expect(details).toBeVisible()
   await expect(arrows).toHaveCount(0)
   await tab('Planejamento').click()
   await expect(first).toBeVisible()
@@ -161,6 +254,10 @@ test('a preferência das setas vale em todas as abas e recupera os recolhimentos
   await page.reload()
   await expect(first).toBeVisible()
   await expect(arrows).toHaveCount(0)
+  const disabled = await foldCommandFrom('Sexta-feira')
+  await expect(disabled).toBeDisabled()
+  await expect(disabled).toHaveAttribute('title', /Preferências/)
+  await page.keyboard.press('Escape')
   await setArrows(true)
   await expect(toggle(page, 'Meta', 'Expandir')).toBeVisible()
   await expect(first).toBeHidden()
@@ -168,4 +265,7 @@ test('a preferência das setas vale em todas as abas e recupera os recolhimentos
   await tab('Execução').click()
   await expect(toggle(page, 'Revisão', 'Expandir')).toBeVisible()
   await expect(second).toBeHidden()
+  await toggle(page, 'Revisão', 'Expandir').click()
+  await expect(body.getByRole('button', { name: 'Expandir trecho: Segunda entrega', exact: true })).toBeVisible()
+  await expect(details).toBeHidden()
 })

@@ -78,6 +78,14 @@ it('não junta duas linhas separadas por quebras literais do Markdown nem muda a
   expect(tr.selection.$from.parentOffset).toBe('Um\r\nDo'.length)
 })
 
+it('ao excluir a primeira linha vazia, preserva a largura reservada às continuações', () => {
+  const source = doc(schema.node('unmarkedItem', { markerGutter: 'children 5 0.3' },
+    [p(), p('Detalhe'), ol(4, item(p('Filho')))]))
+  const result = clean(source, 1)
+  expect(result.firstChild!.attrs.markerGutter).toBe('5 0.3')
+  expect(positions(result)).toEqual(positions(source))
+})
+
 it('conserva a coluna de continuações e de sublistas ao retirar grupos vazios com margens positivas e negativas', () => {
   const source = doc(group(3, p(), p('Antes'), ol(6, item(p('Pai'), group(-2, p(), p('À esquerda'),
     ol(3, item(p('Subitem'))), p('Detalhe', 1))), item(p('Seguinte')))), p('Fim', 2))

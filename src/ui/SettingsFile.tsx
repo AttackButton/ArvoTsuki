@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileInput, FileOutput } from 'lucide-react'
 import { t } from '../i18n'
@@ -67,16 +67,30 @@ function ReviewSettings({ file, groups, review, close }: {
   </Dialog>
 }
 
-export function SettingsFile({ api, current, review, busy }: {
+export function SettingsFile({ api, current, review, busy, initial }: {
   api: SettingsApi
+  initial?: SettingsImport
   current: () => Preferences
   review: (patch: PortableSettings) => void
   busy: boolean
 }) {
   const [pending, setPending] = useState(false)
+  const [incoming, setIncoming] = useState<{ file: SettingsImport; groups: SettingsGroup[] }>()
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [incoming, setIncoming] = useState<{ file: SettingsImport; groups: SettingsGroup[] }>()
+
+  function reviewFile(file: SettingsImport, settings: PortableSettings) {
+    const groups = changedGroups(settings, file.settings)
+    if (groups.length) setIncoming({ file, groups })
+    else setNotice(file.missingOcrLanguages
+      ? t('Alguns idiomas de OCR não estão instalados. A seleção atual será mantida.')
+      : t('As configurações já são iguais.'))
+  }
+
+  // Open the review only after the parent preferences dialog is modal.
+  useEffect(() => {
+    if (initial) reviewFile(initial, portableSettings(current()))
+  }, [initial])
 
   async function transfer(action: 'export' | 'import') {
     if (pending || busy) return
@@ -92,11 +106,7 @@ export function SettingsFile({ api, current, review, busy }: {
       }
       const file = await api.importSettings()
       if (!file) return
-      const groups = changedGroups(settings, file.settings)
-      if (groups.length) setIncoming({ file, groups })
-      else setNotice(file.missingOcrLanguages
-        ? t('Alguns idiomas de OCR não estão instalados. A seleção atual será mantida.')
-        : t('As configurações já são iguais.'))
+      reviewFile(file, settings)
     } catch (cause) {
       setError(backupErrorMessage(cause))
     } finally { setPending(false) }

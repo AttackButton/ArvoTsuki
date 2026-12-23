@@ -61,7 +61,7 @@ export class PageRecovery {
   private awaitingClear = new Set<string>()
   private damaged = new Map<string, string[]>()
 
-  constructor(private pages: string) {
+  constructor(private pages: string, private reviewingBackup = false) {
     this.directory = join(pages, '.recovery')
   }
 
@@ -94,7 +94,7 @@ export class PageRecovery {
   }
 
   private expired(copy: Copy) {
-    return copy.kind !== 'pending' && Date.now() - copy.time >= retention
+    return !this.reviewingBackup && copy.kind !== 'pending' && Date.now() - copy.time >= retention
   }
 
   async read(copy: Copy) {

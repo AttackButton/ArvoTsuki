@@ -29,6 +29,57 @@ function pos(name: string) {
 }
 const pick = (name: string) => NodeSelection.create(editor.state.doc, pos(name))
 
+it('atravessa as linhas reais em um salto e cria só a distância restante ao soltar a imagem', () => {
+  open('<p>Legenda ' + photo + '</p>' + '<p>Texto</p>'.repeat(7) + '<p></p>')
+  const source = pick('image')
+  const before = editor.state.doc
+  const drag = createDragMovement(editor, source, true, { minRows: 0, maxRows: 13, extraRows: 5 })
+  for (const [requested, distance, added] of [[50, 13, 5], [8, 8, 0], [10, 10, 2], [11, 11, 3], [1, 1, 0]]) {
+    const { transaction, rows } = drag.plan(requested, 0)
+    expect(rows).toBe(distance)
+    expect(transaction.doc.childCount).toBe(before.childCount + added)
+    expect(transaction.doc.child(rows)).toBe(before.firstChild)
+    expect((transaction.selection as NodeSelection).node).toBe(source.node)
+    expect(editor.state.doc).toBe(before)
+  }
+  const { transaction } = drag.plan(11, 2)
+  editor.view.dispatch(transaction)
+  expect(editor.state.doc.lastChild!.attrs.indent).toBe(2)
+  expect(editor.state.doc.lastChild!.lastChild).toBe(source.node)
+  expect(runDocumentHistory(editor, 'undo')).toBe(true)
+  expect(editor.state.doc.eq(before)).toBe(true)
+})
+
+it('preserva o número ao abrir espaço antes do último item e mantém o subitem no mesmo ramo', () => {
+  open('<ol start="7"><li><p>A</p></li><li><p>B</p><ul><li><p>C</p></li></ul></li></ol>')
+  const before = editor.state.doc
+  editor.commands.setTextSelection(pos('B'))
+  expect(runEditorAction(editor, 'moveLineDown')).toBe(true)
+  const { doc, selection } = editor.state
+  expect(doc.childCount).toBe(3)
+  expect(doc.firstChild!.attrs.start).toBe(7)
+  expect(doc.child(1).eq(editor.schema.nodes.paragraph.create())).toBe(true)
+  expect(doc.lastChild!.attrs.start).toBe(8)
+  expect(doc.lastChild!.firstChild!.eq(before.firstChild!.lastChild!)).toBe(true)
+  expect(selection.$from.parent.textContent).toBe('B')
+  expect(parseDocument(serializeMarkdown(doc), editor.schema).eq(doc)).toBe(true)
+  expect(runDocumentHistory(editor, 'undo')).toBe(true)
+  expect(editor.state.doc.eq(before)).toBe(true)
+})
+
+it('abre espaço para uma mídia no fim de um item sem deslocar sua legenda ou criar marcadores', () => {
+  open('<ul><li><p>Legenda</p>' + card + '</li></ul>')
+  const source = pick('mediaFile')
+  const drag = createDragMovement(editor, source, true, { minRows: -1, maxRows: 3, extraRows: 3 })
+  const { transaction, rows } = drag.plan(2, 0)
+  expect(rows).toBe(2)
+  const item = transaction.doc.firstChild!.firstChild!
+  expect(item.content.content.map(child => child.type.name)).toEqual(['paragraph', 'paragraph', 'paragraph', 'mediaFile'])
+  expect(item.firstChild!.textContent).toBe('Legenda')
+  expect(item.lastChild).toBe(source.node)
+  expect(parseDocument(serializeMarkdown(transaction.doc), editor.schema).eq(transaction.doc)).toBe(true)
+})
+
 it('prevê sem emitir transações e confirma um arraste diagonal em uma única ação de histórico', () => {
   open('<p>Antes</p>' + card + '<p>Depois</p><p>Fim</p>')
   const before = editor.state

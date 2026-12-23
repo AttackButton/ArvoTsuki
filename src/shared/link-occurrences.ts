@@ -1,4 +1,7 @@
 import { linkPrefix, linkPrefixPattern } from './link-scheme'
+import type { PdfDestination } from './pdf-link'
+
+export type PdfCard = Pick<PdfDestination, 'file' | 'reading'>
 
 /** A range in the editor's ProseMirror document. Context distinguishes repeated citations after edits. */
 export interface DocumentLink {
@@ -16,6 +19,8 @@ export interface IndexedLinkPage {
   revision: string | null
   links: DocumentLink[]
   anchors?: string[]
+  /** Local PDF cards, keyed by file and reading. These are not outgoing links. */
+  pdfCards?: PdfCard[]
 }
 export interface ChangedLinkPage { id: string; stamp: string }
 export interface LinkIndexUpdate extends ChangedLinkPage { page: IndexedLinkPage | null }
@@ -38,6 +43,7 @@ export interface ReferenceCount {
 }
 export interface LinkQuery {
   pdfId?: string
+  pdfCards?: boolean
   /** Return all internal links needing review, or every occurrence of an explicit href. */
   review?: boolean
   /** No page of results is materialized for a count-only request. */
@@ -55,6 +61,7 @@ export interface LinkQuery {
 }
 export interface LinkResponse {
   total: number
+  pdfCards?: Record<string, PdfCard[]>
   destinationCounts: Record<string, number>
   referenceCounts?: Record<string, ReferenceCount>
   matches: number

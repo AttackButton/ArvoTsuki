@@ -1,9 +1,11 @@
 import { t } from '../i18n'
 import { Node, type Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
+import { NodeSelection, Plugin } from '@tiptap/pm/state'
 import { delimitedTex, readMathElement, validMathAlign, validMathBackground, validMathGraph, validMathSize, validTex } from '../shared/markdown-math'
 import { cellTextTone } from '../shared/cell-color'
 import { keepMathSplit } from './math-commands'
+import { focusSelection } from './selection-focus'
 
 export type MathAction = 'toggle' | 'edit' | { x: number; y: number; keyboard: boolean }
 
@@ -25,6 +27,12 @@ function viewFor(editor: Editor) {
     views.set(editor, view)
   }
   return view
+}
+
+function openMath(editor: Editor, pos: number, action: MathAction) {
+  const root = editor.view.nodeDOM(pos)
+  if (root instanceof Element) root.querySelector('.math-plot')?.dispatchEvent(new Event('pause-graph'))
+  viewFor(editor).open?.(pos, action)
 }
 
 // Toggling the preference must never rewrite a formula, touch its history or
@@ -76,6 +84,21 @@ function mathNode(block: boolean) {
       'data-math-background': node.attrs.background,
     }, node.attrs.tex],
     renderText: ({ node }) => delimitedTex(node.attrs.tex, block),
+    addProseMirrorPlugins() {
+      // Handle selected atoms before Enter can split a list item or Space
+      // can replace the expression. Graph controls keep their own keys.
+      return [new Plugin({ props: { handleDOMEvents: {
+        keydown: (view, event) => {
+          if (event.target !== view.dom || (event.key !== 'Enter' && event.key !== ' ') ||
+              event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || view.composing) return false
+          const { selection } = view.state
+          if (!(selection instanceof NodeSelection) || selection.node.type !== this.type) return false
+          event.preventDefault()
+          if (!event.repeat) openMath(this.editor, selection.from, 'edit')
+          return true
+        },
+      } } })]
+    },
     addNodeView() {
       return ({ editor, node, getPos }) => {
         const view = viewFor(editor)
@@ -95,15 +118,20 @@ function mathNode(block: boolean) {
         let epoch = 0
         let publishing: string | null = null
         function activate(action: MathAction) {
-          graph?.dispatchEvent(new Event('pause-graph'))
           const pos = getPos()
-          if (pos !== undefined && !editor.isDestroyed) view.open?.(pos, action)
+          if (pos !== undefined && !editor.isDestroyed) openMath(editor, pos, action)
         }
-        source.onmousedown = event => { if (event.button === 0) event.preventDefault() }
+        source.onmousedown = event => { if (event.button === 0 && !source.closest('a[href]')) event.preventDefault() }
         source.onclick = event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || source.closest('a[href]')) return
           event.stopPropagation()
-          activate(source.dataset.invalid ? 'edit' : 'toggle')
+          if (view.readOnly || !view.enabled || source.dataset.invalid || event.detail === 2) return activate('edit')
+          const pos = getPos()
+          if (pos === undefined || editor.isDestroyed || !editor.isEditable) return
+          const { state } = editor
+          const selection = NodeSelection.create(state.doc, pos)
+          if (!selection.eq(state.selection)) editor.view.dispatch(state.tr.setSelection(selection).setMeta('pointer', true))
+          focusSelection(editor.view)
         }
         source.onkeydown = event => {
           const menu = event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10'
@@ -114,7 +142,7 @@ function mathNode(block: boolean) {
           if (menu) {
             const rect = source.getBoundingClientRect()
             activate({ x: rect.left, y: rect.bottom, keyboard: true })
-          } else activate(event.key === 'Enter' || source.dataset.invalid ? 'edit' : 'toggle')
+          } else activate('edit')
         }
         function saveGraph(saved: string | null) {
           const pos = getPos()
@@ -146,7 +174,7 @@ function mathNode(block: boolean) {
           graph?.replaceChildren()
           delete source.dataset.invalid
           applyFormat()
-          const action = view.readOnly || !view.enabled ? t('Ver fórmula') : block ? t('Converter em linha') : t('Converter em bloco')
+          const action = view.readOnly || !view.enabled ? t('Ver fórmula') : t('Fórmula')
           source.setAttribute('aria-label', action + ' ' + tex)
           source.title = action + (view.readOnly || !view.enabled ? '' : ' ' + t('· Enter para editar · Botão direito para opções')) + ' · ' + tex
           result.textContent = delimitedTex(tex, block)

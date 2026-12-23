@@ -33,6 +33,7 @@ async function open(initialQuery?: string, submit = vi.fn(), ocrApi = {
   }
   await act(() => root.render(<WorkspaceDialog form={{ type: 'preferences', initialQuery }}
     settingsApi={{ exportSettings: vi.fn(), importSettings: vi.fn() }}
+    youtubeApi={{ fetchYoutubeTitle: vi.fn() }}
     prefs={defaults} items={[]} busy={false} formError="" pluginManager={manager} ocrApi={ocrApi} submit={submit} close={vi.fn()} />))
   return host.querySelector<HTMLInputElement>('input[type=search]')!
 }
@@ -66,6 +67,19 @@ test('a paleta abre uma seção recolhida e a limpeza volta ao formulário compl
 test('a busca por cores dos links mostra os dois controles do tema atual', async () => {
   await open(preferenceFields.linkColors.query)
   expect(host.querySelectorAll('.link-color-option:not([data-preference-filtered]) input[type=color]')).toHaveLength(2)
+})
+
+test('a busca por Shorts permite desligar a consulta de título sem mudar a miniatura', async () => {
+  const submit = vi.fn()
+  await open('Shorts', submit)
+  const toggle = host.querySelector<HTMLInputElement>('label:not([data-preference-filtered]) [aria-describedby="youtube-title-lookup-hint"]')!
+  expect(toggle.checked).toBe(true)
+  const hint = host.querySelector('#youtube-title-lookup-hint')!
+  expect(hint.hasAttribute('data-preference-filtered')).toBe(false)
+  expect(hint.textContent).toContain('uma vez por inserção')
+  await act(() => toggle.click())
+  await act(() => host.querySelector<HTMLButtonElement>('button.primary')!.click())
+  expect(submit.mock.calls[0][1].preferences).toMatchObject({ fetchYoutubeTitleOnInsert: false, pasteYoutubeCards: true })
 })
 
 test('a busca por colar www encontra os links automáticos e explica a diferença para a digitação', async () => {
@@ -120,15 +134,16 @@ test('configura a paleta e confirmações do leitor de PDF sem alterar as marca�
   expect(colors.map(input => input.value)).toEqual(defaults.pdfColors)
   const group = colors[0].closest('fieldset')!
   const choices = [...group.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
-  expect(choices.map(input => input.checked)).toEqual([true, false, false])
+  expect(choices.map(input => input.checked)).toEqual([true, false, false, false])
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(colors[2], '#ff0000')
     colors[2].dispatchEvent(new Event('input', { bubbles: true }))
   })
   await act(() => choices[2].click())
+  await act(() => choices[3].click())
   await act(() => host.querySelector<HTMLButtonElement>('button.primary')!.click())
   expect(submit.mock.calls[0][1].preferences).toMatchObject({
-    pdfColors: defaults.pdfColors.with(2, '#ff0000'), pdfConfirmDelete: true, pdfExpand: false, pdfResume: true,
+    pdfColors: defaults.pdfColors.with(2, '#ff0000'), pdfConfirmDelete: true, pdfExpand: false, pdfResume: true, pdfSelectionLinks: true,
   })
 })
 
@@ -245,6 +260,21 @@ test('a busca pela cor da primeira divisão mostra a opção de ativar cores e o
   expect(visible).toEqual([preferenceFields.splitColors.label, preferenceFields.splitFirstColor.label])
   expect(group.querySelector('input[type=color]')!.getAttribute('aria-describedby')).toBe('split-color-hint')
   expect(host.querySelector('#split-color-hint')!.hasAttribute('data-preference-filtered')).toBe(false)
+})
+
+test('a paleta reúne as três opções independentes para impedir espaços iniciais', async () => {
+  const submit = vi.fn()
+  await open(preferenceFields.leadingSpaces.query, submit)
+  const hint = host.querySelector('#leading-spaces-hint')!
+  expect(hint.hasAttribute('data-preference-filtered')).toBe(false)
+  const options = [...hint.closest('fieldset')!.querySelectorAll<HTMLInputElement>('label:not([data-preference-filtered]) input')]
+  expect(options.map(option => option.checked)).toEqual([false, false, false])
+  await act(() => options[1].click())
+  expect(submit).not.toHaveBeenCalled()
+  await act(() => host.querySelector<HTMLButtonElement>('button.primary')!.click())
+  expect(submit.mock.calls[0][1].preferences).toMatchObject({
+    preventHeadingLeadingSpaces: false, preventBulletLeadingSpaces: true, preventNumberLeadingSpaces: false,
+  })
 })
 
 test('a paleta mostra o histórico e desativar as versões automáticas só bloqueia o intervalo', async () => {

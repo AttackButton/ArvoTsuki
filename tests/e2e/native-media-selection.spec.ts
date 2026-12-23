@@ -39,6 +39,37 @@ async function outlined(...items: Locator[]) {
   }
 }
 
+test('os colchetes atuam no vídeo selecionado sem substituir o cartão ou o grupo', async ({ page, dataDir }) => {
+  const { editor, card, video, title, first } = await mixedNote(page, dataDir)
+  const saved = () => page.evaluate(async () => {
+    const api = window.desktop
+    return (await api.readPage((await api.preferences()).lastPageId!)).markdown
+  })
+  const before = await saved()
+  await title.click()
+  await outlined(card)
+  await expect(editor).toBeFocused()
+  await first.click({ modifiers: ['Control'] })
+  await outlined(first, card)
+  await page.keyboard.press('BracketRight')
+  await page.keyboard.press('BracketLeft')
+  await outlined(first, card)
+  await expect(video).toHaveCount(0)
+  await first.click({ modifiers: ['Control'] })
+  await outlined(card)
+  await page.keyboard.press('BracketRight')
+  await expect(video).toHaveJSProperty('paused', true)
+  const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime)
+  await expect.poll(time).toBeGreaterThan(0)
+  await page.keyboard.press('BracketLeft')
+  await expect.poll(time).toBeCloseTo(0, 3)
+  await outlined(card)
+  await page.keyboard.press('Control+s')
+  await page.reload()
+  await expect(card).toBeVisible()
+  expect(await saved()).toBe(before)
+})
+
 test('Ctrl adiciona ou retira o vídeo pausado pela imagem e pelo título sem perder as fotos selecionadas',
   async ({ page, dataDir }) => {
     const { first, second, card, video, title, play } = await mixedNote(page, dataDir)

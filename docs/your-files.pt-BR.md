@@ -12,6 +12,7 @@ Clique no nome da biblioteca na parte inferior do painel **Cadernos** ou abra **
 
 - **Nova biblioteca…** cria uma biblioteca vazia em uma subpasta com o nome escolhido. Por padrão, ela fica em `libraries/` no perfil. Use **Escolher outra pasta** para criar a subpasta em outro local.
 - **Abrir biblioteca…** adiciona uma biblioteca existente do ArvoTsuki. Escolha a pasta que contém `library.sqlite`. Abra apenas bibliotecas de origem confiável. Mídias vinculadas podem acessar a internet e backups agendados podem ser retomados.
+- **Restaurar backup…** [abre uma cópia datada como nova biblioteca](#conferir-um-backup-completo).
 - **Gerenciar bibliotecas…** permite mostrar a pasta ou mudar o nome exibido na lista. **Remover da lista** mantém os arquivos no disco. A biblioteca original e a atual sempre ficam na lista.
 
 Se a última biblioteca estiver indisponível ao iniciar, o ArvoTsuki abre a original e mostra um aviso. Reconecte a unidade e selecione a biblioteca novamente.
@@ -97,29 +98,18 @@ Ao abrir uma nota, o aplicativo pode carregar imagens da internet. Um cartão do
 
 ## Conferir um backup completo
 
-1. Escolha um backup concluído da data desejada. **Último backup completo** indica a pasta mais recente. Para conferir **Clube do livro**, use uma cópia feita depois de salvar a nota com a imagem. Ignore as pastas incompletas com o prefixo `.folio-local-partial-…`.
-2. Feche o ArvoTsuki. **Duplique essa pasta datada** em outro local, incluindo os arquivos ocultos. Preserve o backup original e a biblioteca atual.
-3. Abra a duplicata no gerenciador de arquivos. O arquivo `library.sqlite` deve aparecer ao lado das pastas `pages/` e `assets/`. Se encontrar várias pastas com datas, entre na que deseja conferir.
+**Último backup completo** indica a cópia concluída mais recente. Ignore as pastas incompletas com o prefixo `.folio-local-partial-`.
 
-Use um dos comandos abaixo para abrir a duplicata como um perfil separado. Mantenha a pasta datada do backup fora da lista de bibliotecas. Substitua o caminho de exemplo pelo caminho completo da pasta que contém o `library.sqlite` da duplicata.
+1. Escolha **Arquivo → Restaurar backup…**. Selecione a pasta datada que contém `library.sqlite`, `pages/`, `assets/` e `trash/`. Para conferir **Clube do livro**, escolha uma cópia feita depois de salvar a nota e a imagem.
+2. Confira a data, a pasta de origem e as quantidades. Para sair da prévia sem criar outra biblioteca nem alterar as notas, clique em **Cancelar** ou pressione **Esc**.
+3. Para restaurar uma cópia, mantenha **Biblioteca completa** selecionada. Dê um nome à nova biblioteca e confira a pasta de destino logo abaixo.
+4. Prossiga apenas se conhecer a origem do backup. As abas salvas podem carregar conteúdo da internet. Marque **Confio na origem deste backup** e clique em **Restaurar e abrir**.
+5. Abra **Clube do livro** e confira a imagem. Teste um link para outra nota, uma marcação de PDF e um item na Lixeira. Para voltar à biblioteca anterior, clique no nome da biblioteca na parte inferior de **Cadernos**.
 
-Se você [compilou o aplicativo a partir do código-fonte](../README.pt-BR.md#como-compilar), abra um novo terminal na pasta do projeto.
+A restauração cria uma biblioteca independente em `libraries/` no perfil. Ela mantém os nomes, os links e a Lixeira daquela data. Você pode restaurar o mesmo backup duas vezes com nomes diferentes. A cópia original e as suas edições mais recentes ficam preservadas. Configure o backup automático da nova biblioteca separadamente.
 
-**Linux**
+Para trazer apenas as preferências, escolha **Somente configurações → Revisar configurações**. Selecione os grupos que deseja aplicar à biblioteca atual, clique em **Revisar alterações** e depois em **Salvar**. Backups antigos podem não ter o arquivo de configurações separado.
 
-```sh
-FOLIO_LOCAL_DATA_DIR="/caminho/da/duplicata" npm start
-```
+Use **Importar notas…** para arquivos exportados em Markdown, HTML ou texto. Se você selecionar a pasta datada de um backup ou a subpasta `pages/` em **Importar notas…** ou **Bibliotecas → Abrir biblioteca…**, a prévia mostrará a pasta datada e os totais da cópia inteira. Escolher `trash/` na importação também abre essa prévia. Uma pasta comum chamada `pages`, fora de uma biblioteca ou de um backup, continua disponível para importar arquivos avulsos.
 
-**Windows (PowerShell)**
-
-```powershell
-$env:FOLIO_LOCAL_DATA_DIR = 'C:\caminho\da\duplicata'
-npm start
-```
-
-Antes de editar, confira se as notas correspondem à data do backup. Abra alguns anexos. Se aparecerem apenas os exemplos, feche o aplicativo e confira o caminho. Uma pasta vazia inicia um perfil novo.
-
-As edições dessa sessão ficam na duplicata. Feche o aplicativo e esse terminal. Depois, abra o ArvoTsuki como de costume ou [volte ao perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
-
-Consulte também o [manual completo](manual.pt-BR.md#backup-automático-da-biblioteca) e a [descrição do armazenamento](storage.pt-BR.md#localização).
+Consulte também o [manual completo](manual.pt-BR.md#backup-automático-da-biblioteca) e as [verificações feitas na restauração](storage.pt-BR.md#restauração-da-biblioteca).

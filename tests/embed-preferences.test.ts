@@ -61,16 +61,17 @@ it('valida a paleta e mantém as preferências do leitor em um arquivo compatív
   let library = await Library.open(root)
   try {
     expect(await library.preferences()).toMatchObject({
-      pdfColors: defaultPdfColors, pdfResume: true, pdfExpand: false, pdfConfirmDelete: false,
+      pdfColors: defaultPdfColors, pdfResume: true, pdfExpand: false, pdfConfirmDelete: false, pdfSelectionLinks: false,
     })
     for (const colors of [[], defaultPdfColors.slice(1), defaultPdfColors.with(0, 'red'), Array(4)])
       await expect(library.setPreferences({ pdfColors: colors })).rejects.toThrow('pdfColors')
     const options = { pdfColors: defaultPdfColors.with(0, '#12abCD'), pdfConfirmDelete: true, pdfResume: false, pdfExpand: true }
-    await library.setPreferences(options)
+    await library.setPreferences({ ...options, pdfSelectionLinks: true })
     expect(JSON.parse(await readFile(join(root, 'pdf-reader.json'), 'utf8'))).toEqual(options)
+    expect(JSON.parse(await readFile(join(root, 'pdf-selection-links.json'), 'utf8'))).toEqual({ pdfSelectionLinks: true })
     await library.close()
     library = await Library.open(root)
-    expect(await library.preferences()).toMatchObject(options)
+    expect(await library.preferences()).toMatchObject({ ...options, pdfSelectionLinks: true })
   } finally {
     await library.close()
     await rm(root, { recursive: true, force: true })

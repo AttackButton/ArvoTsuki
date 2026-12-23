@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { surfaceRef } from './motion'
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowDown,
   ArrowDownAZ,
@@ -22,11 +22,13 @@ import {
 } from 'lucide-react'
 import type { Preferences, SiblingDirection, TreeItem } from '../shared/api'
 import { isWorkspaceShortcut, keyboardAction, shortcutLabel, shortcutValue, type ShortcutId } from '../editor/shortcut-map'
-import { nameInPath, namesakeLabels, notebookDepthLimitMessage, siblingStepOrders, validateMoveMany } from '../shared/tree'
+import { nameInPath, namesakeLabels, notebookDepthLimitMessage, selectionRoots, siblingStepOrders, validateMoveMany } from '../shared/tree'
 import { MenuItem, Popup, Tool, anchorAt, type Anchor } from './Controls'
 import type { SiblingSortTarget } from './SiblingSortDialog'
 import { CurrentPageIcon, LibraryIcon } from './LibraryIcon'
 import { describeItemCounts } from './library-action-summary'
+import { useTreeDrag, type DragPhase } from './tree-drag'
+import { listenToTreeWheel, treeScrollPorts } from './tree-scroll'
 import type { sidebarPanels } from '../plugins/sidebar'
 import './tree-selection.css'
 import './recent-items.css'
@@ -69,65 +71,18 @@ export function notebookPath(items: TreeItem[], path: TreeItem[], separator = ' 
     })
     .join(separator)
 }
+export type DropMode = 'above' | 'below' | 'inside'
 type Drop = {
   target?: TreeItem
-  mode: 'above' | 'below' | 'inside'
+  mode: DropMode
   parent: string | null
   index: number
   reason: string | null
   depth: number
 }
 
-function setTreeDragPreview(transfer: DataTransfer, label: string) {
-  const preview = document.createElement('div')
-  preview.className = 'tree-drag-preview'
-  preview.setAttribute('aria-hidden', 'true')
-  const caption = document.createElement('span')
-  caption.textContent = label
-  preview.append(caption)
-  document.body.append(preview)
-  // Chromium captures the rendered element after dragstart returns.
-  transfer.setDragImage(preview, 0, 0)
-  requestAnimationFrame(() => preview.remove())
-}
-
 const visibleBranchRows = 8
-const dragEdgeMargin = 12
-const dragEdgeDelayMs = 250
 
-function dragScrollTarget(tree: HTMLElement, pointer: { x: number; y: number }) {
-  const hit = document.elementFromPoint(pointer.x, pointer.y)
-  if (!hit || !tree.contains(hit)) return
-  const ports: HTMLElement[] = []
-  for (
-    let group = hit.closest<HTMLElement>('.tree-branch-scroll');
-    group;
-    group = group.parentElement?.closest<HTMLElement>('.tree-branch-scroll') ?? null
-  ) {
-    ports.push(group)
-  }
-  ports.push(tree)
-
-  // Compare the visible edges, including clipping by enclosing branches.
-  let top = 0
-  let bottom = window.innerHeight
-  let target: { port: HTMLElement; step: number } | undefined
-  for (const port of ports.reverse()) {
-    const edge = port.getBoundingClientRect()
-    top = Math.max(top, edge.top)
-    bottom = Math.min(bottom, edge.bottom)
-    const margin = Math.min(dragEdgeMargin, (bottom - top) / 3)
-    if (pointer.y < top + margin && port.scrollTop > 0) {
-      target = { port, step: -10 }
-    } else if (
-      pointer.y > bottom - margin &&
-      port.scrollTop + port.clientHeight < port.scrollHeight - 0.5
-    ) {
-      target = { port, step: 10 }
-    }
-  }
-  return target
-}
 type Props = {
   items: TreeItem[]
   prefs: Preferences
@@ -161,7 +116,7 @@ type Props = {
   nameField: { id: string; field: React.ReactNode } | null
   context: (item: TreeItem, at: Anchor) => void
   rename: (item: TreeItem) => void
-  move: (ids: string[], parent: string | null, index: number) => void
+  move: (ids: string[], parent: string | null, index: number, mode: DropMode) => void
 }
 
 function RecentItems({
@@ -309,8 +264,6 @@ export function Library({
   const toggleKey = shortcutLabel('treeToggle', prefs.shortcuts)
   const allKey = shortcutLabel('treeSelectAll', prefs.shortcuts)
   const newTabKey = shortcutLabel('treeNewTab', prefs.shortcuts)
-  const [drag, setDrag] = useState<string[] | null>(null)
-  const draggingIds = useRef<string[] | null>(null)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const selectionAnchor = useRef<string | null>(null)
   const selectedIds = useMemo(() => new Set(selected), [selected])
@@ -332,8 +285,13 @@ export function Library({
     return groups
   }, [items])
   const list = useRef<HTMLDivElement>(null)
+  const pendingDrop = useRef<((groups: typeof childrenByParent) => void) | null>(null)
+  useLayoutEffect(() => {
+    pendingDrop.current?.(childrenByParent)
+    pendingDrop.current = null
+  }, [childrenByParent])
   const hover = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null)
-  const dragPointer = useRef<{ x: number; y: number } | null>(null)
+  const favoritesTarget = useRef<Element | null>(null)
   const openNotebooks = useMemo(() => {
     const expanded = new Set(prefs.expanded)
     const collapsed = new Set(prefs.collapsedNotebooks)
@@ -427,36 +385,39 @@ export function Library({
     if (hover.current) clearTimeout(hover.current.timer)
     hover.current = null
   }
+  const { dragging, isDragging, start, events, onScroll } = useTreeDrag(updateDrag, clearDrag)
   useEffect(() => {
-    if (!drag) return
-    let edge: { port: HTMLElement; step: number; since: number } | undefined
-    const tick = setInterval(() => {
-      const target = list.current && dragPointer.current && dragScrollTarget(list.current, dragPointer.current)
-      // Give the user time to drop on the last visible row. Repeated dragover
-      // events at the same edge must not restart the wait.
-      if (!target) edge = undefined
-      else if (target.port !== edge?.port || target.step !== edge.step)
-        edge = { ...target, since: performance.now() }
-      else if (performance.now() - edge.since >= dragEdgeDelayMs)
-        target.port.scrollBy(0, target.step)
-    }, 35)
+    const unlisten = listenToTreeWheel(list.current!, isDragging)
     return () => {
-      clearInterval(tick)
+      unlisten()
       clearHover()
-      dragPointer.current = null
     }
-  }, [drag])
+  }, [])
+
+  function dropZone(hit: Element, y: number): Pick<Drop, 'target' | 'mode'> {
+    // At a rounded corner Chromium can hit the node behind its row.
+    const row = hit.matches('.tree-node') ? hit.firstElementChild : hit.closest('.tree-row')
+    const id = row?.getAttribute('data-id')
+    const target = id ? items.find(node => node.id === id) : undefined
+    if (!row || !target) return { mode: 'inside' }
+
+    const box = row.getBoundingClientRect()
+    const ratio = (y - box.top) / box.height
+    if (target.kind === 'page') return { target, mode: ratio < 0.5 ? 'above' : 'below' }
+    if (ratio <= 0.24) return { target, mode: 'above' }
+    if (ratio < 0.76) return { target, mode: 'inside' }
+    if (!openNotebooks.has(target.id)) return { target, mode: 'below' }
+
+    // An open header shares its lower edge with the first child. If the
+    // start is scrolled away or clipped by an ancestor, keep the header.
+    const group = row.nextElementSibling
+    if (group?.scrollTop === 0 && group.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom + 1))) {
+      return { target: childrenByParent.get(target.id)![0], mode: 'above' }
+    }
+    return { target, mode: 'inside' }
+  }
   function destination(hit: Element, y: number, ids: string[]): Drop {
-    const row = hit.closest<HTMLElement>('.tree-row')
-    const item = row ? items.find(node => node.id === row.dataset.id) : undefined
-    const box = row?.getBoundingClientRect()
-    const ratio = box ? (y - box.top) / box.height : 0
-    const mode =
-      !item || (item.kind === 'notebook' && ratio > 0.24 && ratio < 0.76)
-        ? 'inside'
-        : ratio < 0.5
-          ? 'above'
-          : 'below'
+    const { target: item, mode } = dropZone(hit, y)
     const dest = mode === 'inside' ? (item?.id ?? null) : item!.parentId
     const children = (childrenByParent.get(dest) ?? []).filter((i) => !ids.includes(i.id))
     const index =
@@ -474,12 +435,17 @@ export function Library({
       depth: trail(items, dest).length,
     }
   }
-  function preview(next: Drop) {
+  function preview(next: Drop | null, allowExpand = true) {
+    if (!next) {
+      setDrop(null)
+      clearHover()
+      return
+    }
     setDrop(previous => previous && previous.target === next.target && previous.mode === next.mode &&
       previous.reason === next.reason && previous.index === next.index ? previous : next)
     const { target: item, mode, reason } = next
     const pending =
-      mode === 'inside' && !reason && item && childrenByParent.has(item.id) && !openNotebooks.has(item.id)
+      allowExpand && mode === 'inside' && !reason && item && childrenByParent.has(item.id) && !openNotebooks.has(item.id)
         ? item.id
         : undefined
     if (hover.current?.id !== pending) {
@@ -487,35 +453,56 @@ export function Library({
       if (pending) hover.current = { id: pending, timer: setTimeout(() => expand(pending, true), 600) }
     }
   }
-  function over(e: DragEvent) {
-    const ids = draggingIds.current
-    if (!ids || !(e.target instanceof Element)) return
-    e.preventDefault()
-    e.stopPropagation()
-    dragPointer.current = { x: e.clientX, y: e.clientY }
-    const next = destination(e.target, e.clientY, ids)
-    preview(next)
-    e.dataTransfer.dropEffect = next.reason ? 'none' : 'move'
+  function leaveFavorites() {
+    favoritesTarget.current?.dispatchEvent(new DragEvent('dragleave', { bubbles: true }))
+    favoritesTarget.current = null
   }
-  function leaveTree() {
-    setDrop(null)
-    clearHover()
-    dragPointer.current = null
+  function clearDrag() {
+    leaveFavorites()
+    preview(null)
   }
-  function end() {
-    draggingIds.current = null
-    setDrag(null)
-    leaveTree()
-  }
-  function finish(e: DragEvent) {
-    e.preventDefault()
-    e.stopPropagation()
-    const ids = draggingIds.current
-    if (ids && e.target instanceof Element) {
-      const next = destination(e.target, e.clientY, ids)
-      if (!next.reason) move(ids, next.parent, next.index)
+  function dropItems(hit: Element, ids: string[], { parent, index, mode }: Drop) {
+    // Removing an offscreen source above the first visible row can trigger
+    // Chromium's scroll anchoring. Restore only if this exact move commits.
+    const roots = selectionRoots(items, ids)
+    const atDestination = (rows?: TreeItem[]) => roots.every((row, i) => rows?.[index + i]?.id === row.id)
+    if (atDestination(childrenByParent.get(parent))) return
+    const ports = treeScrollPorts(list.current!, hit).map(port => ({ port, top: port.scrollTop }))
+    pendingDrop.current = groups => {
+      if (!atDestination(groups.get(parent))) return
+      for (const { port, top } of ports) if (port.isConnected) port.scrollTop = top
     }
-    end()
+    move(ids, parent, index, mode)
+  }
+  function updateDrag(hit: Element | null, { x, y }: { x: number; y: number }, ids: string[], phase: DragPhase) {
+    const tree = list.current!
+    const release = phase === 'release'
+    if (hit && tree.contains(hit)) {
+      leaveFavorites()
+      const next = destination(hit, y, ids)
+      if (release) {
+        if (!next.reason) dropItems(hit, ids, next)
+        return
+      }
+      preview(next, phase === 'hover')
+      return
+    }
+    preview(null)
+    // Favorites also accepts native drags between its own rows. Reuse its
+    // existing drop zones and payload, confined to this sidebar.
+    if (!hit || !tree.closest('.library')?.contains(hit)) return leaveFavorites()
+    const favorites = hit.closest('.favorites-tree')
+    if (favorites) {
+      favoritesTarget.current = favorites
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('application/x-folio-items', JSON.stringify(ids))
+      hit.dispatchEvent(new DragEvent(release ? 'drop' : 'dragover', {
+        dataTransfer, clientX: x, clientY: y, bubbles: true, cancelable: true,
+      }))
+    } else {
+      leaveFavorites()
+      if (release && hit.closest('.favorites-toggle')) dropOnFavorites(ids)
+    }
   }
   function render(parentId: string | null, depth: number): React.ReactNode {
     return (childrenByParent.get(parentId) ?? []).map((item, i) => {
@@ -527,7 +514,7 @@ export function Library({
       const inGroup = multiple && selectedHere
       const naming = nameField?.id === item.id
       const label = labels.get(item.id)
-      const marker = drag && drop?.target?.id === item.id ? (drop.reason ? 'invalid' : drop.mode) : ''
+      const marker = dragging && drop?.target?.id === item.id ? (drop.reason ? 'invalid' : drop.mode) : ''
       const book = depth === 0 && prefs.treeIconStyle === 'classic'
       return (
         <div key={item.id} role="none" className="tree-node"
@@ -546,17 +533,11 @@ export function Library({
             aria-keyshortcuts={notebook ? rowShortcuts : noteShortcuts}
             tabIndex={tabStop === item.id ? 0 : -1}
             onFocus={() => setFocusedId(item.id)}
-            draggable={!naming}
             className={'tree-row ' + (inGroup ? 'group-selected ' : '') + (marker || '')}
-            onDragStart={(e) => {
+            onPointerDown={naming ? undefined : (e) => {
               const ids = selectedHere ? selected : [item.id]
-              draggingIds.current = ids
-              e.dataTransfer.setData('application/x-folio-items', JSON.stringify(ids))
-              e.dataTransfer.effectAllowed = 'copyMove'
-              setTreeDragPreview(e.dataTransfer, ids.length === 1 ? label ?? item.name : t('{0} itens', ids.length))
-              setDrag(ids)
+              start(e, ids, ids.length === 1 ? label ?? item.name : t('{0} itens', ids.length))
             }}
-            onDragEnd={end}
             onContextMenu={(e) => {
               if (e.target instanceof HTMLInputElement) return
               e.preventDefault()
@@ -576,7 +557,11 @@ export function Library({
               openBackground(item.id)
             }}
             onClick={(e) => {
-              if (!(e.target instanceof HTMLInputElement)) activate(item, e.shiftKey, e.ctrlKey || e.metaKey, 'click')
+              if (e.target instanceof HTMLInputElement) return
+              // A click doesn't always give the row keyboard focus. Set it
+              // before opening the item, which may resume editing the note.
+              e.currentTarget.focus({ preventScroll: true })
+              activate(item, e.shiftKey, e.ctrlKey || e.metaKey, 'click')
             }}
             onKeyDown={(e) => {
               if (e.target instanceof HTMLInputElement) return
@@ -668,14 +653,18 @@ export function Library({
             </div>
           )}
           {(marker === 'above' || marker === 'below') && (
-            <span aria-hidden="true" className={'tree-insertion ' + marker} />
+            <span key={marker} aria-hidden="true" className={'tree-insertion ' + marker} />
           )}
         </div>
       )
     })
   }
   return (
-    <aside ref={surfaceRef} aria-label={t('Cadernos')} className="library">
+    <aside ref={surfaceRef} aria-label={t('Cadernos')} className="library" onScrollCapture={() => {
+      // A notebook passing under the pointer needs a fresh dwell after scrolling.
+      clearHover()
+      onScroll()
+    }}>
       <div className="library-head">
         <LibraryBig size={17} />
         <h2>{t('Cadernos')}</h2>
@@ -691,18 +680,6 @@ export function Library({
             if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
             event.preventDefault()
             favoritesContext(anchorAt(event.currentTarget))
-          }}
-          onDragOver={event => {
-            if (!draggingIds.current) return
-            event.preventDefault()
-            event.dataTransfer.dropEffect = 'copy'
-          }}
-          onDrop={event => {
-            const ids = draggingIds.current
-            if (!ids) return
-            event.preventDefault()
-            end()
-            dropOnFavorites(ids)
           }}><Star aria-hidden="true" /></button>
         <RecentItems items={items} labels={labels} prefs={prefs} openRecent={openRecent} recentContext={recentContext}
           setRecentOptions={setRecentOptions} onRestoreLastSession={onRestoreLastSession} canRestoreLastSession={canRestoreLastSession} />
@@ -765,18 +742,19 @@ export function Library({
       </div>
       <div
         className="tree-scroll"
+        data-dragging={dragging ? '' : undefined}
         style={{ '--visible-branch-rows': visibleBranchRows } as CSSProperties}
         ref={list}
-        role="tree"
+        role={items.length ? 'tree' : 'group'}
         tabIndex={-1}
-        aria-multiselectable="true"
+        aria-multiselectable={items.length ? true : undefined}
         aria-keyshortcuts={ariaKey('treeSelectAll') || undefined}
-        aria-description={[
+        aria-description={items.length ? [
           t('Ctrl+clique{0} alterna um item. Shift seleciona um intervalo.', (toggleKey ? (' ' + t('ou {0}', toggleKey)) : '')),
           allKey && t('{0} seleciona as notas do mesmo nível no caderno.', allKey),
           newTabKey && t('{0} abre em nova aba.', newTabKey),
           t('O botão do meio abre em segundo plano. Esc limpa a seleção para criar na raiz.'),
-        ].filter(Boolean).join(' ')}
+        ].filter(Boolean).join(' ') : undefined}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             clearSelection()
@@ -805,31 +783,16 @@ export function Library({
           }
         }}
         aria-label={libraryName}
-        // After scrolling, Chromium can enter the new row on release
-        // without sending another dragover before the drop.
-        onDragEnter={over}
-        onDragOver={over}
-        onDrop={finish}
-        onScrollCapture={(e) => {
-          // A stationary pointer may not receive dragover as rows scroll past
-          // it. Keep both the insertion line and the expansion timer in sync.
-          const pointer = dragPointer.current, ids = draggingIds.current
-          if (!pointer || !ids) return
-          const hit = document.elementFromPoint(pointer.x, pointer.y)
-          if (hit && e.currentTarget.contains(hit)) preview(destination(hit, pointer.y, ids))
-          else leaveTree()
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) leaveTree()
-        }}
+        {...events}
       >
         {render(null, 0)}
         {!items.length && (
-          <button className="empty-add" onClick={() => add('notebook')}>
+          <button type="button" className="primary empty-add" onClick={() => add('notebook')}>
             <FolderPlus aria-hidden="true" />
-            {t('Criar primeiro caderno')}</button>
+            {t('Criar primeiro caderno')}
+          </button>
         )}
-        {drag && (
+        {dragging && (
           <div className={'root-drop ' + (drop && !drop.target ? 'inside' : '')}>{t('Raiz da biblioteca')}</div>
         )}
       </div>
@@ -845,7 +808,7 @@ export function Library({
         ))}
       </div>
       <div className="library-foot">
-        {drag && drop ? (
+        {dragging && drop ? (
           <div className={'drop-hint' + (drop.reason ? ' danger' : '')} role="status">
             {drop.reason || <>
               <span>{drop.target

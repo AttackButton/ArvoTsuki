@@ -138,20 +138,28 @@ export function markerBoundaryAt(view: EditorView, event: MouseEvent): PointerBo
   if (!line?.matches('p, h1, h2, h3, h4, h5, h6')) return textPoint ?? undefined
   const box = item.getBoundingClientRect(), head = line.getBoundingClientRect()
   const zoom = item.currentCSSZoom || 1
-  const lineHeight = parseFloat(getComputedStyle(line).lineHeight) * zoom || head.height
   const long = item.hasAttribute('data-long-list-marker')
   const aboveText = long && event.clientY >= box.top && event.clientY < head.top
-  if (!aboveText && (event.clientY < head.top || event.clientY >= head.top + lineHeight))
+  const checkbox = item.querySelector(':scope > .list-task-checkbox, :scope > label input[type=checkbox]')
+  const showMarker = item.hasAttribute('data-list-marker') && !(checkbox && taskReplacesMarker(item))
+  const narrow = item.classList.contains('text-marker-selected') || item.querySelector(':scope > .marker-line-picked')
+  const markerStyle = showMarker && getComputedStyle(item, !long && narrow ? '::after' : '::before')
+  // A media head can be an empty zero-height paragraph. Follow the painted
+  // label (or replacement checkbox) when dragging a selection into its column.
+  const lineHeight = parseFloat(getComputedStyle(line).lineHeight) * zoom || head.height
+  let top = head.top
+  if (!long && markerStyle) top = box.top + (parseFloat(markerStyle.top) || 0) * zoom
+  else if (checkbox && !long) {
+    const rect = checkbox.getBoundingClientRect()
+    top = rect.top + (rect.height - lineHeight) / 2
+  }
+  if (!aboveText && (event.clientY < top || event.clientY >= top + lineHeight))
     return textPoint ?? undefined
 
   const pos = view.posAtDOM(line, 0)
   if (!aboveText && event.clientX >= view.coordsAtPos(pos).left) {
     return hit?.pos === pos ? { pos, parts: { marker: false, task: false } } : textPoint ?? undefined
   }
-  const checkbox = item.querySelector(':scope > .list-task-checkbox, :scope > label input[type=checkbox]')
-  const showMarker = item.hasAttribute('data-list-marker') && !(checkbox && taskReplacesMarker(item))
-  const narrow = item.classList.contains('text-marker-selected') || item.querySelector(':scope > .marker-line-picked')
-  const markerStyle = showMarker && getComputedStyle(item, !long && narrow ? '::after' : '::before')
   const marker = !!markerStyle && (long ? aboveText && event.clientX <= box.left + parseFloat(markerStyle.width) * zoom
     : event.clientX <= box.right - parseFloat(markerStyle.right) * zoom)
   const task = !!checkbox && (event.clientX <= checkbox.getBoundingClientRect().right ||

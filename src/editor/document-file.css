@@ -10,6 +10,12 @@
   background: var(--panel);
 }
 .document-file:has(.document-preview:not([hidden])) { width: 100% }
+/* A task checkbox offsets the PDF with a margin outside its border box. */
+.tiptap li[data-task-checked] > [data-media-head] + .pdf-card:not(:fullscreen, [data-pdf-expanded]) {
+  --pdf-available: calc(100% - var(--folio-task-head-space));
+  min-width: min(18rem, var(--pdf-available));
+  max-width: var(--pdf-available);
+}
 .document-file [hidden] { display: none }
 .document-file figcaption {
   display: flex;

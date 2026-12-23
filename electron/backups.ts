@@ -1,6 +1,6 @@
 import { t } from '../src/i18n'
 import { createHash } from 'node:crypto'
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
+import { access, constants, lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { BackupStatus } from '../src/shared/api'
 import { atomicWrite, isSettingFile, type Library } from './storage'
@@ -76,6 +76,16 @@ async function verifyDestination(profile: string, expected: Destination) {
   return target
 }
 
+async function withProbeTimeout<T>(probe: Promise<T>) {
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([probe, new Promise<never>((_, reject) => {
+      timeout = setTimeout(reject, probeTimeout)
+      timeout.unref()
+    })])
+  } finally { clearTimeout(timeout) }
+}
+
 // Once a day, compare catalog and file metadata without reading videos or
 // hashing entire notes. Internal saves replace the file, including on undo.
 async function fingerprint(library: Library, signal: AbortSignal) {
@@ -146,6 +156,7 @@ export class Backups {
     private library: Library,
     private warn: (message: string) => void,
     private changed: (status: BackupStatus) => void = () => {},
+    private savePlayback?: (signal: AbortSignal) => Promise<boolean>,
   ) {}
 
   private get path() { return join(this.library.root, settingsFile) }
@@ -212,6 +223,19 @@ export class Backups {
     this.destinationDismissed = false
   }
 
+  // The picker needs a fresh, read-only check even if a previous warning
+  // is still visible. Rechecking the schedule here could start a backup.
+  async restoreFolder() {
+    const plan = this.plan
+    if (!plan || this.shutdown.signal.aborted) return
+    try {
+      await withProbeTimeout(verifyDestination(plan.profile, plan)
+        .then(({ folder }) => access(folder, constants.R_OK | constants.X_OK)))
+      if (!this.shutdown.signal.aborted && !this.configuring &&
+          this.plan?.folder === plan.folder && this.plan.identity === plan.identity) return plan.folder
+    } catch { return }
+  }
+
   async recheck(): Promise<BackupStatus> {
     const plan = this.plan
     if (!plan || this.probe || this.task || this.error || this.shutdown.signal.aborted) return this.status()
@@ -225,16 +249,12 @@ export class Backups {
     this.probe = probe
     if (this.destinationError) this.publishStatus()
     let problem: string | null | undefined
-    let timeout: ReturnType<typeof setTimeout> | undefined
     try {
-      await Promise.race([probe, new Promise<never>((_, reject) => {
-        timeout = setTimeout(reject, probeTimeout)
-        timeout.unref()
-      })])
+      await withProbeTimeout(probe)
       problem = null
     } catch (cause) {
       if (cause instanceof DestinationMismatch) problem = cause.message
-    } finally { clearTimeout(timeout) }
+    }
     // A manual copy, a new destination or shutdown supersedes slow lookups.
     if (this.probe !== probe) return this.status()
     this.probe = undefined
@@ -384,6 +404,12 @@ export class Backups {
   private async run(plan: Plan, manual: boolean, signal: AbortSignal) {
     // An unplugged disk must never turn into a newly created local directory.
     await verifyDestination(plan.profile, plan)
+    signal.throwIfAborted()
+    // Playback can be the only change since the last scheduled backup.
+    // Flush before fingerprinting, outside the queue needed by position writes.
+    if (this.savePlayback && !await this.savePlayback(signal))
+      throw Error(t('Não foi possível guardar a posição de reprodução.'))
+    signal.throwIfAborted()
     const { signature, assets } = await fingerprint(this.library, signal)
     if (!manual && plan.fingerprint === signature && plan.lastBackup &&
         await hasCompleteBackup(plan.lastBackup, assets, await this.library.portableSettings(), signal)) return

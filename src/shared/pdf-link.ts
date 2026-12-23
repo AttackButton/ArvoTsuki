@@ -16,7 +16,8 @@ export interface PdfDestination {
   color: string
 }
 
-// Store the original page as a fallback, never an arbitrary local path.
+// The page records where the annotation was cited. Navigation requires
+// the live annotation even when the original page still exists.
 // The reading ID distinguishes independent copies sharing the same file.
 export function pdfHref(d: PdfDestination) {
   const ids = [d.reading, d.mark, d.origin, d.file, d.occurrence].map(id => id.toLowerCase())
