@@ -2,7 +2,7 @@ import { delimitedTex } from '../shared/markdown-math'
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from '@tiptap/pm/model'
-import { AllSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 import { cellAround, CellSelection } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
 import { BULLET_STYLES, isNumberStyle, plainMarker } from '../shared/list-format'
@@ -12,7 +12,7 @@ import { parseOrdinalInput } from './number-marker'
 import { inheritListFormat, relocate } from './relocate-outline'
 import { beginOutlinePaste, pending } from './pending-list'
 import { DisjointTextSelection } from './disjoint-text-selection'
-import { MediaRangeSelection } from './media-range-selection'
+import { isBlockMedia, MediaRangeSelection } from './media-range-selection'
 import { pickedLinePositions } from './line-selection'
 import { inlineLineBreaks, logicalLineAt } from './text-lines'
 import { plainTable, selectionTableText } from './copy-table'
@@ -493,6 +493,23 @@ function writeClipboardSelection(view: EditorView, data: DataTransfer) {
 
 export function outlineClipboard(editor: Editor, styleAt: StyleAt, formatAt: (pos: ResolvedPos) => string) {
   return new Plugin({
+    view(view) {
+      // With only non-editable cards, Chromium can send Copy to the body
+      // or to the note header in read-only mode. Respect native text selections elsewhere.
+      const doc = view.dom.ownerDocument
+      function copyCard(event: ClipboardEvent) {
+        if (event.defaultPrevented || !event.clipboardData || !view.hasFocus() ||
+            event.target instanceof Node && view.dom.contains(event.target)) return
+        const { selection } = view.state
+        if (!(selection instanceof NodeSelection) || !isBlockMedia(selection.node)) return
+        const native = doc.getSelection()
+        if (native?.rangeCount && (!view.dom.contains(native.anchorNode) || !view.dom.contains(native.focusNode))) return
+        writeClipboardSelection(view, event.clipboardData)
+        event.preventDefault()
+      }
+      doc.addEventListener('copy', copyCard)
+      return { destroy() { doc.removeEventListener('copy', copyCard) } }
+    },
     props: {
       clipboardSerializer: outlineSerializer(editor.schema),
       handleDOMEvents: {

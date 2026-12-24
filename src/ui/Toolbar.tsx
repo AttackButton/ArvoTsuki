@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/core'
 import { CellSelection } from '@tiptap/pm/tables'
 import { mathDraft } from '../editor/math-commands'
@@ -20,6 +20,8 @@ import {
   IndentIncrease,
   Italic,
   Link,
+  List,
+  ListOrdered,
   Sigma,
   ListChecks,
   ListChevronsUpDown,
@@ -50,12 +52,14 @@ import { formatLabels } from '../editor/format-defaults'
 import { TEXT_CASE_LABELS, type TextCaseMode } from '../editor/text-case'
 import '../editor/headings.css'
 import { runEditorAction, type EditorAction } from '../editor/shortcuts'
-import { shortcutHint, type ShortcutId } from '../editor/shortcut-map'
+import { actionLabels, shortcutHint, type ShortcutId } from '../editor/shortcut-map'
 import { alignmentControls, AlignmentMenu } from './AlignmentControls'
 import { indentControls } from './indent-controls'
 import type { Preferences } from '../shared/api'
-import { Tool, Popup, MenuItem, anchorAt, type Anchor } from './Controls'
-import { textColorTarget } from '../editor/text-color'
+import { Dialog, Tool, Popup, MenuItem, anchorAt, type Anchor } from './Controls'
+import { markdownAddressEvent, type MarkdownAddress, type MarkdownCommands } from '../editor/markdown-commands'
+import { markdownAddress } from '../editor/markdown-visual'
+import { applyHighlight, selectionColorTarget } from '../editor/text-color'
 import { HighlightMenu, TextColorMenu } from './TextColorMenu'
 import { ReadingSlider } from './ReadingLayout'
 import { PageLayoutPanel, type LayoutControls } from './PageLayoutPanel'
@@ -83,8 +87,156 @@ const panelLabels: Record<string, string> = {
   objectSizes: t('Tamanho dos objetos'),
 }
 
-export function Toolbar({
+// The note popup lives in document.body, which is inert while the file editor
+// is modal. A native popover stays inside this dialog, above its scrolling bar.
+function MarkdownMenu({ at, trigger, label, children, close, focusFirst }: ComponentProps<typeof Popup>) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const menu = ref.current!
+    menu.showPopover()
+    const box = menu.getBoundingClientRect()
+    menu.style.left = Math.max(4, Math.min(at.x, innerWidth - box.width - 6)) + 'px'
+    menu.style.top = Math.max(4, Math.min(at.y, innerHeight - box.height - 6)) + 'px'
+    if (focusFirst) menu.querySelector<HTMLButtonElement>('button:enabled')?.focus()
+  }, [at, focusFirst])
+  return <div ref={ref} role="group" aria-label={label} className="popup" popover="auto"
+    style={{ margin: 0, inset: 'auto', color: 'inherit' }}
+    onToggle={e => { if (e.newState === 'closed') close() }}
+    onKeyDown={e => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        close()
+        trigger?.focus()
+      }
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+      e.preventDefault()
+      const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')]
+      const i = buttons.findIndex(button => button === document.activeElement)
+      buttons[(i + buttons.length + (e.key === 'ArrowUp' ? -1 : 1)) % buttons.length]?.focus()
+    }}>{children}</div>
+}
+
+function MarkdownAddressDialog({ request, close }: { request: MarkdownAddress; close(): void }) {
+  const [value, setValue] = useState(request.href)
+  const href = value.trim()
+  const valid = !!href && markdownAddress(href, request.image)
+  return <Dialog title={request.image ? t('Imagem por endereço') : t('Inserir link')} close={close} keepMarkerSelection>
+    <form onSubmit={event => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!valid) return
+      request.insert(href)
+      close()
+    }}>
+      <label>{t('Endereço')}<input value={value} placeholder="https://…" onChange={e => setValue(e.target.value)} /></label>
+      <div className="dialog-actions">
+        <button type="button" className="cancel" onClick={close}>{t('Cancelar')}</button>
+        <button className="primary" disabled={!valid}>{t('Inserir')}</button>
+      </div>
+    </form>
+  </Dialog>
+}
+
+export function Toolbar({ markdown, ...props }: ComponentProps<typeof NoteToolbar> & { markdown?: MarkdownCommands }) {
+  return markdown ? <MarkdownToolbar commands={markdown} prefs={props.prefs} /> : <NoteToolbar {...props} />
+}
+
+// The card and the file dialog share these controls. Only the Markdown target
+// receives actions, even if a note editor remains mounted behind the file.
+function MarkdownToolbar({ commands, prefs }: { commands: MarkdownCommands; prefs: Preferences }) {
+  const { element } = commands
+  const [menu, setMenu] = useState<{ at: Anchor; trigger: HTMLButtonElement; keyboard: boolean } | null>(null)
+  const [address, setAddress] = useState<MarkdownAddress | null>(null)
+  const [chosen, setChosen] = useState<BlockLevel | null>(null)
+  useEffect(() => {
+    setMenu(null)
+    setAddress(null)
+    const show = (event: Event) => setAddress((event as CustomEvent<MarkdownAddress>).detail)
+    element.addEventListener(markdownAddressEvent, show)
+    return () => element.removeEventListener(markdownAddressEvent, show)
+  }, [element])
+
+  const level = commands.level()
+  const repeat = chosen ?? (typeof level === 'number' && level > 0 ? level : 1)
+  const style = level === 'mixed' ? t('Misto') : typeof level === 'number' ? styleName(level) : t('Estilo')
+  function apply(n: BlockLevel) {
+    setMenu(null)
+    setChosen(n)
+    commands.run(styleAction(n))
+  }
+  function hint(action: ShortcutId, label: string) {
+    const shortcut = shortcutHint(action, prefs.shortcuts)
+    return shortcut ? label + ' (' + shortcut + ')' : label
+  }
+  function button(action: ShortcutId, icon: ReactNode, label: string = actionLabels[action]) {
+    const toggle = action !== 'undo' && action !== 'redo' && action !== 'horizontalRule'
+    return <Tool label={label} hint={hint(action, label)} disabled={!commands.can(action)}
+      active={toggle ? commands.active(action) : undefined} onClick={() => commands.run(action)}>{icon}</Tool>
+  }
+  return <div className="toolbar markdown-toolbar" role="toolbar" aria-label={t('Formatação')}>
+    <div className="tool-group" role="group" aria-label={t('Histórico')}>
+      {button('undo', <Undo2 />)}
+      {button('redo', <Redo2 />)}
+    </div>
+    <div className="tool-group heading-controls" role="group" aria-label={t('Estilo do parágrafo')}>
+      <Tool label={t('Aplicar {0}', styleName(repeat))} className="apply-heading"
+        hint={hint(styleAction(repeat), t('Aplicar {0}', styleName(repeat)))} disabled={level === null}
+        onClick={() => apply(repeat)}>{repeat ? 'H' + repeat : <Pilcrow />}</Tool>
+      <Tool label={t('Estilo do parágrafo')} hint={style} className="choose-heading"
+        disabled={level === null} expanded={!!menu} onClick={event => {
+          const trigger = event.currentTarget
+          setMenu(menu ? null : { at: anchorAt(trigger), trigger, keyboard: event.detail === 0 })
+        }}>
+        <span className="stable-tool-label" data-labels={styleLabels}>{style}</span><ChevronDown />
+      </Tool>
+    </div>
+    <div className="tool-group" role="group" aria-label={t('Formatação')}>
+      {button('bold', <Bold />)}
+      {button('italic', <Italic />)}
+      {button('strike', <Strikethrough />)}
+      {button('highlight', <Highlighter />)}
+    </div>
+    <div className="tool-group" role="group" aria-label={t('Listas e recuos')}>
+      {button('bulletList', <List />)}
+      {button('orderedList', <ListOrdered />)}
+      {button('cycleTaskState', <ListChecks />, t('Lista de tarefas'))}
+      {button('outdent', <IndentDecrease />)}
+      {button('indent', <IndentIncrease />)}
+    </div>
+    <div className="tool-group" role="group" aria-label={t('Parágrafo')}>
+      {button('blockquote', <Quote />)}
+      {button('inlineCode', <Code />)}
+      {button('codeBlock', <CodeXml />)}
+      {button('horizontalRule', <Minus />)}
+    </div>
+    <div className="tool-group" role="group" aria-label={t('Inserção e formatação adicional')}>
+      {button('link', <Link />)}
+      <Tool label={t('Inserir imagem')} hint={t('Imagem por endereço')} disabled={!commands.can('image')}
+        onClick={() => commands.run('image')}><ImagePlus /></Tool>
+      <Tool label={t('Inserir tabela')} disabled={!commands.can('table')}
+        onClick={() => commands.run('table')}><Table2 /></Tool>
+    </div>
+    {menu && <MarkdownMenu at={menu.at} trigger={menu.trigger} focusFirst={menu.keyboard}
+      label={t('Estilo do parágrafo')} close={() => setMenu(null)}>
+      {blockLevels.map(n => <button type="button" className="menu-item" key={n}
+        title={hint(styleAction(n), styleName(n))} aria-pressed={level === n}
+        onMouseDown={event => event.preventDefault()} onClick={() => apply(n)}>
+        {styleName(n)}
+        <kbd aria-hidden="true">{n ? '#'.repeat(n) : '¶'}</kbd>
+        {level === n && <Check aria-hidden="true" />}
+      </button>)}
+    </MarkdownMenu>}
+    {address && <MarkdownAddressDialog request={address} close={() => {
+      setAddress(null)
+      requestAnimationFrame(() => element.focus({ preventScroll: true }))
+    }} />}
+  </div>
+}
+
+function NoteToolbar({
   editor,
+  switchingPage,
   reading,
   properties,
   prefs,
@@ -112,6 +264,7 @@ export function Toolbar({
   video,
 }: {
   editor: Editor | null
+  switchingPage: boolean
   reading?: ReactNode
   properties?: { visible: boolean; selectors: boolean; toggle(key: 'visible' | 'selectors'): void; open(mode: 'edit' | 'models' | 'add'): void }
   prefs: Preferences
@@ -220,7 +373,13 @@ export function Toolbar({
   }
   const last = preferredHighlight(prefs.lastHighlight)
   const lastColor = prefs.recentTextColors[0] ?? DEFAULT_TEXT_COLOR
-  const colorTarget = editor ? textColorTarget(editor) : null
+  const canFormat = editor && !editor.isDestroyed && (editor.isEditable || (switchingPage && !reading))
+  const colorTarget = canFormat ? selectionColorTarget(editor.state) : null
+  const highlightTarget = canFormat ? selectionColorTarget(editor.state, false, 'highlight') : null
+  const unavailablePalette = (menu?.kind === 'color' && !colorTarget) || (menu?.kind === 'highlight' && !highlightTarget)
+  useLayoutEffect(() => {
+    if (unavailablePalette) setMenu(null)
+  }, [unavailablePalette])
   const alignment = alignmentControls(editor)
   function select(
     label: string,
@@ -249,10 +408,10 @@ export function Toolbar({
     )
   }
   const hl = (color: string | null) => {
-    if (color && prefs.lastHighlight !== color) prefer({ lastHighlight: color })
-    if (color) editor?.chain().focus().toggleHighlight({ color }).run()
-    else editor?.chain().focus().unsetHighlight().run()
     close()
+    if (!editor || !applyHighlight(editor, color)) return
+    if (color && prefs.lastHighlight !== color) prefer({ lastHighlight: color })
+    editor.view.focus()
   }
   const item = (label: string, icon: ReactNode, cmd: () => void) => (
     <MenuItem
@@ -290,7 +449,13 @@ export function Toolbar({
     )
   }
   return (
-    <div className="toolbar" role="toolbar" aria-label={reading ? t('Leitura') : t('Formatação')}>
+    <div className="toolbar" role="toolbar" aria-label={reading ? t('Leitura') : t('Formatação')}
+      onClickCapture={event => {
+        if (switchingPage && !editor?.isEditable) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+      }}>
       {reading ?? <>
       {group(t('Histórico'),
         tool(withKey(t('Desfazer'), 'undo'), <Undo2 />, () => run('undo'), undefined, !editor?.can().undo()),
@@ -347,7 +512,7 @@ export function Toolbar({
           <Tool label={t('Aplicar cor do texto')} hint={t('Aplicar cor do texto · {0}', lastColor.toUpperCase())}
             disabled={!colorTarget} active={colorTarget?.color === lastColor} onClick={() => onTextColor(lastColor)}>
             <Type />
-            <i style={{ background: lastColor }} />
+            <i style={{ background: colorTarget ? lastColor : 'currentColor' }} />
           </Tool>
           <Tool label={t('Cor do texto')} className="chevron-tool" disabled={!colorTarget}
             expanded={menu?.kind === 'color'} onClick={event => open('color', event)}>
@@ -358,18 +523,18 @@ export function Toolbar({
           <Tool
             label={t('Aplicar marca-texto')}
             hint={withKey(formatLabels.highlight, 'highlight')}
-            active={editor?.isActive('highlight', { color: last })}
-            disabled={!editor}
+            active={highlightTarget?.color === last}
+            disabled={!highlightTarget}
             onClick={() => hl(last)}
           >
             <Highlighter />
-            <i style={{ background: last }} />
+            <i style={{ background: highlightTarget ? last : 'currentColor' }} />
           </Tool>
           <Tool
             label={t('Cores do marca-texto')}
             expanded={menu?.kind === 'highlight'}
             className="chevron-tool"
-            disabled={!editor}
+            disabled={!highlightTarget}
             onClick={(e) => open('highlight', e)}
           >
             <ChevronDown />
@@ -393,7 +558,7 @@ export function Toolbar({
           onClick={(e) => open('textCase', e)}><CaseSensitive /></Tool>,
       )}
       {group(t('Parágrafo'),
-        <Tool label={alignment.label} hint={alignment.hint} disabled={!editor?.isEditable} expanded={menu?.kind === 'align'}
+        <Tool label={alignment.label} hint={alignment.hint} disabled={!canFormat} expanded={menu?.kind === 'align'}
           onClick={(e) => open('align', e)}>
           <alignment.Icon />
         </Tool>,
@@ -420,7 +585,7 @@ export function Toolbar({
         tool(indent.hint, <IndentIncrease />, () => run('indent'), undefined, indentDisabled),
         checkbox('includeListDescendants', t('Incluir subitens'), descendantsHint),
         <Tool label={t('Organizar linhas…')} hint={withKey(t('Organizar linhas'), 'organizeLines')}
-          disabled={!editor?.isEditable} onClick={() => run('organizeLines')}><ArrowDownAZ /></Tool>,
+          disabled={!canFormat} onClick={() => run('organizeLines')}><ArrowDownAZ /></Tool>,
       )}
       {group(t('Inserção e formatação adicional'),
         tool(withKey(t('Inserir link'), 'link'), <Link />, () => run('link'), editor?.isActive('link')),
@@ -455,7 +620,7 @@ export function Toolbar({
           <ChevronDown aria-hidden="true" />
         </Tool>,
       )}
-      {menu && (
+      {menu && !unavailablePalette && (
         <Popup label={menu.kind === 'align' ? alignment.label : panelLabels[menu.kind] ?? t('Opções de formatação')}
           id={menu.kind === 'header' ? headerOptionsId : menu.kind === 'headingFolds' ? headingFoldsId : undefined}
           at={menu.at} close={close} trigger={menu.trigger}

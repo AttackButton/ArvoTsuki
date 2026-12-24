@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './electronFixture'
 import { treeRow } from './tree'
+import { openSourceAction, returnToSource } from './navigation'
 
 const content = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const targetName = 'Medidas <A> & B'
@@ -23,7 +24,7 @@ async function createNotes(page: Page) {
 
 test('o link copiado da árvore segue a nota renomeada e movida e volta ao trecho de origem', async ({ page, app }) => {
   const { source, target } = await createNotes(page)
-  const href = 'folio-local://note/' + target
+  const href = 'arvotsuki://note/' + target
   const editor = content(page)
   await treeRow(page, targetName).click({ button: 'right' })
   await page.getByRole('button', { name: 'Copiar link da nota', exact: true }).click()
@@ -60,7 +61,7 @@ test('o link copiado da árvore segue a nota renomeada e movida e volta ao trech
   await expect(editor).toHaveText('Medidas do destino original')
   await expect(page.getByRole('tab', { name: 'Medidas revisadas' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tab')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(link).toBeInViewport()
   await expect.poll(() => area.evaluate(el => el.scrollTop)).toBeCloseTo(top, 0)
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.closest('p')?.textContent))
@@ -75,7 +76,7 @@ test('copiar de uma aba inativa, colar como texto e abrir por teclado depois de 
   await tab.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Copiar link da nota', exact: true }).click()
   await expect(tab).toHaveAttribute('aria-selected', 'false')
-  const href = 'folio-local://note/' + target
+  const href = 'arvotsuki://note/' + target
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(href)
   await app.evaluate(({ clipboard }, url) => clipboard.writeText(url), href)
   await editor.getByText('Passagem 0', { exact: true }).click()
@@ -104,12 +105,12 @@ test('copiar de uma aba inativa, colar como texto e abrir por teclado depois de 
   await expect(editor).toHaveText('Medidas do destino original')
 })
 
-test('Voltar percorre na ordem inversa os links seguidos entre três notas', async ({ page }) => {
+test('Voltar ao trecho de origem percorre na ordem inversa os links seguidos entre três notas', async ({ page }) => {
   await page.evaluate(async () => {
     const api = window.desktop
     const first = (await api.preferences()).lastPageId!
     const last = await api.create('page', null, 'Resultados', 'Resultado final')
-    const next = await api.create('page', null, 'Medidas', 'Veja os [resultados](notarium://note/' + last.id + ').')
+    const next = await api.create('page', null, 'Medidas', 'Veja os [resultados](arvotsuki://note/' + last.id + ').')
     await api.savePage(first, 'Consulte as [medidas](arvotsuki://note/' + next.id + ').', (await api.readPage(first)).revision)
     await api.setPreferences({ openPageIds: [first], lastPageId: first, openLinksOnClick: true })
   })
@@ -117,13 +118,14 @@ test('Voltar percorre na ordem inversa os links seguidos entre três notas', asy
   const editor = content(page)
   const firstLink = editor.getByRole('link', { name: 'medidas' })
   const nextLink = editor.getByRole('link', { name: 'resultados' })
-  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
   await firstLink.click()
   await nextLink.click()
   await expect(editor).toHaveText('Resultado final')
-  await back.click()
+  const origin = await openSourceAction(page)
+  await expect(origin).toContainText('Medidas')
+  await origin.press('Enter')
   await expect(nextLink).toBeVisible()
-  await back.click()
+  await returnToSource(page)
   await expect(firstLink).toBeVisible()
 })
 
@@ -146,10 +148,10 @@ test('Ctrl+K mostra o caminho de notas homônimas e mantém o texto selecionado 
   await dialog.getByLabel('Pesquisar na biblioteca').fill('Roteiro')
   await expect(dialog.getByRole('button', { name: /Nota · Estudo.*Roteiro/ })).toBeVisible()
   await dialog.getByRole('button', { name: /Nota · Projeto.*Roteiro/ }).click()
-  await expect(dialog.getByLabel('Endereço')).toHaveValue('folio-local://note/' + target)
+  await expect(dialog.getByLabel('Endereço')).toHaveValue('arvotsuki://note/' + target)
   await dialog.getByRole('button', { name: 'Inserir', exact: true }).click()
   const link = editor.getByRole('link', { name: 'planejamento', exact: true })
-  await expect(link).toHaveAttribute('href', 'folio-local://note/' + target)
+  await expect(link).toHaveAttribute('href', 'arvotsuki://note/' + target)
   await expect(editor.locator('strong')).toHaveText('planejamento')
   await expect(editor).toHaveText('Consulte o planejamento atualizado.')
   await link.click({ modifiers: ['Control'] })

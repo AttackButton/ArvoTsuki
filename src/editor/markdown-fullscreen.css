@@ -1,0 +1,85 @@
+.markdown-card .media-file-actions :is(.card-fill, .card-fullscreen):not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+}
+.markdown-card :is(.card-fill, .card-fullscreen) svg { width: 1rem; height: 1rem }
+.markdown-card :is(.card-fill, .card-fullscreen):hover { background: var(--accent-soft) }
+/* Restore the inline geometry before fullscreenchange positions the card,
+   even while React is still moving the toolbar back to the note. */
+.markdown-card:not(:fullscreen) > .markdown-fullscreen-tools,
+.markdown-fullscreen-tools:empty { display: none }
+
+/* Linked files also have the project card's icon and wrapping row layout. */
+.document-file.markdown-card:is(:fullscreen, [data-preview-expanded]) {
+  flex-flow: column nowrap;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+  outline: none;
+  text-align: start;
+  background: var(--bg);
+}
+.markdown-card:is(:fullscreen, [data-preview-expanded]) > .project-icon,
+.markdown-card:fullscreen .project-options { display: none }
+/* The note zoom belongs to the text. Keep the controls at the same scale
+   as the main toolbar, including its dialogs and popover menus. */
+.markdown-card:fullscreen > :is(figcaption, .markdown-fullscreen-tools),
+.markdown-card:is(:fullscreen, [data-preview-expanded]) .markdown-reading-bar {
+  zoom: calc(1 / var(--page-zoom, 1));
+}
+.document-file.markdown-card:is(:fullscreen, [data-preview-expanded]) > figcaption {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  padding: .45rem .85rem;
+  gap: .35rem .7rem;
+  background: var(--panel);
+  font: .86rem/1.45 Inter, sans-serif;
+}
+.markdown-card:is(:fullscreen, [data-preview-expanded]) > figcaption strong {
+  min-width: 0;
+  max-width: min(45vw, 32rem);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.document-file.markdown-card:is(:fullscreen, [data-preview-expanded]) .media-file-actions {
+  align-items: center;
+  margin: 0 0 0 auto;
+}
+.markdown-card:fullscreen .card-fullscreen,
+.markdown-card[data-preview-expanded] .card-fill { order: 1; background: var(--accent-soft) }
+/* Let buttons use the space beside the filename in a narrow split. */
+.document-file.markdown-card[data-preview-expanded]:not(:fullscreen) > figcaption {
+  gap: .35rem;
+  & .media-file-actions { display: contents }
+  & .card-fill { margin-inline-start: auto }
+}
+.markdown-card:fullscreen .markdown-fullscreen-tools { font: 13px/1.45 Inter, sans-serif }
+.document-file.markdown-card:is(:fullscreen, [data-preview-expanded]) > .document-preview {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+}
+.markdown-card:is(:fullscreen, [data-preview-expanded]) .markdown-reading-bar { flex: none }
+.markdown-card:is(:fullscreen, [data-preview-expanded]) .document-markdown {
+  box-sizing: border-box;
+  flex: 1 0 auto;
+  width: min(100%, 64rem);
+  margin-inline: auto;
+  padding: 1.25em clamp(1em, 3vw, 2.5em) 3em;
+}
+.document-file.markdown-card:is(:fullscreen, [data-preview-expanded]) .markdown-inline {
+  display: flex;
+  flex-direction: column;
+  box-shadow: none;
+}
+.markdown-card:is(:fullscreen, [data-preview-expanded]) [data-markdown-visual] { flex: 1 }
+
+/* Match the unzoomed pane header, then reapply the note zoom to the text. */
+.markdown-card[data-preview-expanded]:not(:fullscreen) > .document-preview { zoom: var(--page-zoom, 1) }
+.markdown-card:fullscreen .card-fill:disabled { opacity: .45 }

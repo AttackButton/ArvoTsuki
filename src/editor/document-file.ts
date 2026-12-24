@@ -8,15 +8,19 @@ import type { EditorView, NodeView } from '@tiptap/pm/view'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { DesktopAPI, Preferences } from '../shared/api'
 import { documentFormat, documentSource } from '../shared/document-file'
-import { projectSource } from '../shared/project-file'
+import { projectExtension, projectSource } from '../shared/project-file'
 import { attachmentSourceURL } from '../shared/media-source-url'
 import { projectCard } from './project-card'
+import { closeHistory } from '@tiptap/pm/history'
+import { markdownUpdate, type MarkdownAPI, type MarkdownReader } from './markdown-session'
+import { renderMarkdownPreview } from './markdown-preview'
 import { documentIdHTML, readDocumentId } from './attachment-node'
 import { webAddress } from '../shared/web-links'
 import { figureSizeAttributes, mediaSizeHTML, readMediaSize } from './media-size-attributes'
 import { addKeepCopyControl, type CopyControls } from './keep-copy-control'
 import './document-file.css'
 import { pdfCard } from './pdf-card'
+import { markdownFullscreen } from './markdown-fullscreen'
 import type { PdfPoint } from './pdf-point'
 import type { PdfReturns } from './pdf-return'
 import type { openPDF } from './pdf-preview'
@@ -24,10 +28,13 @@ import { pdfIcon } from './pdf-icon'
 import { updatePreviewSize } from './preview-size'
 
 export interface DocumentViewOptions extends CopyControls, Partial<Pick<DesktopAPI, 'projectInfo' | 'openMediaInDefaultApp' | 'showInFolder' | 'copyAttachmentPath'>> {
+  markdown?: MarkdownAPI & Partial<Pick<DesktopAPI, 'pasteInNote'>> & { persist(): Promise<void>; notify(error: unknown): void }
+  openMarkdownFile?: DesktopAPI['openMarkdownFile']
+  editMarkdown?(pos: number, node: PMNode, convert: boolean): void
   pdfReturns?: PdfReturns
   changeAttachmentFile?(pos: number, node: PMNode, action: Parameters<DesktopAPI['changeAttachmentFile']>[1]): Promise<void>
   attachmentDocument?: DesktopAPI['attachmentDocument']
-  preferences(): Partial<Pick<Preferences, 'previewPdf' | 'previewMarkdown' | 'previewText' | 'previewAseprite' | 'pdfExpand'>>
+  preferences(): Partial<Pick<Preferences, 'previewPdf' | 'previewMarkdown' | 'previewText' | 'previewAseprite' | 'pdfExpand' | 'markdownAutoEdit' | 'markdownAutoSaveLinked' | 'shortcuts'>>
   read: DesktopAPI['readDocument']
   cancelRead?: DesktopAPI['cancelDocumentRead']
   openLink(url: string): void
@@ -66,28 +73,54 @@ export function readDocumentFigure(figure: Element) {
 }
 
 function documentView(node: PMNode, view: EditorView, getPos: () => number | undefined, options?: DocumentViewOptions): NodeView {
-  const { src, name } = node.attrs
-  if (options && projectSource(src)) return projectCard(src, name, options)
+  const { name } = node.attrs
+  let src = node.attrs.src
+  let markdown: MarkdownReader | undefined
+  let stopPreviewSearch: (() => void) | undefined
+  let updating: PMNode | undefined
+  const project = options && projectSource(src) ? projectCard(src, name, options) : undefined
+  if (project && (!options?.openMarkdownFile || !['md', 'markdown'].includes(projectExtension(src) ?? ''))) return project
   const web = webAddress(src)
-  const format = documentFormat(src)
-  const dom = document.createElement('figure')
-  dom.className = 'document-file'
+  const format = project ? 'md' : documentFormat(src)
+  const dom = project?.dom ?? document.createElement('figure')
+  dom.classList.add('document-file')
   dom.toggleAttribute('data-half-size', !!node.attrs.halfSize)
   dom.contentEditable = 'false'
-  const caption = dom.appendChild(document.createElement('figcaption'))
-  const title = caption.appendChild(document.createElement('strong'))
-  title.textContent = name
+  const caption = dom.querySelector('figcaption') ?? dom.appendChild(document.createElement('figcaption'))
+  if (!project) caption.appendChild(document.createElement('strong')).textContent = name
   if (!format || !options) return { dom }
   const { label, pref } = formats[format]
-  const meta = caption.appendChild(document.createElement('span'))
-  meta.className = 'document-type'
-  meta.textContent = [label, web?.host, node.attrs.documentId && t('Cópia independente')].filter(Boolean).join(' · ')
+  if (!project) {
+    const meta = caption.appendChild(document.createElement('span'))
+    meta.className = 'document-type'
+    meta.textContent = [label, web?.host, node.attrs.documentId && t('Cópia independente')].filter(Boolean).join(' · ')
+  }
   const sizing = blockResize(view, dom, getPos, node)
-  const controls = caption.appendChild(document.createElement('span'))
+  const controls = caption.querySelector<HTMLElement>('.media-file-actions') ?? caption.appendChild(document.createElement('span'))
   controls.className = 'media-file-actions'
-  const action = controls.appendChild(document.createElement('button'))
+  const action = document.createElement('button')
+  controls.prepend(action)
   action.type = 'button'
-  const original = controls.appendChild(document.createElement('button'))
+  const tools: HTMLButtonElement[] = []
+  if (format === 'md' && !web && options.editMarkdown) {
+    for (const convert of [true, false]) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = convert ? t('Transformar em nota') : t('Editar')
+      button.setAttribute('aria-label', button.textContent + ' · ' + name)
+      if (!convert) button.title = [t('Código-fonte'), t('Lado a lado'), t('Visual')].join(' · ')
+      button.onclick = async () => {
+        try { await markdown?.flush() } catch { return }
+        const pos = getPos()
+        if (pos !== undefined && !view.isDestroyed && view.editable && view.state.doc.nodeAt(pos) === node)
+          options.editMarkdown!(pos, node, convert)
+      }
+      action.after(button)
+      tools.push(button)
+    }
+  }
+  const original = document.createElement('button')
+  if (!project) controls.append(original)
   original.type = 'button'
   original.textContent = web ? t('Abrir link') : t('Salvar arquivo')
   original.setAttribute('aria-label', original.textContent + ' · ' + name)
@@ -107,9 +140,12 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
   const pdfReturns = format === 'pdf' ? options.pdfReturns : undefined
   const pdf = format === 'pdf' ? pdfCard(dom, controls, status, preview, action, original,
     attachmentReference(node), view, getPos, openPreview) : undefined
+  const fullscreen = format === 'md' ? markdownFullscreen(dom, controls, status, preview, view, getPos, openPreview) : undefined
 
   function refresh() {
     action.hidden = options!.preferences()[pref] === false
+    fullscreen?.refresh(action.hidden)
+    for (const tool of tools) tool.hidden = action.hidden || !view.editable
     if (action.hidden && request) collapse()
     const expanded = !!request
     const resume = pdfReturns?.get(node)
@@ -125,6 +161,8 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       pdf.refresh()
     }
     preview.hidden = !expanded
+    if (format === 'md') dom.draggable = !expanded
+    markdown?.refresh()
     status.hidden = !status.textContent
     const id = request
     reportLiveMedia(dom, id ? {
@@ -134,11 +172,24 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
     } : undefined)
   }
   function collapse() {
+    if (markdown) {
+      const active = markdown
+      void active.flush().then(() => {
+        if (markdown === active) releaseReader()
+      }, () => {})
+      return
+    }
     pdfReturns?.clear(node)
     releaseReader()
   }
   function releaseReader() {
+    stopPreviewSearch?.()
+    stopPreviewSearch = undefined
+    window.removeEventListener('markdown-file-saved', updateMarkdown)
+    markdown?.destroy()
+    markdown = undefined
     pdf?.exit()
+    fullscreen?.exit()
     const id = request
     request = undefined
     loading = undefined
@@ -156,7 +207,37 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
     status.textContent = t('Carregando documento…')
     refresh()
     try {
-      const data = await options!.read(src, id)
+      if (format === 'md' && !web && options!.markdown) {
+        const { openMarkdownReader } = await import('./markdown-reader')
+        if (request !== id) return
+        const api = options!.markdown
+        const active = await openMarkdownReader({
+          view, preview, controls, name, src, base: node.attrs.sourceUrl, api,
+          preferences: options!.preferences, openLink: options!.openLink, notify: api.notify,
+          current: () => request === id,
+          occurrence: () => node,
+          commit(next) {
+            const pos = getPos()
+            const changed = () => Error(t('A nota mudou durante a operação. Confira a versão atual antes de repetir.'))
+            if (view.isDestroyed || pos === undefined || view.state.doc.nodeAt(pos) !== node) throw changed()
+            const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: next, documentId: null })
+            updating = tr.doc.nodeAt(pos)!
+            try {
+              view.dispatch(closeHistory(tr).setMeta(markdownUpdate, true))
+              if (node !== updating) throw changed()
+            } finally { updating = undefined }
+          },
+        })
+        if (request !== id) { active?.destroy(); return }
+        markdown = active
+        if (project) window.addEventListener('markdown-file-saved', updateMarkdown)
+        status.textContent = ''
+        refresh()
+        return
+      }
+      const data = project
+        ? { format: 'md' as const, text: (await options!.openMarkdownFile!(src)).text }
+        : await options!.read(src, id)
       if (request !== id) return
       if (data.format === 'pdf') {
         const { openPDF } = await import('./pdf-preview')
@@ -169,11 +250,13 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
         pendingPoint = undefined
         await reader.ready
       } else if (data.format === 'md') {
-        const { renderMarkdownPreview } = await import('./markdown-preview')
+        const { previewSearch } = await import('./markdown-card-search')
         if (request !== id) return
         const body = preview.appendChild(document.createElement('div'))
         body.className = 'document-markdown'
         renderMarkdownPreview(body, data.text, web?.href || node.attrs.sourceUrl, options!.openLink)
+        stopPreviewSearch = previewSearch(preview, controls, body)
+        if (project) window.addEventListener('markdown-file-saved', updateMarkdown)
       } else {
         const text = preview.appendChild(document.createElement('pre'))
         text.className = 'document-text'
@@ -185,6 +268,14 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       collapse()
       status.textContent = error instanceof Error ? error.message : t('Não foi possível abrir o documento.')
       refresh()
+    }
+  }
+  function updateMarkdown(event: Event) {
+    const update = (event as CustomEvent<{ src: string; except?: MarkdownReader }>).detail
+    if (update.src === src && request && update.except !== markdown) {
+      const top = preview.scrollTop
+      releaseReader()
+      void openPreview()?.then(() => { preview.scrollTop = top })
     }
   }
   function openPreview(usePreference = true, point?: PdfPoint): Promise<void> | undefined {
@@ -201,7 +292,7 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
   }
   const open = () => { void openPreview() }
   action.onclick = () => { if (request) collapse(); else open() }
-  if (pdf) {
+  if (pdf || format === 'md') {
     dom.addEventListener('open-preview', open)
     dom.addEventListener('close-preview', collapse)
   }
@@ -211,6 +302,13 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
     dom,
     update(next) {
       const top = preview.scrollTop
+      if (next === updating) {
+        // This write replaces the asset reference only. Keep selection,
+        // scroll position and undo history in the nested editor.
+        node = next
+        src = next.attrs.src
+        return true
+      }
       if (!updatePreviewSize(dom, node, next)) return false
       if (top && next.attrs.halfSize !== node.attrs.halfSize)
         preview.scrollTop = top * (next.attrs.halfSize ? .5 : 2)
@@ -219,9 +317,11 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       node = next
       return true
     },
-    stopEvent: event => event.target instanceof Element && !!event.target.closest('button, .document-preview, .pdf-export-dialog'),
+    stopEvent: event => event.target instanceof Element &&
+      !!event.target.closest('button, .document-preview, .pdf-export-dialog, .markdown-fullscreen-tools'),
     ignoreMutation: record => record.type !== 'selection' || preview.contains(record.target),
     destroy() {
+      project?.destroy?.()
       sizing?.destroy()
       dom.removeEventListener('open-preview', open)
       dom.removeEventListener('close-preview', collapse)

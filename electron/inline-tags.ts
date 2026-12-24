@@ -2,7 +2,7 @@ import type { Nodes } from 'mdast'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { markdownSyntax } from '../src/shared/math-markdown-syntax'
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
-import { inlineTagPrefixes, readInlineTagLabel, readInlineTagLink } from '../src/shared/inline-tag'
+import { inlineTagPrefix, readInlineTagLabel, readInlineTagLink } from '../src/shared/inline-tag'
 import { frontMatterEnd } from '../src/shared/markdown-frontmatter'
 
 const options = markdownSyntax()
@@ -68,7 +68,7 @@ function markdownTags(nodes: Nodes[], ids: Set<string>) {
 
 export function inlineTagIds(markdown: string) {
   const ids = new Set<string>()
-  if (inlineTagPrefixes.some(prefix => markdown.includes(prefix)) || /data-notarium-tag/i.test(markdown)) {
+  if (markdown.includes(inlineTagPrefix) || /data-notarium-tag/i.test(markdown)) {
     const body = markdown.slice(frontMatterEnd(markdown))
     markdownTags(fromMarkdown(body, options).children, ids)
   }

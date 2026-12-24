@@ -46,4 +46,4 @@ Use a BCP 47 tag for the language code. Translation runs in the application core
 - Keep command IDs and settings values stable. Never use note content, filenames, URLs, or names chosen by users as translation keys.
 - [translation-catalogs.test.ts](../tests/translation-catalogs.test.ts) compares translations and placeholders and checks literal calls. Review labels assembled at runtime and messages with variable values separately.
 
-To test a first launch, point `FOLIO_LOCAL_DATA_DIR` to an empty temporary folder and set `FOLIO_LOCAL_LANGUAGE` to a code such as `es`. The app checks this variable first, then tries the [legacy prefixes](../config/compatibility.json) in the order listed. A library with a saved language keeps its preference.
+To test the first launch, set `ARVOTSUKI_DATA_DIR` to an [empty test folder](getting-started.md#use-a-test-library) and `ARVOTSUKI_LANGUAGE` to a code such as `es`. These variables work in both the installed app and the source build. A library with a saved language keeps its preference.

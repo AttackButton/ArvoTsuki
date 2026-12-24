@@ -44,6 +44,32 @@ function setup() {
 
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
 
+it('um quadro é contado a partir de 1 e só o destino aparece, mesmo antes de conhecer as durações', async () => {
+  const { visible, shown, failed } = setup()
+  animation.setRate(4)
+  animation.seek(.01)
+  animation.seekFrame(3)
+  expect(animation.secondsAt(3)).toBeUndefined()
+  visible(true)
+  await tick(2000)
+  expect(shown()).toEqual([3])
+  expect(animation.secondsAt(3)).toBe(.165)
+  expect(animation.state()).toMatchObject({ frame: 3, seconds: .165, pending: false })
+  for (const invalid of [0, 1.5, -1, NaN]) animation.seekFrame(invalid)
+  await tick()
+  expect(shown()).toEqual([3])
+  visible(false)
+  animation.seekFrame(1)
+  animation.seek(.04)
+  visible(true)
+  await tick()
+  expect(shown()).toEqual([3, 2])
+  animation.seekFrame(15)
+  await tick()
+  expect(shown()).toEqual([3, 2, 3])
+  expect(failed).not.toHaveBeenCalled()
+})
+
 it('passos em sequência ficam em pausa, respeitam cada extremo e usam os tempos reais dos quadros', async () => {
   const { visible, decode, shown, close, release } = setup()
   for (const direction of [1, 1, 1, -1] as const) animation.step(direction)

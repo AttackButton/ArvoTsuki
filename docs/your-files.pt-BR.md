@@ -6,11 +6,19 @@
 
 **Para guardar a biblioteca inteira**, faça um backup. Ele inclui a árvore de cadernos, os anexos locais, as marcações de PDFs, o histórico de versões, as preferências e a Lixeira.
 
+## Antes de abrir a RC3
+
+**A RC3 é um novo começo.** Ela não procura nem migra perfis anteriores. As pastas padrão da RC2 ficam no lugar, geralmente em `~/.config/folio-local/` no Linux ou `%APPDATA%\folio-local\` no Windows. Se as notas de exemplo aparecerem de novo, sua biblioteca ainda pode estar nessa pasta.
+
+1. Na RC2, [faça backup de cada biblioteca](#fazer-backup-da-biblioteca). Guarde as pastas originais e feche o aplicativo.
+2. [Abra a RC3 em um perfil separado](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste). Escolha uma pasta vazia mesmo que já tenha um perfil de teste. As [novas pastas padrão](#onde-ficam-as-notas) podem conter dados, principalmente `%APPDATA%\ArvoTsuki\` no Windows.
+3. Para experimentar com suas notas, [restaure um backup completo](#conferir-um-backup-completo) como nova biblioteca. Confira notas, anexos e citações de PDF na cópia. **Links com `folio-local://` não abrem.** A restauração preserva os endereços originais. Na cópia, recrie os links necessários. A RC3 usa `arvotsuki://`.
+
 ## Gerenciar bibliotecas
 
 Clique no nome da biblioteca na parte inferior do painel **Cadernos** ou abra **Arquivo → Bibliotecas**. Selecione outro nome para trocar de biblioteca. O ArvoTsuki salva suas edições antes da troca. O perfil local guarda a lista e lembra qual biblioteca você abriu por último.
 
-- **Nova biblioteca…** cria uma biblioteca vazia em uma subpasta com o nome escolhido. Por padrão, ela fica em `libraries/` no perfil. Use **Escolher outra pasta** para criar a subpasta em outro local.
+- **Nova biblioteca…** cria uma biblioteca vazia em uma subpasta com o nome escolhido. Por padrão, ela fica em `libraries/` na área de dados do perfil. Use **Escolher outra pasta** para criar a subpasta em outro local.
 - **Abrir biblioteca…** adiciona uma biblioteca existente do ArvoTsuki. Escolha a pasta que contém `library.sqlite`. Abra apenas bibliotecas de origem confiável. Mídias vinculadas podem acessar a internet e backups agendados podem ser retomados.
 - **Restaurar backup…** [abre uma cópia datada como nova biblioteca](#conferir-um-backup-completo).
 - **Gerenciar bibliotecas…** permite mostrar a pasta ou mudar o nome exibido na lista. **Remover da lista** mantém os arquivos no disco. A biblioteca original e a atual sempre ficam na lista.
@@ -77,16 +85,16 @@ Essas cópias guardam referências aos anexos. Se o arquivo desapareceu, você p
 
 ## Onde ficam as notas
 
-A biblioteca original fica na pasta do perfil. Você pode escolher uma pasta diferente para cada [nova biblioteca](#gerenciar-bibliotecas).
+Cada biblioteca reúne as notas em `pages/`, os anexos locais em `assets/` e a estrutura dos cadernos em `library.sqlite`. As preferências acompanham a biblioteca. Você pode escolher uma pasta diferente para cada [nova biblioteca](#gerenciar-bibliotecas).
 
-| Sistema | Pasta padrão do perfil |
+| Sistema | Pasta padrão da biblioteca original |
 | --- | --- |
-| Linux | `~/.config/folio-local` ou `$XDG_CONFIG_HOME/folio-local` se a variável estiver definida |
-| Windows | `%APPDATA%\folio-local` |
+| Linux | `~/.local/share/arvotsuki/libraries/original/` |
+| Windows | `%APPDATA%\ArvoTsuki\` |
 
-Ao atualizar o ArvoTsuki, mantenha a [pasta do perfil atual](storage.pt-BR.md#localização) no lugar. Se a versão anterior usava outra pasta ou outro formato de link, teste uma [cópia do backup](#conferir-um-backup-completo) e confira alguns links internos antes de editar a biblioteca principal.
+No Linux, um caminho absoluto em `XDG_DATA_HOME` substitui `~/.local/share`. Dados, configuração, estado e cache ficam em pastas separadas. Uma cópia de `~/.config` sozinha deixa as notas de fora.
 
-Cada nota tem um arquivo Markdown em `pages/`. Os anexos locais ficam em `assets/`. O catálogo `library.sqlite` guarda os nomes e a estrutura dos cadernos.
+O aplicativo instalado e a execução pelo código-fonte usam os mesmos caminhos. Se definir [`ARVOTSUKI_DATA_DIR`](storage.pt-BR.md#localização), a biblioteca original ficará na raiz da pasta indicada. Para usar uma biblioteca guardada em outro lugar, [abra a pasta que contém `library.sqlite`](#gerenciar-bibliotecas).
 
 ## Privacidade e acesso à internet
 
@@ -98,7 +106,7 @@ Ao abrir uma nota, o aplicativo pode carregar imagens da internet. Um cartão do
 
 ## Conferir um backup completo
 
-**Último backup completo** indica a cópia concluída mais recente. Ignore as pastas incompletas com o prefixo `.folio-local-partial-`.
+**Último backup completo** indica a cópia concluída mais recente. Ignore as pastas incompletas com o prefixo `.arvotsuki-partial-`.
 
 1. Escolha **Arquivo → Restaurar backup…**. Selecione a pasta datada que contém `library.sqlite`, `pages/`, `assets/` e `trash/`. Para conferir **Clube do livro**, escolha uma cópia feita depois de salvar a nota e a imagem.
 2. Confira a data, a pasta de origem e as quantidades. Para sair da prévia sem criar outra biblioteca nem alterar as notas, clique em **Cancelar** ou pressione **Esc**.
@@ -106,7 +114,7 @@ Ao abrir uma nota, o aplicativo pode carregar imagens da internet. Um cartão do
 4. Prossiga apenas se conhecer a origem do backup. As abas salvas podem carregar conteúdo da internet. Marque **Confio na origem deste backup** e clique em **Restaurar e abrir**.
 5. Abra **Clube do livro** e confira a imagem. Teste um link para outra nota, uma marcação de PDF e um item na Lixeira. Para voltar à biblioteca anterior, clique no nome da biblioteca na parte inferior de **Cadernos**.
 
-A restauração cria uma biblioteca independente em `libraries/` no perfil. Ela mantém os nomes, os links e a Lixeira daquela data. Você pode restaurar o mesmo backup duas vezes com nomes diferentes. A cópia original e as suas edições mais recentes ficam preservadas. Configure o backup automático da nova biblioteca separadamente.
+A restauração cria uma biblioteca independente em `libraries/` na área de dados do perfil. Ela mantém os nomes, os links e a Lixeira daquela data. Você pode restaurar o mesmo backup duas vezes com nomes diferentes. A cópia original e as suas edições mais recentes ficam preservadas. Configure o backup automático da nova biblioteca separadamente.
 
 Para trazer apenas as preferências, escolha **Somente configurações → Revisar configurações**. Selecione os grupos que deseja aplicar à biblioteca atual, clique em **Revisar alterações** e depois em **Salvar**. Backups antigos podem não ter o arquivo de configurações separado.
 

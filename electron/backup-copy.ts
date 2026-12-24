@@ -5,7 +5,6 @@ import { copyFile as cloneFile, type FileHandle, lstat, mkdir, mkdtemp, open, re
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import identity from '../config/identity.json' with { type: 'json' }
 import { executableName } from '../src/shared/branding'
-import { profileNames } from './profile'
 import { syncDirectory, writeExclusive } from './recovery'
 
 const stats = (path: string) => lstat(path, { bigint: true })
@@ -36,7 +35,7 @@ type Include = (path: string, entry: BigIntStats) => boolean
 async function previousAssets(folder: string, previous?: string | null) {
   if (!previous || dirname(previous) !== folder) return
   const name = basename(previous)
-  if (!profileNames.some(prefix => name.startsWith(prefix + '-'))) return
+  if (!name.startsWith(identity.profileDirectory + '-')) return
   const assets = join(previous, 'assets')
   try {
     if ((await stats(previous)).isDirectory() && (await stats(assets)).isDirectory() &&

@@ -25,7 +25,7 @@ async function prepare(page: Page) {
       })
     }
     await api.setPreferences({ showLinkCounts: false })
-    return { source, first: 'folio-local://note/' + first.id, second: 'folio-local://note/' + second.id }
+    return { source, first: 'arvotsuki://note/' + first.id, second: 'arvotsuki://note/' + second.id }
   })
   await page.reload()
   const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })

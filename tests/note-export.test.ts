@@ -72,7 +72,7 @@ it('mantém a árvore, converte links nos dois sentidos e leva um único PDF, in
   expect(second).toContain('[Lei](../Lei%20%231.md)')
   expect(first).toContain('[Aula 1.pdf](_resources/Aula%201.pdf)')
   expect(second).toContain('[Aula 1.pdf](../_resources/Aula%201.pdf)')
-  expect(first + second).not.toMatch(/(?:folio-local|arvotsuki|notarium):|\.\.\/assets\//)
+  expect(first + second).not.toMatch(/arvotsuki:|\.\.\/assets\//)
   expect(await readdir(join(out, '_resources'))).toEqual(['Aula 1.pdf'])
   expect(await readFile(join(out, '_resources', 'Aula 1.pdf'))).toEqual(pdf)
   expect(summary.bytes).toBe(Buffer.byteLength(first + second) + pdf.length)

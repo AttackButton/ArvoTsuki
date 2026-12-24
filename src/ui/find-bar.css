@@ -1,3 +1,4 @@
+.note-search[hidden] { display: none }
 .note-search {
   container-type: inline-size;
   display: flex;

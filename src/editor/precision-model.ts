@@ -15,6 +15,11 @@ export interface PrecisionState {
   rates?: number[]
 }
 
+export interface AnimationTrack {
+  total: number
+  timeAt(frame: number): Promise<number>
+}
+
 export interface PrecisionController {
   kind: 'video' | 'audio' | 'animation' | 'youtube'
   src: string
@@ -23,11 +28,13 @@ export interface PrecisionController {
   toggle(): void
   step?(direction: -1 | 1): void
   seek?(seconds: number): void
+  seekFrame?(frame: number): void
+  frameTrack?(): Promise<AnimationTrack | undefined>
   prepare?(): void
 }
 
 export type PrecisionAnchor = { x: number; y: number }
-export type PrecisionAction = { icon: 'speed' | 'previous' | 'next' | 'controls'; label: string; hint?: string; shortcut?: string; pressed?: boolean; run(at: PrecisionAnchor): void }
+export type PrecisionAction = { icon: 'speed' | 'previous' | 'next' | 'controls' | 'position'; label: string; hint?: string; shortcut?: string; pressed?: boolean; run(at: PrecisionAnchor): void }
 export type SpeedAPI = Pick<DesktopAPI, 'mediaSpeed'>
 
 export function frameAction(keys: Preferences['mediaFrameKeys'], direction: -1 | 1, approximate = false) {

@@ -1,0 +1,128 @@
+dialog.markdown-file-editor {
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+  max-height: 96vh;
+  max-width: 97vw;
+  width: 96vw;
+  height: 94vh;
+  overflow: hidden;
+  font: 13px/1.45 Inter, sans-serif;
+}
+.markdown-file-editor[open], .md-work {
+  display: flex;
+  flex-direction: column;
+}
+.markdown-file-editor > header, .markdown-file-editor > footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--panel);
+}
+.markdown-file-editor > header { border-bottom: 1px solid var(--line) }
+.markdown-file-editor > footer {
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+}
+.markdown-file-editor > footer .markdown-sync { margin-inline-end: auto }
+.markdown-file-editor [role=alert] { color: var(--danger, light-dark(#b52830, #ff9b9b)) }
+.markdown-name { display: flex; flex-direction: column; flex: 1 1 150px; min-width: 0 }
+.markdown-name strong { font-size: 15px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+.markdown-name span { color: var(--muted); font-size: 12px }
+.md-modes { display: flex; padding: 3px; gap: 2px; background: var(--field); border-radius: 8px; flex-wrap: wrap }
+.md-modes [aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+.markdown-file-editor .md-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 6px;
+}
+.md-action svg { width: 16px; height: 16px }
+.md-action:enabled:hover { background: var(--hover) }
+.md-action.primary:enabled { background: var(--accent); color: var(--bg) }
+.md-action:disabled { opacity: .55; cursor: default }
+.md-work, .md-panes { flex: 1; min-height: 0; min-width: 0 }
+.md-work > .toolbar { flex: none }
+.md-search-button { display: flex }
+.md-search-bar .markdown-search:not([hidden]) {
+  padding: 5px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.md-work .toolbar .tool-group label { margin: 0 }
+.md-work .toolbar-checkbox:has(input:disabled) { opacity: .4; pointer-events: none }
+.md-panes { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden }
+.md-panes[data-mode=both] { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.md-panes > [hidden] { display: none }
+.md-panes > :is(.document-markdown, .md-visual, textarea, .md-search-source) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 24px clamp(16px, 2.3vw, 44px) 48px;
+  overflow: auto;
+  user-select: text;
+  overscroll-behavior: contain;
+  outline-offset: -2px;
+  color: var(--body);
+  background: var(--bg);
+  font: 16px/1.65 var(--page-font), Inter, sans-serif;
+}
+.markdown-file-editor .md-panes > :is(textarea, .md-search-source) {
+  grid-area: 1 / 1;
+  padding-inline: 20px;
+  font: 14px/1.65 ui-monospace, monospace;
+  color: var(--text);
+  background: var(--panel);
+  tab-size: 4;
+  resize: none;
+  outline: none;
+  box-shadow: inset 0 2px var(--line);
+}
+.markdown-file-editor .md-panes > .md-search-source {
+  position: relative;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+}
+.md-search-source .search-hit {
+  background-color: color-mix(in srgb, #ffcf48 34%, transparent);
+  outline: 1px solid #be963f;
+}
+.md-search-source .search-hit-current {
+  background-color: color-mix(in srgb, #f49a10 55%, transparent);
+  outline: 2px solid #986112;
+}
+.markdown-file-editor .md-search-source:not([hidden]) + textarea { position: relative; background: transparent }
+.md-panes > textarea:focus { box-shadow: inset 0 2px var(--accent) }
+.md-panes[data-mode=both] > :is(textarea, .md-search-source) { border-inline-end: 1px solid var(--line) }
+.md-visual .tiptap { min-height: 100%; width: min(100%, 960px); margin-inline: auto; outline: none }
+.md-visual:focus-within { box-shadow: inset 0 2px var(--accent) }
+.md-visual .markdown-image, .md-visual .markdown-link { color: var(--accent); text-decoration: underline }
+.md-panes .document-markdown :is(h1,h2,h3,h4,h5,h6) { line-height: 1.25; color: var(--text); margin-bottom: .4em }
+.md-panes .document-markdown :is(p,ul,ol,blockquote) { margin-block: .35em .8em }
+.md-panes .document-markdown blockquote { padding-inline-start: 1em; margin-inline: 0; border-inline-start: 3px solid var(--accent) }
+.md-panes .document-markdown :is(pre,code) { background: var(--field); border-radius: 5px; font-size: .93em; white-space: pre-wrap }
+.md-panes .document-markdown pre { padding: .85em 1em }
+.document-markdown mark { color: inherit; background: color-mix(in srgb, #f5bc28 40%, transparent) }
+@media (max-width: 780px) {
+  .md-panes[data-mode=both] { grid-template: repeat(2, minmax(0,1fr)) / minmax(0,1fr) }
+  .markdown-file-editor > header { padding: 6px; gap: 5px }
+  .markdown-file-editor .md-action { font-size: 12px; padding: 5px 6px }
+}

@@ -26,7 +26,7 @@ Use fictional examples in prompts. Keep private notes, backups, credentials, and
 
 ## Use a test library
 
-For a library you can reopen across sessions, follow the [first note guide](docs/getting-started.md#use-a-test-library).
+By default, `npm run dev` and `npm start` open the same profile as the installed app. Use `ARVOTSUKI_DATA_DIR` to keep test notes and preferences separate. For a test library you can reopen across sessions, follow the [first note guide](docs/getting-started.md#use-a-test-library).
 
 To reproduce a bug in a fresh temporary folder, check the [build requirements](README.md#build-and-run) and run `npm ci` once from the repository root. Close ArvoTsuki, open a new terminal in the project folder and use one of the examples below.
 
@@ -34,7 +34,7 @@ To reproduce a bug in a fresh temporary folder, check the [build requirements](R
 
 ```sh
 if profile=$(mktemp -d); then
-  export FOLIO_LOCAL_DATA_DIR="$profile"
+  export ARVOTSUKI_DATA_DIR="$profile"
   npm run dev
 fi
 ```
@@ -44,12 +44,12 @@ fi
 ```powershell
 $profilePath = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $profilePath -ErrorAction Stop | ForEach-Object {
-  $env:FOLIO_LOCAL_DATA_DIR = $_.FullName
+  $env:ARVOTSUKI_DATA_DIR = $_.FullName
   npm run dev
 }
 ```
 
-If creating the folder fails, stop and check the error before launching the app. After a successful first launch, use `npm start` in the same terminal to reopen the test library without rebuilding. After source changes, use `npm run dev` again. Close the app and the terminal when you’re done. The folder stays on disk until you remove it or your system clears temporary files.
+If creating the folder fails, stop and check the error before launching the app. To test a specific [interface language](docs/languages.md), set `ARVOTSUKI_LANGUAGE` before the first launch. After a successful first launch, use `npm start` in the same terminal to reopen the test library without rebuilding. After source changes, use `npm run dev` again. Close the app and the terminal when you’re done. The folder stays on disk until you remove it or your system clears temporary files.
 
 ## Find your way around
 

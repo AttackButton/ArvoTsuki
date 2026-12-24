@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { raster } from './synthetic/images'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -35,9 +35,9 @@ async function attach(bytes: Buffer) {
   return '../assets/' + name
 }
 
-async function reopen() {
+async function reopen(cacheRoot?: string) {
   await lib.close()
-  lib = await Library.open(root)
+  lib = await Library.open(root, undefined, { cacheRoot })
 }
 
 beforeEach(async () => {
@@ -113,6 +113,39 @@ it('limpa o OCR automático da imagem ou da biblioteca sem remover a revisão ma
   }
   await reopen()
   expect((await lib.imageOcrReview(src)).current).toEqual(revision)
+})
+
+it('isola a leitura automática na pasta de cache escolhida e mantém a revisão na biblioteca', async () => {
+  const cacheRoot = join(root, 'cache', 'original')
+  const recognize = vi.spyOn(TesseractEngine.prototype, 'recognize').mockResolvedValue(revision.source)
+  await lib.setPreferences({ enableImageOCR: true })
+  await lib.imageOcrReview(src, { hash, type: 'save', revision })
+  await lib.readImageText(src)
+  await reopen(cacheRoot)
+  expect(await lib.inspectImageOcr(src)).toBe(false)
+  expect(await readdir(root)).not.toContain('cache')
+  await lib.readImageText(src)
+  expect(await readdir(join(cacheRoot, 'ocr-cache'))).toContain('text.sqlite')
+  await reopen(cacheRoot)
+  expect(await lib.inspectImageOcr(src)).toBe(true)
+  await lib.clearOcrCache()
+  expect(await lib.inspectImageOcr(src)).toBe(false)
+  expect((await lib.imageOcrReview(src)).current).toEqual(revision)
+  await reopen()
+  expect(await lib.inspectImageOcr(src)).toBe(true)
+  expect(recognize).toHaveBeenCalledTimes(2)
+})
+
+it('usa a memória se a pasta de cache estiver indisponível, sem gravar o cache na biblioteca', async () => {
+  const cacheRoot = join(root, 'indisponivel')
+  await writeFile(cacheRoot, 'arquivo')
+  await reopen(cacheRoot)
+  const recognize = vi.spyOn(TesseractEngine.prototype, 'recognize').mockResolvedValue(revision.source)
+  await lib.setPreferences({ enableImageOCR: true })
+  await lib.readImageText(src)
+  await lib.readImageText(src)
+  expect(recognize).toHaveBeenCalledTimes(1)
+  expect(await readdir(root)).not.toContain('ocr-cache')
 })
 
 it('compartilha correções e modelos entre imagens da biblioteca e persiste alterações e exclusões', async () => {

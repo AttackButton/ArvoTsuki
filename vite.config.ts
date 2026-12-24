@@ -13,6 +13,8 @@ if (!/^[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*$/u.test(branding.displayName) ||
   throw Error('Confira o nome, o executável e o caminho do ícone em config/branding.json.')
 if (!/^[a-z][a-z0-9-]+$/.test(identity.protocol) ||
     !/^[a-z][a-z0-9-]+$/.test(identity.profileDirectory) ||
+    !/^[a-z][a-z0-9-]+$/i.test(identity.windowsProfileDirectory) ||
+    /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(identity.windowsProfileDirectory) ||
     !/^[A-Z][A-Z0-9_]+$/.test(identity.environmentPrefix) ||
     !/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/.test(identity.applicationId))
   throw Error('Identidade técnica inválida em config/identity.json.')

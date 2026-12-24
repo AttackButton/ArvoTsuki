@@ -1,3 +1,5 @@
+import { copyFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
 
@@ -19,6 +21,63 @@ async function selectFirstWord(page: Page) {
     recent: () => page.evaluate(async () => (await window.desktop.preferences()).recentTextColors),
   }
 }
+
+test('a barra desativa cor e marca-texto só no objeto e os reativa no texto e na seleção mista', async ({ page, dataDir }) => {
+  await page.route('https://i.ytimg.com/**', route => route.abort())
+  const file = '141ed2dd-7ad2-49fd-a3b2-90c61094276e.png'
+  await copyFile('build/icon.png', join(dataDir, 'assets', file))
+  await page.evaluate(async file => {
+    const api = window.desktop
+    const id = (await api.preferences()).lastPageId!
+    const line = '<p>Antes<img src="../assets/' + file + '" alt="Figura" width="48">Depois</p>'
+    const video = '[![Aula](https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg)](https://www.youtube.com/watch?v=dQw4w9WgXcQ)'
+    await api.savePage(id, [line, video, 'Fim'].join('\n\n'), (await api.readPage(id)).revision)
+  }, file)
+  await page.reload()
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  const toolbar = page.getByRole('toolbar', { name: 'Formatação' })
+  const controls = ['Aplicar cor do texto', 'Cor do texto', 'Aplicar marca-texto', 'Cores do marca-texto']
+    .map(name => toolbar.getByRole('button', { name, exact: true }))
+  async function expectControls(enabled: boolean) {
+    for (const button of controls) {
+      await expect(button).toBeEnabled({ enabled })
+      if (!enabled) {
+        await expect(button).not.toHaveClass(/\bactive\b/)
+        await expect(button).not.toHaveCSS('opacity', '1')
+      }
+    }
+    for (const button of [controls[0], controls[2]]) {
+      const swatch = button.locator('i')
+      const neutral = await swatch.evaluate(el => getComputedStyle(el).backgroundColor === getComputedStyle(el).color)
+      expect(neutral).toBe(!enabled)
+    }
+  }
+  const image = editor.getByAltText('Figura')
+  await image.click()
+  await expect(image).toHaveClass(/ProseMirror-selectednode/)
+  await expectControls(false)
+  await page.keyboard.press('Control+Shift+h')
+  await expect(editor.locator('mark')).toHaveCount(0)
+  await expect(image).toHaveClass(/ProseMirror-selectednode/)
+
+  const line = editor.locator('p:has(img[alt="Figura"])')
+  await line.evaluate(el => getSelection()!.selectAllChildren(el))
+  await expectControls(true)
+  await controls[0].click()
+  await expect(line.locator('span[style*="color"]')).toHaveText(['Antes', 'Depois'])
+  await controls[2].click()
+  await expect(line.locator('mark')).toHaveText(['Antes', 'Depois'])
+  await expect(line.locator('mark img, span[style*="color"] img')).toHaveCount(0)
+
+  const card = editor.locator('figure.youtube-card')
+  await card.locator('figcaption').click({ position: { x: 4, y: 4 } })
+  await expect(card).toHaveClass(/ProseMirror-selectednode/)
+  await expectControls(false)
+  await expect(page.getByRole('button', { name: 'Remover marca-texto' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Cor do tema', exact: true })).toHaveCount(0)
+  await editor.getByText('Fim', { exact: true }).click()
+  await expectControls(true)
+})
 
 test('a paleta guarda apenas as cores aplicadas e o botão principal repete a última ao digitar após reabrir', async ({ page }) => {
   const { editor, selection, panel, colored, open, repeat, swatches, more, picker, recent } = await selectFirstWord(page)

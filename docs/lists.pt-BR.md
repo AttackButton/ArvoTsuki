@@ -4,21 +4,13 @@
 
 O documento usa os nós `bulletList`, `orderedList` e `taskList` do Tiptap. Cada lista ordenada conserva o próprio atributo `start`. Sublistas ficam dentro do item ao qual pertencem. O editor calcula cada marcador a partir dessa árvore, do início da sequência e do recuo da linha.
 
-## Recolher um ramo
+## Títulos em listas
 
-Ative **Ferramentas → Preferências → Expandir ou recolher listas e trechos**. A opção começa desativada. Se o item for um título, ele segue **Expandir ou recolher títulos**, que começa ativada. Passe o ponteiro sobre a linha para ver a seta de um ramo aberto. A seta de um ramo fechado continua visível.
+Para iniciar uma seção em um item da lista, aplique um [estilo de título](manual.pt-BR.md#títulos-e-listas). O item conserva o número ou bullet. Clique em **▾** ao lado do título para recolher a seção e em **▸** para expandi-la. Com a seta em foco, use **Enter** ou **Espaço**.
 
-Clique em **▾** à esquerda de um bullet ou número para manter o item visível e ocultar seus subitens. Clique em **▸** para mostrá-los. Com a seta em foco, **Enter** e **Espaço** também alternam o ramo.
+Por exemplo, aplique **Título 2** a **9. Plano** e **10. Entrega**. Recolher **Plano** oculta o texto e os subtítulos até **Entrega**, mesmo que o recuo mude. Um item comum de mesmo recuo ainda pertence à seção. Só um título de nível igual ou superior encerra a seção.
 
-Por exemplo, recolha primeiro **a. Etapas** e depois **9. Plano**. O item **10. Entrega** continua visível com o mesmo número. Ao reabrir a nota e expandir **Plano**, os itens **a. Etapas** e **b. Prazo** voltam a aparecer. **Etapas** continua recolhido.
-
-- O ramo inclui as continuações e as linhas mais recuadas. Termina em uma linha vazia ou quando o marcador volta à mesma coluna ou a uma coluna anterior. Listas em citações e células têm seus próprios limites.
-- Se o cursor estiver em uma linha que vai desaparecer, ele volta ao fim do item visível. **Delete** nesse ponto ou **Backspace** no início da linha seguinte revela o conteúdo antes de permitir a junção.
-- **Ctrl+T** seleciona o item visível e um segundo toque inclui o ramo inteiro. Quando o ramo está fechado, **Ctrl+C** já inclui os subitens ao selecionar a primeira linha inteira. **Shift+setas** atravessa o ramo sem expandi-lo.
-- **Ctrl+X** recorta o ramo inteiro sem abri-lo. Ao colar na mesma nota ou em outra, os ramos internos conservam seus recolhimentos.
-- Se a seleção incluir a primeira linha inteira ou linhas ocultas, digitar abre o ramo e insere o texto antes do original. Para apagar ou colar por cima, confira a seleção após a abertura e repita o comando. [Editar conteúdo recolhido](manual.pt-BR.md#editar-e-mover-conteúdo-recolhido)
-- **Ctrl+F** expande os ramos que levam ao resultado. Os comandos de nível dos títulos deixam as escolhas das listas intactas.
-- A biblioteca guarda o estado por nota e revisão. Recolher um ramo preserva o Markdown, a numeração e o histórico de edição.
+Para selecionar um item da lista, pressione **Ctrl+T** uma vez. Pressione de novo para incluir o ramo inteiro. Veja [como copiar ou mover uma seção recolhida](manual.pt-BR.md#editar-e-mover-conteúdo-recolhido).
 
 ## Impedir espaços no início do texto
 
@@ -123,7 +115,7 @@ Em parágrafos e títulos, o recuo é um atributo inteiro não negativo. Shift+T
 
 O editor permite aumentar o recuo até o nível 16. Um parágrafo na margem está no nível zero e o texto de uma lista comum começa no nível um. O limite vale para todas as linhas que se deslocam juntas, inclusive os descendentes ocultos. Quando uma das linhas atingiria o nível 17, o comando mantém o ramo no lugar e exibe o limite no rodapé. Notas antigas com recuos maiores continuam editáveis e podem ser trazidas de volta com Shift+Tab.
 
-Em uma seção, lista ou trecho recolhido, **Tab** e **Alt+→** também verificam o espaço disponível para o título ou a primeira linha visível. O texto oculto pode quebrar em várias linhas quando você expandir o conteúdo.
+Em uma seção recolhida, **Tab** e **Alt+→** também verificam o espaço disponível para o título. O texto oculto pode quebrar em várias linhas quando você expandir o conteúdo.
 
 Na tela, os itens mantêm espaço para cerca de 24 caracteres mesmo quando a nota é estreita. Se um item precisar de mais largura, aparece uma barra horizontal para percorrer o conteúdo. Ao reduzir o recuo ou alargar a nota, a barra desaparece quando tudo volta a caber. O texto comum continua quebrando visualmente e os blocos de código permitem percorrer linhas longas. Essas quebras visuais não acrescentam quebras ao Markdown.
 
@@ -203,11 +195,11 @@ Em **Personalizar…**, marque o que deseja manter. A prévia representa objetos
 
 ## Incluir subitens
 
-A caixa **Incluir subitens** fica ao lado dos botões de recuo e começa marcada. Tab, Shift+Tab, Alt+→, Alt+← e os botões de recuo consultam seu valor nos ramos abertos. Em um ramo ou trecho recolhido, as linhas ocultas sempre acompanham a primeira linha.
+A caixa **Incluir subitens** fica ao lado dos botões de recuo e começa marcada. Tab, Shift+Tab, Alt+→, Alt+← e os botões de recuo seguem essa escolha. Em uma seção recolhida, as linhas ocultas sempre acompanham o título.
 
 Com a opção marcada, mudar o recuo da primeira linha desloca os descendentes até o fim do ramo ou a primeira linha vazia. Uma sequência de parágrafos mais recuados pode fazer parte do ramo mesmo que esteja fora da lista no Markdown. A primeira linha pode ter número, bullet, texto ou mídia. Para comparar linhas independentes, o editor usa a coluna do marcador nos itens e a margem do texto nos parágrafos. Uma linha que volta à margem inicial do ramo ou fica mais à esquerda encerra essa sequência.
 
-Com a opção desmarcada e o cursor em um item expandido, mudar o recuo desloca a linha inicial e o marcador. Os filhos mantêm as posições, os pais, a ordem e o estado das tarefas. A numeração acompanha o recuo visível conforme a preferência de atualização automática. O ajuste relativo fica no atributo HTML controlado `data-line-indent` do item. Valores positivos avançam a linha e valores negativos a aproximam da margem inicial. A exibição respeita essa margem mesmo quando o grupo muda de lugar depois.
+Com a opção desmarcada e o cursor em um item da lista, mudar o recuo desloca a linha inicial e o marcador. Os filhos mantêm as posições, os pais, a ordem e o estado das tarefas. A numeração acompanha o recuo visível conforme a preferência de atualização automática. O ajuste relativo fica no atributo HTML controlado `data-line-indent` do item. Valores positivos avançam a linha e valores negativos a aproximam da margem inicial. A exibição respeita essa margem mesmo quando o grupo muda de lugar depois.
 
 Numa seleção de irmãos que inclui um item composto ou previamente deslocado, cada linha selecionada recebe seu próprio ajuste na mesma transação. Quando a seleção contém apenas itens de uma linha sem ajuste próprio, os comandos continuam a rebaixar e elevar os itens na árvore. Parágrafos avulsos conservam seu recuo de bloco.
 
@@ -315,7 +307,7 @@ Em **Ferramentas → Preferências**, desmarque **Mostrar alças para mover bloc
 
 ## Movimentação pelo teclado
 
-Com o cursor no título de uma seção recolhida, **Alt+↑** ou **Alt+↓** desloca a seção uma linha visível por vez. Ao mover um H2 fechado, seus H3 e respectivos textos vão junto. Você pode parar entre parágrafos e linhas vazias. Ao atravessar uma lista, o editor mantém juntos o item e seus subitens. Em uma lista ou trecho recolhido, o mesmo atalho move o ramo inteiro mesmo com a opção **Incluir subitens** desmarcada.
+Com o cursor no título de uma seção recolhida, **Alt+↑** ou **Alt+↓** desloca a seção uma linha visível por vez. Ao mover um H2 fechado, seus H3 e respectivos textos vão junto. Você pode parar entre parágrafos e linhas vazias. Ao atravessar uma lista, o editor mantém juntos o item e seus subitens.
 
 Alt+↑ e Alt+↓ permitem que uma linha atravesse o próprio pai, outra lista, um parágrafo ou um título, preservando seu nível de recuo. Uma linha avulsa passa pela linha vizinha. Dois ramos irmãos completos do mesmo nível podem trocar de lugar como blocos. Alt+↑ funciona independentemente do recuo da linha de cima.
 
@@ -325,7 +317,7 @@ Uma linha vazia ou contendo apenas espaços encerra o ramo que começa acima del
 
 Para mover um intervalo exato, selecione desde a primeira linha até a última. Alt+↑ e Alt+↓ movem a faixa uma posição. Alt+→ e Alt+← mudam seu recuo. As linhas vazias entre as extremidades acompanham a seleção, e as linhas depois do fim ficam no lugar mesmo quando são mais recuadas. Numa faixa de mídias, clique na primeira imagem ou no rodapé do primeiro vídeo e use Shift+clique na última imagem ou no rodapé do último vídeo. Ctrl+Z desfaz cada movimento.
 
-Mantenha Alt pressionado para levar o mesmo bloco por várias posições. Uma linha de fora que ficar logo abaixo durante o percurso pode ser ultrapassada com a próxima seta. Solte Alt e pressione-o de novo para iniciar um movimento com os descendentes da nova posição. Também é possível alternar as setas verticais e horizontais durante o mesmo gesto. Em ramos abertos, **Incluir subitens** controla se os filhos acompanham as setas horizontais.
+Mantenha Alt pressionado para levar o mesmo bloco por várias posições. Uma linha de fora que ficar logo abaixo durante o percurso pode ser ultrapassada com a próxima seta. Solte Alt e pressione-o de novo para iniciar um movimento com os descendentes da nova posição. Também é possível alternar as setas verticais e horizontais durante o mesmo gesto. **Incluir subitens** controla se os filhos acompanham as setas horizontais.
 
 Por exemplo, em três linhas com `abc` no nível 1, `def` no nível 3 e `ghi` no nível 2, Alt+↓ em `def` coloca `ghi` antes de `def`. As três mantêm seus níveis. Ao selecionar uma imagem, o comando move a linha que a contém. Um cartão de vídeo pode ser movido pelo mesmo atalho. Uma seleção de várias linhas conserva sua direção e pode ser desfeita em um passo.
 

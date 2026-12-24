@@ -72,6 +72,8 @@ dialog:is([open], [data-leaving]):has(> .preferences-form) {
 .pref-split-color { flex-wrap: wrap; }
 .pref-split-color label { margin: 0; }
 .pref-split-color label:has(:disabled) { opacity: .55; }
+.pref-markdown-editing { margin-inline-start: 22px; }
+.pref-markdown-editing:has(:disabled) { opacity: .6; }
 .pref-split-color:has([data-preference-filtered]) { display: none; }
 .pref-split-color input { width: 3em; padding: 1px; }
 .pref-pdf-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

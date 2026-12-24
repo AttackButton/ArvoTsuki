@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './electronFixture'
+import { returnToSource } from './navigation'
 
 const anchor = '01234567-89ab-4def-8123-456789abcdef'
 
@@ -17,21 +18,20 @@ async function linkedNotes(page: Page, singleClick = false) {
   await page.reload()
   const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
   const follow = (name: string) => editor.getByRole('link', { name, exact: true }).click({ modifiers: singleClick ? [] : ['Control'] })
-  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
   const selected = () => page.evaluate(() => getSelection()?.toString())
-  return { editor, follow, back, selected }
+  return { editor, follow, selected }
 }
 
 for (const singleClick of [false, true]) test('voltar de um link interno recupera a seleção e sua direção com ' +
   (singleClick ? 'clique simples' : 'Ctrl+clique'), async ({ page }) => {
-  const { editor, follow, back, selected } = await linkedNotes(page, singleClick)
+  const { editor, follow, selected } = await linkedNotes(page, singleClick)
   await editor.getByText('Revisar', { exact: true }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('Shift+Home')
   await expect.poll(selected).toBe('Revisar')
   await follow('a nota')
   await expect(editor).toContainText('Conteúdo da seção')
-  await back.click()
+  await returnToSource(page)
   await expect(editor).toBeFocused()
   await expect.poll(selected).toBe('Revisar')
   await page.keyboard.press('Shift+ArrowRight')
@@ -39,14 +39,14 @@ for (const singleClick of [false, true]) test('voltar de um link interno recuper
 })
 
 test('um link para a nota retoma sua seleção e um link para o título leva ao título', async ({ page }) => {
-  const { editor, follow, back, selected } = await linkedNotes(page)
+  const { editor, follow, selected } = await linkedNotes(page)
   await follow('a nota')
   await editor.getByText('Leitura', { exact: true }).dblclick({ position: { x: 12, y: 10 } })
   await expect.poll(selected).toBe('Leitura')
-  await back.click()
+  await returnToSource(page)
   await follow('a nota')
   await expect.poll(selected).toBe('Leitura')
-  await back.click()
+  await returnToSource(page)
   await follow('a seção')
   await expect.poll(() => page.evaluate(() =>
     getSelection()?.anchorNode?.parentElement?.closest('h2')?.dataset.headingId)).toBe(anchor)

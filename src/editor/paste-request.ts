@@ -42,7 +42,8 @@ function nextPaste(view: EditorView, paste: NativePaste, notify: Notify,
     stop()
     try {
       if (view.isDestroyed || !view.editable || view.composing || source !== view.state.doc ||
-          !selection.eq(view.state.selection) || !view.dom.contains(event.target as Node))
+          !selection.eq(view.state.selection) || !view.dom.contains(event.target as Node) ||
+          event.target instanceof Element && !!event.target.closest('[data-markdown-visual]'))
         throw Error(t('O destino da colagem mudou. Escolha a posição e tente novamente.'))
       if (!event.clipboardData) throw Error(nothing)
       receive(event, event.clipboardData)

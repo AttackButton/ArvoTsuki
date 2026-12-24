@@ -226,7 +226,7 @@ it('a área de transferência reabre TeX puro e HTML do editor sem perder o grá
 })
 
 it('o importador e o índice de tags não reescrevem supostos destinos dentro do TeX', () => {
-  const tagged = '[#Alvo](folio-local://tag/ad3a4462-6791-4c6d-a484-f5271cf4ce1e)'
+  const tagged = '[#Alvo](arvotsuki://tag/ad3a4462-6791-4c6d-a484-f5271cf4ce1e)'
   const source = '$\\text{[[Nota]] ' + tagged + '}$\n\n$$\n![foto](a.png)\n$$\n\n' +
     'Veja <span data-notarium-math="inline" data-tex="[[Nota]]" data-math-size="120">[[Nota]]</span>.'
   const converted = convertMarkdown(source, () => { throw Error('destino inesperado') }, () => {})

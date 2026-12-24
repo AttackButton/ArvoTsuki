@@ -8,13 +8,13 @@ const id = '736e6d0f-bdb3-4178-b1df-2ca6910f6dcc'
 describe('destinos de notas da biblioteca', () => {
   it('identifica a nota pelo UUID e reserva o destino para a navegação interna', () => {
     const href = noteLink(id)
-    expect(href).toBe('folio-local://note/' + id)
+    expect(href).toBe('arvotsuki://note/' + id)
     expect(noteIdFromLink(href.toUpperCase())).toBe(id)
     expect(() => externalURL(href)).toThrow()
   })
 
   it.each([
-    'folio-local://note/', 'folio-local://user@note/' + id, 'folio-local://notebook/' + id,
+    'arvotsuki://note/', 'arvotsuki://user@note/' + id, 'arvotsuki://notebook/' + id,
     noteLink(id) + '/extra', noteLink(id) + '?campo=1', noteLink(id) + '#trecho', noteLink(id) + '\n',
   ])('exige um único UUID no endereço %j', href => {
     expect(noteIdFromLink(href)).toBeNull()

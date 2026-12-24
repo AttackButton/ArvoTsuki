@@ -19,7 +19,7 @@ async function prepare(page: Page) {
   await editor.press('Control+End')
   await editor.press('Enter')
   return { editor, panel: page.getByRole('group', { name: 'Sugestões de links' }),
-    href: 'folio-local://note/' + target }
+    href: 'arvotsuki://note/' + target }
 }
 
 test('a escrita combina nome e tags e mantém títulos, foco, Esc e Enter', async ({ page }) => {

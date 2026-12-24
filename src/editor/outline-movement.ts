@@ -4,7 +4,7 @@ import { cellAround } from '@tiptap/pm/tables'
 import { MediaRangeSelection } from './media-range-selection'
 import { DisjointTextSelection } from './disjoint-text-selection'
 import { branchOffset, depthBefore, headBase, isList, isMediaHead, isMovableHead } from './list-depth'
-import { capturesNext, endsAtFoldBoundary, foldedLast, foldedRows, foldedStep, type ClosedSections } from './folded-movement'
+import { endsAtFoldBoundary, foldedLast, foldedRows, foldedStep, type ClosedSections } from './folded-movement'
 import { hiddenHeadingSections } from './heading-fold'
 import { applyOutline, rowEnd, textRangeRows, type OutlineRow } from './moved-outline-blocks'
 
@@ -293,7 +293,7 @@ export function moveAcrossOutline(state: EditorState, tr: Transaction, direction
     if (!group.has(lines[i])) continue
     const first = i
     while (i < last && group.has(lines[i + 1])) i++
-    const step = foldedStep(lines, folds, first, i, direction, branchEnd)
+    const step = foldedStep(lines, folds, first, i, direction)
     if (!step) return false
     for (; i < step.last; i++) group.add(lines[i + 1])
     const peer = lines[step.peer.first]
@@ -307,14 +307,6 @@ export function moveAcrossOutline(state: EditorState, tr: Transaction, direction
     for (let j = 0; j < count; j++) moved[offset + j] = lines[step.peer.first + j]
     const destination = !step.keepOwner && !folds[step.peer.first] && enters(lines[first], peer) ? peer : peer.owner
     for (let j = first; j <= i; j++) destinations.set(lines[j], destination)
-  }
-  if (folds.length) {
-    for (let i = 1; i < moved.length; i++) {
-      const previous = moved[i - 1].order, next = moved[i]
-      const fold = folds[previous]
-      if (fold?.last === previous && !fold.heading && next.order !== previous + 1 &&
-          capturesNext(lines[fold.first], next, blankLine(next))) return false
-    }
   }
   const roots: OutlineLine[] = []
   const stack: OutlineLine[] = []

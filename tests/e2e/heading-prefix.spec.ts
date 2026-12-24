@@ -153,8 +153,7 @@ test('Esc cancela no início do título e fechar o aplicativo com o prefixo aber
   } finally { await closeTestApp(reopened) }
 })
 
-test('o comando Parágrafo preserva o número, o recuo, a formatação e os filhos', async ({ page }) => {
-  await page.evaluate(() => window.desktop.setPreferences({ showListFoldControls: true }))
+test('Parágrafo revela os filhos do título recolhido e preserva o número, o recuo e a formatação', async ({ page }) => {
   await seed(page, '<ol start="8"><li><h2 data-indent="1"><strong>Planejar</strong> hoje</h2>' +
     '<ul><li><p>Detalhe</p></li></ul></li><li><p>Entrega</p></li></ol>')
   const items = editor(page).locator(':scope > ol > li')
@@ -169,14 +168,15 @@ test('o comando Parágrafo preserva o número, o recuo, a formatação e os filh
   await chooseBlock(page, 'Parágrafo')
   await expect(paragraph).toHaveAttribute('data-indent', '1')
   expect(await caret(paragraph)).toBe(0)
-  await expect(first.locator(':scope > .list-fold-toggle')).toHaveAttribute('aria-expanded', 'false')
-  await expect(child).toBeHidden()
+  await expect(first.locator('button')).toHaveCount(0)
+  await expect(child).toBeVisible()
   await page.keyboard.press('Control+z')
   await expect(title).toHaveAttribute('data-indent', '1')
-  await expect(title.locator('.heading-fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(title.locator('.heading-fold-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(child).toBeVisible()
   await page.keyboard.press('Control+y')
   await expect(paragraph).toHaveText('Planejar hoje')
-  await expect(child).toBeHidden()
+  await expect(child).toBeVisible()
   await page.keyboard.press('Control+s')
   await expect(page.locator('.save-state')).toHaveClass(/saved/)
   await page.reload()
@@ -185,8 +185,7 @@ test('o comando Parágrafo preserva o número, o recuo, a formatação e os filh
   await expect(paragraph).toHaveAttribute('data-indent', '1')
   await expect(paragraph.locator('strong')).toHaveText('Planejar')
   await expect(child).toHaveText('Detalhe')
-  await expect(child).toBeHidden()
-  await first.locator(':scope > .list-fold-toggle').click()
+  await expect(first.locator('button')).toHaveCount(0)
   await expect(child).toBeVisible()
 })
 

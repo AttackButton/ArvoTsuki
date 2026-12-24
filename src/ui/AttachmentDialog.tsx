@@ -6,6 +6,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import type { DesktopAPI } from '../shared/api'
 import type { AttachmentState } from '../shared/attachment-state'
 import { attachmentId } from '../shared/attachment-identity'
+import { isLocalAnimation } from '../editor/animated-image-view'
 import type { MediaOccurrence } from '../editor/media-actions'
 import { attachmentReference } from '../editor/attachment-reading'
 import { savePlaybackPositions } from '../editor/media-file-view'
@@ -29,17 +30,21 @@ export function AttachmentDialog({ view, item, attachmentDocument, copy, close }
   const [clean, setClean] = useState(false)
   const [busy, setBusy] = useState(false)
   const [relatedId, setRelatedId] = useState('')
+  const [animation, setAnimation] = useState(false)
   const pdf = node.attrs.src.endsWith('.pdf')
   useEffect(() => {
     let active = true
     const ref = attachmentReference(node)
-    if (ref) void savePlaybackPositions(view).then(() => attachmentDocument(ref)).then(info => {
+    if (ref) void savePlaybackPositions(view).then(() => attachmentDocument(ref)).then(async info => {
       if (!active) return
+      const animated = copy && node.type.name === 'image' && await isLocalAnimation(view.nodeDOM(pos))
+      if (!active) return
+      setAnimation(animated)
       setState(info)
       setName(info.suggestedName)
     }).catch(error => { if (active) setError(errorMessage(error)) })
     return () => { active = false }
-  }, [view, node, attachmentDocument])
+  }, [view, node, pos, copy, attachmentDocument])
 
   async function insert() {
     const ref = attachmentReference(node)
@@ -87,10 +92,11 @@ export function AttachmentDialog({ view, item, attachmentDocument, copy, close }
             <input autoFocus required maxLength={160} value={name} disabled={busy} onFocus={e => e.target.select()}
               onChange={event => { setError(''); setName(event.target.value) }} />
           </label>
-          {(pdf || node.type.name === 'mediaFile') && <fieldset disabled={busy}>
+          {(pdf || node.type.name === 'mediaFile' || animation) && <fieldset disabled={busy}>
             <legend>{t('Conteúdo inicial')}</legend>
             <label><input type="radio" name="start" checked={!clean} onChange={() => setClean(false)} />
-              {pdf ? t('Copiar anotações, marcadores e progresso') : t('Copiar progresso de reprodução')}</label>
+              {pdf ? t('Copiar anotações, marcadores e progresso') : animation
+                ? t('Copiar marcadores de tempo') : t('Copiar marcadores de tempo e progresso')}</label>
             <label><input type="radio" name="start" checked={clean} onChange={() => setClean(true)} />{t('Começar em branco')}</label>
           </fieldset>}
           <p>{t('A cópia será inserida após o anexo. As duas versões usam o mesmo arquivo e mantêm seus próprios dados.')}</p>

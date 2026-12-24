@@ -23,18 +23,15 @@ it('o menu distingue subtítulos de ramos de lista, trechos e títulos dentro de
     '1. ## Tema', 'Conteúdo', '# Outra', '## Parte', 'Fim'].join('\n\n'))
   const { view } = editor
   const [guide, quote, inner, topic, other, part] = headingSectionsFromLevel(editor.state, 1)
-  view.dom.querySelector<HTMLButtonElement>('.list-fold-toggle')!.click()
-  view.dom.querySelector<HTMLButtonElement>('.paragraph-fold-toggle')!.click()
-  const independent = positions()
-  expect(independent).toHaveLength(2)
-  restoreHeadingFolds(view, [...independent, other, part])
+  expect(view.dom.querySelector('.list-fold-toggle, .paragraph-fold-toggle')).toBeNull()
+  restoreHeadingFolds(view, [other, part])
   const original = editor.state.doc
   setSubheadingFolds(view, guide, true)
-  expect(positions()).toEqual([...independent, topic, other, part])
+  expect(positions()).toEqual([topic, other, part])
   setSubheadingFolds(view, quote, true)
-  expect(positions()).toEqual([...independent, inner, topic, other, part])
+  expect(positions()).toEqual([inner, topic, other, part])
   setSubheadingFolds(view, guide, false)
-  expect(positions()).toEqual([...independent, inner, other, part])
+  expect(positions()).toEqual([inner, other, part])
   expect(editor.state.doc).toBe(original)
 })
 
@@ -81,22 +78,20 @@ it('muda o nível exato sem abrir pais nem alterar os outros níveis e as listas
   open('# A\n\n## B\n\n### C\n\n- Item\n  - Filho\n\n## D\n\nTexto\n\n# Vazio')
   const { view } = editor
   const [a, b, c, d] = headingSectionsFromLevel(editor.state, 1)
-  view.dom.querySelector<HTMLButtonElement>('.list-fold-toggle')!.click()
-  const [list] = positions()
-  restoreHeadingFolds(view, [list, a, b, c])
+  restoreHeadingFolds(view, [a, b, c])
   expect(headingFoldLevels(editor.state)).toEqual([
     { level: 1, total: 1, closed: 1 },
     { level: 2, total: 2, closed: 1 },
     { level: 3, total: 1, closed: 1 },
   ])
   setHeadingFolds(view, 2, true)
-  expect(positions()).toEqual([a, b, c, list, d])
+  expect(positions()).toEqual([a, b, c, d])
   setHeadingFolds(view, 2, false)
-  expect(positions()).toEqual([a, c, list])
+  expect(positions()).toEqual([a, c])
   setHeadingFolds(view, 1, false)
-  expect(positions()).toEqual([c, list])
+  expect(positions()).toEqual([c])
   setHeadingFolds(view, 'all', false)
-  expect(positions()).toEqual([list])
+  expect(positions()).toEqual([])
   const before = editor.state
   setHeadingFolds(view, 'all', false)
   setHeadingFolds(view, 6, true)
@@ -146,25 +141,7 @@ it('um título sem corpo não ganha uma seta de lista para esconder o título ir
   expect(editor.view.dom.querySelector('.heading-fold-toggle')?.getAttribute('aria-label')).toMatch(/Igual$/)
 })
 
-it('a última linha de um ramo fechado não protege um parágrafo externo que continua visível', () => {
-  open('- Pai\n  - ## Plano\n\nExterno\n\n## Fim')
-  const [heading] = headingSectionsFromLevel(editor.state, 1)
-  restoreHeadingFolds(editor.view, [heading])
-  const external = hiddenHeadingSections(editor.state)[0].end - 2
-  expect(editor.view.dom.querySelector('.heading-fold-hidden')?.textContent).toBe('Externo')
-  editor.view.dom.querySelector<HTMLButtonElement>('.list-fold-toggle')!.click()
-  expect(hiddenHeadingSections(editor.state).map(s => s.node.type.name)).toEqual(['listItem'])
-  expect(editor.view.dom.querySelector('p.heading-fold-hidden')).toBeNull()
-  revealHeadingPosition(editor.view, external)
-  expect(positions()).toHaveLength(2)
-  select(external)
-  editor.view.dom.querySelector<HTMLButtonElement>('.list-fold-toggle')!.click()
-  expect(positions()).toEqual([heading])
-  expect(editor.state.selection.$from.parent.textContent).toBe('Plano')
-  expect(editor.view.dom.querySelector('.heading-fold-hidden')?.textContent).toBe('Externo')
-})
-
-it('o comando Parágrafo transfere o recolhimento do título para o item e de volta ao desfazer', () => {
+it('ao mudar um título numerado para parágrafo, revela os filhos e não cria uma seta de lista', () => {
   editor = new Editor({
     extensions: [...editorExtensions(), EditorShortcuts],
     content: parseMarkdown('1. # Plano\n   - Filho\n2. Entrega'),
@@ -175,13 +152,13 @@ it('o comando Parágrafo transfere o recolhimento do título para o item e de vo
   expect(positions()).toEqual([head])
   expect(applyBlockLevel(editor, 0)).toBe(true)
   expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
-  expect(positions()).toEqual([head - 1])
-  expect(editor.view.dom.querySelector('.list-fold-toggle[aria-expanded=false]')).not.toBeNull()
+  expect(positions()).toEqual([])
+  expect(editor.view.dom.querySelector('.list-fold-toggle, .heading-fold-hidden')).toBeNull()
   runEditorAction(editor, 'undo')
-  expect(positions()).toEqual([head])
-  expect(editor.view.dom.querySelector('.heading-fold-toggle[aria-expanded=false]')).not.toBeNull()
+  expect(editor.view.dom.querySelector('.heading-fold-toggle[aria-expanded=true]')).not.toBeNull()
   runEditorAction(editor, 'redo')
-  expect(positions()).toEqual([head - 1])
+  expect(positions()).toEqual([])
+  expect(editor.state.doc.textContent).toBe('PlanoFilhoEntrega')
 })
 
 it('o primeiro Backspace retira a numeração de um título recolhido sem abrir os filhos', () => {

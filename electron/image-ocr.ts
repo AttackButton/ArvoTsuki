@@ -127,9 +127,9 @@ export class ImageOCR {
   private readonly directory: string
 
   constructor(private root: string, private engine: OcrEngine = new TesseractEngine(root),
-    private languages = defaultOcrLanguages) {
+    private languages = defaultOcrLanguages, cacheRoot = root) {
     this.modelKey = JSON.stringify([engine.version, languages.map(code => [code, ocrModelDigest(code)])])
-    this.directory = join(root, 'ocr-cache')
+    this.directory = join(cacheRoot, 'ocr-cache')
   }
 
   private schedule<T>(signal: AbortSignal | undefined, run: (current: AbortSignal) => Promise<T>) {

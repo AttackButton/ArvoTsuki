@@ -1,6 +1,6 @@
 {
-  "name": "folio-local",
-  "version": "0.22.0-rc.2",
+  "name": "arvotsuki",
+  "version": "0.22.0-rc.3",
   "private": true,
   "description": "Cadernos e notas Markdown locais",
   "author": "Romildo Franco",

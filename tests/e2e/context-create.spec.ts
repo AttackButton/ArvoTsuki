@@ -39,7 +39,7 @@ test('cria no primeiro nível sem seleção, preserva a aba aberta e restaura a 
   expect(rootNames).toContain('Nota avulsa')
   await trashViaContextMenu(page, 'Nota avulsa')
   await expect(loose).toHaveCount(0)
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 1 item', exact: true }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   const entry = trash.getByRole('listitem', { name: 'Nota avulsa' })
   await expect(entry).toContainText('Raiz da biblioteca')

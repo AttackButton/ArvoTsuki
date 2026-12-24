@@ -1,0 +1,106 @@
+.tiptap .attachment-count {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 .25rem;
+  font: 650 13px/1.2 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 1rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+  cursor: pointer;
+}
+.tiptap .attachment-count[data-count]::before { content: attr(data-count) }
+.tiptap .attachment-count:is(:hover, :focus-visible, [aria-expanded=true]) {
+  background: var(--accent);
+  color: var(--bg);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.tiptap .attachment-count:focus-visible {
+  anchor-name: --attachment-count;
+  &::after {
+    content: attr(title);
+    position: fixed;
+    position-anchor: --attachment-count;
+    position-area: bottom span-all;
+    justify-self: anchor-center;
+    position-try-fallbacks: flip-block;
+    z-index: 4;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    margin: 6px;
+    padding: 5px 8px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    box-shadow: var(--shadow);
+    pointer-events: none;
+    font-weight: 450;
+  }
+}
+/* CSS anchors follow the actual image through zoom, folds, tables and resizing.
+   The image may already be the vertical alignment anchor for a list marker. */
+.tiptap .counted-image { anchor-name: var(--occurrence-anchor) }
+.tiptap li [data-marker-object] img.counted-image[data-page-image] {
+  anchor-name: --marker-object, var(--occurrence-anchor);
+}
+.tiptap .image-occurrence-count {
+  position: absolute;
+  position-visibility: anchors-visible;
+  top: calc(anchor(top) + 5px);
+  right: calc(anchor(right) + 5px);
+  z-index: 1;
+  box-shadow: 0 1px 4px #0004;
+  user-select: none;
+  &[data-compact] {
+    position: static;
+    min-width: 18px;
+    height: 18px;
+    margin-inline: 3px;
+    padding: 0 3px;
+    vertical-align: super;
+    font-size: 11px;
+  }
+}
+.tiptap .media-file figcaption:has(.attachment-count) { align-items: center }
+@media print { .tiptap .attachment-count { display: none } }
+.popup:has(> .attachment-occurrences-menu) {
+  max-height: min(32rem, calc(100vh - 12px));
+  padding: 8px;
+  border-radius: 11px;
+}
+.attachment-occurrences-menu {
+  width: min(336px, calc(100vw - 3rem));
+  font: 13px/1.4 Inter, sans-serif;
+  overflow-wrap: anywhere;
+  & > strong { display: block; padding: 5px 8px 10px; font-size: 14px }
+  & section { border-top: 1px solid var(--line); padding: 5px 0 2px }
+  & section + section { margin-top: 5px }
+  & header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 7px;
+    padding: 6px 8px 9px;
+    align-items: center;
+    font-size: 14px;
+  }
+  & small { grid-column: 2; font-size: 12px; color: var(--muted) }
+  & svg { color: var(--muted); width: 14px; height: 14px }
+}
+.attachment-occurrence-go {
+  display: grid;
+  grid-template-columns: minmax(1rem, auto) 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  width: 100%;
+  border-radius: 5px;
+  text-align: left;
+  & span:first-child { text-align: center; color: var(--muted) }
+  & b { font-size: 11px }
+  &[aria-current=location] { background: var(--accent-soft); color: var(--accent) }
+  &:hover { background: var(--hover); color: var(--accent) }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+}

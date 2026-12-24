@@ -6,15 +6,12 @@ import { pickedLinePositions } from './line-selection'
 import { maxRowIndent, moveRight, moveStep } from './move-width'
 import type { OutlineLine } from './outline-movement'
 
-// Use the visible head of each selected fold. A list branch starts at its
-// item token, whereas a heading in the very same item starts one token later.
 export function selectedFolds(state: EditorState) {
   const closed = hiddenHeadingSections(state)
   if (!closed.length) return
   const picks = pickedLinePositions(state)
   const ends = new Map<number, number>()
-  for (const { pos, body, end, node } of closed) {
-    const head = pos + Number(node.type.name === 'listItem')
+  for (const { pos: head, body, end } of closed) {
     if (picks.length ? picks.includes(head) : state.selection.ranges.some(({ $from, $to }) =>
       $from.pos < body && $to.pos > head && ($from.pos >= head || $to.pos > head + 1))) ends.set(head, end)
   }
@@ -32,7 +29,7 @@ export function foldHeadsFit(view: EditorView, ends: ReadonlyMap<number, number>
   return true
 }
 
-// A heading or a passage can include blank lines and text at its own margin.
+// A heading can include blank lines and text at its own margin.
 // Conversely, a deeper line after the fold's end belongs to another section.
 export function foldedLast(lines: OutlineLine[], first: number, end: number, extend: () => void) {
   let last = first
@@ -52,7 +49,7 @@ export function keepIndentedFolds(state: EditorState, tr: Transaction) {
   function positions(doc: PMNode) {
     const heads: number[] = []
     doc.descendants((node, pos) => {
-      if (node.type.name === 'listItem' || node.type.name === 'heading' || node.attrs.foldGroup) heads.push(pos)
+      if (node.type.name === 'heading') heads.push(pos)
       return !node.isTextblock
     })
     return heads

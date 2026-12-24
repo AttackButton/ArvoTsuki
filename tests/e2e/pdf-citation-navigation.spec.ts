@@ -7,6 +7,7 @@ import { pdfHref } from '../../src/shared/pdf-link'
 import { expect, test } from './electronFixture'
 import { currentPdfPage } from './pdf'
 import { treeRow } from './tree'
+import { returnToSource } from './navigation'
 
 async function prepare(page: Page, dataDir: string, separateNote: boolean) {
   // The first page gives the viewer a different initial aspect ratio. The
@@ -119,7 +120,7 @@ test('um clique abre a nota fechada e sua seção recolhida, localiza a leitura 
   await expect(currentPdfPage(card).locator('.pdf-pulse').first()).toHaveCSS('animation-name', 'none')
   await expect(currentPdfPage(card).locator('.pdf-pulse')).toHaveCount(0)
   await expect(currentPdfPage(card).locator('.pdf-highlight')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(editor.locator('a[data-library-link="pdf"]').filter({ hasText: 'Rodapé' })).toBeInViewport()
   await expect(book).toHaveAttribute('aria-expanded', 'false')
 })
@@ -161,15 +162,13 @@ test('o salto usa a divisão já aberta e conserva a posição das outras leitur
   const split = page.locator('article[data-pane="1"]')
   const copy = split.locator('figure.pdf-card').filter({ hasText: 'Revisão.pdf' })
   await expect(copy).toBeAttached()
-  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
-  await back.click()
+  await returnToSource(page)
   await expect(page.getByRole('tab', { name: sourceName!, exact: true })).toHaveAttribute('aria-selected', 'true')
   await main.locator('a[data-library-link="pdf"]').filter({ hasText: 'Topo' }).click()
   await expectCentered(copy, 2)
   await expect(main.locator('.document-preview')).toBeHidden()
   await expect(tab).toHaveAttribute('aria-selected', 'false')
-  await expect(back).toBeEnabled()
-  await back.click()
+  await returnToSource(page)
   await expect(main).toHaveAttribute('data-pane-active', 'true')
   await expect(main.locator('.ProseMirror')).toBeFocused()
   await expect(currentPdfPage(copy)).toHaveAttribute('data-page', '2')

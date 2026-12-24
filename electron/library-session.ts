@@ -29,10 +29,10 @@ export async function lockLibrary(root: string) {
   return () => lock.close()
 }
 
-export async function openLibrarySession(entry: LibraryEntry, reviewingBackup = false) {
+export async function openLibrarySession(entry: LibraryEntry, reviewingBackup = false, cacheRoot?: string) {
   const release = await lockLibrary(entry.path)
   try {
-    const library = await Library.open(entry.path, getLanguage(), { examples: entry.original, reviewingBackup })
+    const library = await Library.open(entry.path, getLanguage(), { examples: entry.original, reviewingBackup, cacheRoot })
     return {
       library,
       async close(interactive: boolean) {

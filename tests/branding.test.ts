@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { examples, firstPage } from '../electron/example'
-import { profileDirectory } from '../electron/profile'
+import { profileLayout } from '../electron/profile'
 import { languages, setLanguage, t } from '../src/i18n'
 import { noteLink } from '../src/shared/note-link'
 
@@ -21,15 +21,26 @@ it('mudar o nome só altera a apresentação e os exemplos de uma biblioteca nov
       expect(exampleItems[0].name).toContain('Caderno de Teste')
       expect(examplePages[firstPage]).toContain('Caderno de Teste')
       expect(examplePages[firstPage]).toContain(noteLink(exampleItems[3].id))
-      expect(noteLink(firstPage)).toBe('folio-local://note/' + firstPage)
+      expect(noteLink(firstPage)).toBe('arvotsuki://note/' + firstPage)
       expect(JSON.stringify({ exampleItems, examplePages })).not.toContain('{app}')
     }
-    expect(profileDirectory('profiles', {})).toBe(join('profiles', 'folio-local'))
+    expect(profileLayout('profiles', 'home', {}, 'linux').userData).toBe(join('home', '.config', 'arvotsuki'))
+    expect(profileLayout('profiles', 'home', {}, 'win32').userData).toBe(join('profiles', 'ArvoTsuki'))
   } finally { setLanguage('pt-BR') }
 })
 
+it('mantém a identidade do pacote em sincronia com o lockfile e o perfil Linux', () => {
+  const metadata = JSON.parse(readFileSync('package.json', 'utf8'))
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+  const identity = JSON.parse(readFileSync('config/identity.json', 'utf8'))
+  expect(metadata.name).toBe('arvotsuki')
+  expect(lock.name).toBe(metadata.name)
+  expect(lock.packages[''].name).toBe(metadata.name)
+  expect(identity.profileDirectory).toBe(metadata.name)
+})
+
 it('mantém a marca pública fora da implementação e das traduções', () => {
-  const files = ['index.html', 'electron-builder.js', 'vite.config.ts', 'package.json']
+  const files = ['index.html', 'electron-builder.js', 'vite.config.ts']
   for (const folder of ['src', 'electron', 'scripts']) {
     for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
       if (/\.(?:tsx?|css|json|mjs|py)$/.test(name)) files.push(join(folder, name))

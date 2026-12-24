@@ -9,7 +9,7 @@ import { Library } from '../electron/storage'
 import { inlineTagIds } from '../electron/inline-tags'
 import { tagMatches, tagPath, type TagAction } from '../src/shared/tags'
 
-const mention = (id: string) => '[#Estudos/Revis찾o](folio-local://tag/' + id + ')'
+const mention = (id: string) => '[#Estudos/Revis찾o](arvotsuki://tag/' + id + ')'
 const richMention = (id: string) => '<span data-notarium-tag="' + id + '">#Estudos/Revis찾o</span>'
 
 let root: string, lib: Library
@@ -211,7 +211,7 @@ it('interpreta tags do Markdown e do HTML rico, excluindo c처digo, metadados, r�
     'Estudar ' + richMention(b) + ' hoje.',
     '<table><tr><td><p><strong>' + richMention(c) + '</strong></p></td></tr></table>',
     '<p><code>' + richMention(d) + '</code></p>',
-    '\\' + literal + ' e #Estudos/Revis찾o e folio-local://tag/' + excluded,
+    '\\' + literal + ' e #Estudos/Revis찾o e arvotsuki://tag/' + excluded,
     '`' + literal + '` e `' + span + '`',
     '~~~md\n' + literal + '\n' + span + '\n~~~',
     '    ' + literal,

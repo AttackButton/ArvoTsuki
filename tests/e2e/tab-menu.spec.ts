@@ -193,7 +193,7 @@ test('o menu pelo teclado revela e foca a página de uma aba inativa na árvore 
   await expect(page.getByRole('tab', { name: reference })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('Voltar à nota de origem não desloca as abas durante o duplo clique para revelar a nota', async ({ page }) => {
+test('a seta para a última nota acessada não desloca as abas durante o duplo clique para revelar a nota', async ({ page }) => {
   await page.evaluate(async ({ original, reference }) => {
     const api = window.desktop
     const items = await api.list()
@@ -204,10 +204,13 @@ test('Voltar à nota de origem não desloca as abas durante o duplo clique para 
   }, { original, reference })
   await page.reload()
   const tab = page.getByRole('tab', { name: original })
-  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
+  const back = page.getByRole('button', { name: 'Voltar à última nota acessada', exact: true })
+  await expect(back).toBeVisible()
+  await expect(back).toBeDisabled()
   const start = (await tab.boundingBox())!
   await page.getByRole('link', { name: 'Destino' }).click({ modifiers: ['Control'] })
   await expect(back).toBeEnabled()
+  await expect(back).toHaveAttribute('title', new RegExp(original))
   await page.getByRole('button', { name: 'Recolher Estudos', exact: true }).click()
   await expect(treeRow(page, original)).toBeHidden()
   const box = (await tab.boundingBox())!
@@ -217,7 +220,8 @@ test('Voltar à nota de origem não desloca as abas durante o duplo clique para 
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
   await page.mouse.click(x, y)
-  await expect(back).toBeDisabled()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(back).toHaveAttribute('title', new RegExp(reference))
   expect((await tab.boundingBox())!.x).toBe(start.x)
   await page.mouse.click(x, y, { clickCount: 2 })
   await expect(treeRow(page, original)).toBeInViewport()

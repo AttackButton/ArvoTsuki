@@ -90,7 +90,7 @@ it('só revela arquivos locais autorizados, sem seguir esquemas remotos, caminho
     await expect(localFilePath(lib, ref)).rejects.toThrow()
   }
   await expect(localFilePath(lib, linked.src.replace('.ldtk', '.ase'))).rejects.toThrow()
-  await expect(projectInfo(lib, 'folio-local://project/' + crypto.randomUUID() + '.ldtk')).rejects.toThrow()
+  await expect(projectInfo(lib, 'arvotsuki://project/' + crypto.randomUUID() + '.ldtk')).rejects.toThrow()
   if (process.platform !== 'win32') {
     const src = '../assets/' + crypto.randomUUID() + '.ldtk'
     await symlink(original, join(lib.root, 'assets', basename(src)))
@@ -100,7 +100,7 @@ it('só revela arquivos locais autorizados, sem seguir esquemas remotos, caminho
 
 it.each([['pdf', 'pdf'], ['mkv', 'video'], ['jpeg', 'image'], ['mp3', 'audio']])(
   'classifica um vínculo de .%s por tipo também antes da incorporação', (ext, kind) => {
-    expect(linkKinds('folio-local://project/' + crypto.randomUUID() + '.' + ext)).toEqual(['file', kind])
+    expect(linkKinds('arvotsuki://project/' + crypto.randomUUID() + '.' + ext)).toEqual(['file', kind])
   })
 
 it('verifica anexos locais e externos por lote, mantendo o caminho apenas do original válido, mesmo movido', async () => {
@@ -125,10 +125,10 @@ it('omite endereços, notas e referências inválidas, sem revelar caminhos por 
   const [linked] = await importLocalFiles(lib, [original], async () => ({ mode: 'link', remember: false }))
   const id = crypto.randomUUID()
   const forged = linked.src.replace('.ldtk', '.psd')
-  const unknown = 'folio-local://project/' + id + '.ldtk'
+  const unknown = 'arvotsuki://project/' + id + '.ldtk'
   const locations = await attachmentLocations(lib, [
     forged, unknown, original, pathToFileURL(original).href, 'https://example.org/Cidade.ldtk',
-    'folio-local://note/' + id, '../assets/../../library.sqlite', linked.src + '.exe',
+    'arvotsuki://note/' + id, '../assets/../../library.sqlite', linked.src + '.exe',
     '__proto__', null as never, [linked.src] as never,
   ])
   expect(locations).toEqual({ [forged]: { available: false }, [unknown]: { available: false } })

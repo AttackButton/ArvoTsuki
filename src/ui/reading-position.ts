@@ -94,7 +94,7 @@ export function positionSearchResult(view: EditorView, element?: HTMLElement) {
   return keepPassageInView(area, view, () => {
     if (!element && !selection.eq(view.state.selection)) return
     const node = element ?? (selection instanceof NodeSelection ? view.nodeDOM(selection.from) : null)
-    if (node instanceof Element && (!area.contains(node) || node.hasAttribute('data-pdf-expanded'))) return
+    if (node instanceof Element && (!area.contains(node) || node.closest('[data-preview-expanded]'))) return
     const box = node instanceof Element ? node.getBoundingClientRect() : null
     const top = box?.top ?? view.coordsAtPos(selection.from, 1).top
     const bottom = box?.bottom ?? view.coordsAtPos(selection.to, -1).bottom

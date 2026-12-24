@@ -4,6 +4,7 @@ import { documentFormats } from './document-file'
 
 export const attachmentFormats = ['gif', 'webp', 'png', 'jpeg', 'svg', ...avFormats, ...documentFormats, 'aseprite', 'ldtk'] as const
 export type AttachmentFormat = typeof attachmentFormats[number] | `.${string}`
+export type AttachmentMode = 'copy' | 'link' | 'rules'
 
 export function availableFormats(rules: Record<string, unknown>): AttachmentFormat[] {
   const known = new Set<string>([...attachmentFormats, 'jpg', 'ase', 'markdown'])

@@ -1,5 +1,6 @@
 import { expect, test } from './electronFixture'
 import { treeRow } from './tree'
+import { openSourceAction, returnToSource } from './navigation'
 
 test('o sumário copia o título estável e o link revela o título ou caderno exatos', async ({ page, app }) => {
   const { source, dest, book } = await page.evaluate(async () => {
@@ -17,7 +18,7 @@ test('o sumário copia o título estável e o link revela o título ou caderno e
   await dialog.getByRole('button', { name: 'Copiar link para este título · Geral › Meta', exact: true }).click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('#heading-')
   const href = await app.evaluate(({ clipboard }) => clipboard.readText())
-  expect(href.startsWith('folio-local://note/' + dest + '#heading-')).toBe(true)
+  expect(href.startsWith('arvotsuki://note/' + dest + '#heading-')).toBe(true)
   const content = page.getByRole('textbox', { name: 'Conteúdo da nota' })
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
   await page.evaluate(async ({ source, dest, book, href }) => {
@@ -36,7 +37,7 @@ test('o sumário copia o título estável e o link revela o título ou caderno e
   await expect(content.locator('h2')).toBeVisible()
   await expect(content.locator('h2')).toHaveText(/Meta revisada/)
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('h2')?.textContent)).toContain('Meta revisada')
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await content.getByRole('link', { name: 'Pasta', exact: true }).click({ modifiers: ['Control'] })
   await expect(treeRow(page, 'Documentação')).toHaveAttribute('aria-selected', 'true')
   await expect(originTab).toHaveAttribute('aria-selected', 'true')
@@ -90,6 +91,10 @@ test('reordenar move o título com seu conteúdo e uma cópia recebe outro ender
   await page.reload()
   await editor.getByRole('link', { name: 'Consultar meta', exact: true }).click({ modifiers: ['Control'] })
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('h2')?.dataset.headingId)).toBe(anchor)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Voltar à última nota acessada', exact: true })).toBeDisabled()
+  await returnToSource(page)
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('p')?.textContent)).toContain('Consultar meta')
+  const origin = await openSourceAction(page)
+  await expect(page.getByRole('menu', { name: 'Abas recentemente acessadas' })).toBeVisible()
+  await expect(origin).toHaveCount(0)
 })

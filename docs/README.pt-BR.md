@@ -4,6 +4,8 @@
 
 Se você está começando, experimente [escrever e encontrar sua primeira nota](getting-started.pt-BR.md). Se já tem uma biblioteca, veja [onde ficam seus arquivos e como fazer um backup](your-files.pt-BR.md).
 
+**Já usa a RC2?** Veja [o que muda nos perfis e links internos](your-files.pt-BR.md#antes-de-abrir-a-rc3) e [teste a RC3 em um perfil separado](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
+
 ## Experimente na sua nota
 
 [Mover itens](#mover-um-grupo-de-itens) · [Converter uma lista em tabela](#transformar-uma-lista-em-tabela) · [Traçar um gráfico](#traçar-o-gráfico-de-uma-onda) · [Referência](#referência)

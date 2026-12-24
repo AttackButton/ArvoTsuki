@@ -24,7 +24,6 @@ test('a seta fica antes do número sem deslocar o título ou os irmãos em lista
   await page.evaluate(async () => {
     const api = window.desktop
     const id = (await api.preferences()).lastPageId!
-    await api.setPreferences({ showListFoldControls: true })
     const markdown = [
       '# Plano de leitura',
       '',

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Dim the translucent track and buffer. Keep played video and the thumb opaque. -->
+    <filter id="progress" color-interpolation-filters="sRGB" y="-50%" height="200%">
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 .15 .33 1" />
+      </feComponentTransfer>
+    </filter>
+  </defs>
+</svg>

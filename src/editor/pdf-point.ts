@@ -33,7 +33,7 @@ export function markCenter(mark: ReadingMark, width: number, height: number, roo
 // reader clamps scrollTop, so use the actual position after scrolling it.
 export function centerPdfInNote(root: HTMLElement, frame: HTMLElement, y: number) {
   const pane = root.closest<HTMLElement>('.paper-scroll')
-  if (!pane || root.closest('[data-pdf-expanded], :fullscreen')) return
+  if (!pane || root.closest('[data-preview-expanded], :fullscreen')) return
   const header = pane.querySelector('.split-header')?.getBoundingClientRect().height ?? 0
   const bar = pane.querySelector('.reading-scrollbar:not([hidden])')?.getBoundingClientRect().height ?? 0
   const middle = pane.getBoundingClientRect().top + header + (pane.clientHeight - header - bar) / 2

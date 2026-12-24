@@ -11,7 +11,7 @@
 }
 .document-file:has(.document-preview:not([hidden])) { width: 100% }
 /* A task checkbox offsets the PDF with a margin outside its border box. */
-.tiptap li[data-task-checked] > [data-media-head] + .pdf-card:not(:fullscreen, [data-pdf-expanded]) {
+.tiptap li[data-task-checked] > [data-media-head] + .pdf-card:not(:fullscreen, [data-preview-expanded]) {
   --pdf-available: calc(100% - var(--folio-task-head-space));
   min-width: min(18rem, var(--pdf-available));
   max-width: var(--pdf-available);
@@ -165,21 +165,21 @@ html[data-night-mode][data-night-pdf][data-night-monochrome] .document-pdf-page 
 .pdf-export-dialog .dialog-heading strong { font-size: 17px }
 @media screen {
   /* The nearest note pane contains the fixed card, even inside a nested
-     split. Clipping the note keeps its scroll wheel out of the enlarged PDF. */
-  .paper-scroll:has(.pdf-card[data-pdf-expanded]) {
+     split. Clipping the note keeps its scroll wheel out of the enlarged document. */
+  .paper-scroll:has(.document-file[data-preview-expanded]) {
     contain: layout paint;
     overflow: clip;
     min-height: 0;
     & > .paper { visibility: hidden }
     & .paper .tiptap { container-type: normal; overflow: visible }
-    &:has(> .split-header) { --pdf-header-height: 34px }
+    &:has(> .split-header) { --preview-header-height: 34px }
   }
-  .paper .tiptap .pdf-card[data-pdf-expanded] {
-    visibility: visible;
+  .document-file[data-preview-expanded] { visibility: visible }
+  .paper .tiptap .document-file[data-preview-expanded]:not(:fullscreen) {
     display: flex;
     flex-direction: column;
     position: fixed;
-    inset: var(--pdf-header-height, 0) 0 0;
+    inset: var(--preview-header-height, 0) 0 0;
     width: 100%;
     min-width: 0;
     height: auto;
@@ -189,11 +189,11 @@ html[data-night-mode][data-night-pdf][data-night-monochrome] .document-pdf-page 
     z-index: 3;
     zoom: calc(1 / var(--page-zoom, 1));
   }
-  .paper .tiptap .pdf-card[data-pdf-expanded] .document-preview {
+  .paper .tiptap .document-file[data-preview-expanded]:not(:fullscreen) .document-preview {
     flex: 1;
     height: auto;
     min-height: 0;
     max-height: none;
   }
-  .paper .tiptap .pdf-card[data-pdf-expanded] .object-handles { display: none }
+  .paper .tiptap .document-file[data-preview-expanded]:not(:fullscreen) .object-handles { display: none }
 }

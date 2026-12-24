@@ -38,8 +38,9 @@ export class TrashSession {
   private deletions: Deletion[] = []
   private restorations: Restoration[] = []
 
-  history(useTrash: boolean): TrashHistory {
+  history(useTrash: boolean, itemCount: number): TrashHistory {
     return structuredClone({
+      itemCount,
       undo: this.deletions.at(-1)?.batch,
       redo: useTrash ? this.restorations.at(-1)?.batch : undefined,
       undoTokens: this.deletions.map(record => record.batch.token),

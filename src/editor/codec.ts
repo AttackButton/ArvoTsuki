@@ -20,7 +20,7 @@ import {
 import { ListEditing } from './lists'
 import { resolvePastedFootnotes, validFootnoteId, type FootnoteData } from './footnote-reference'
 import { frontMatterEnd } from '../shared/markdown-frontmatter'
-import { inlineTagPrefix, inlineTagPrefixes, readInlineTagLink } from '../shared/inline-tag'
+import { inlineTagPrefix, readInlineTagLink } from '../shared/inline-tag'
 import { validTableSize } from '../shared/table'
 import { elementMark, inlineHTML, parseRichBlock, unsupported, writeRich, wrapMark, type Mark } from './rich-html'
 
@@ -82,7 +82,7 @@ function readInline(children: PhrasingContent[], definitions: Map<string, Footno
       else if (validTex(n.value, false)) result.push({ type: 'inlineMath', attrs: { tex: n.value }, marks: [...marks] })
       else return unsupported()
     }
-    else if (n.type === 'link' && inlineTagPrefixes.some(prefix => n.url.startsWith(prefix))) {
+    else if (n.type === 'link' && n.url.startsWith(inlineTagPrefix)) {
       const data = readInlineTagLink(n)
       if (!data) return unsupported()
       result.push({ type: 'inlineTag', attrs: { ...data }, marks: [...marks] })
@@ -436,7 +436,8 @@ function writeBlock(n: JSONContent): RootContent {
     case 'orderedList':
     case 'taskList':
       if (a.markerWidth != null || a.listFormat ||
-        children.some((item) => item.attrs?.itemIndent || item.attrs?.lineIndent || item.attrs?.markerStyle || taskNeedsHTML(item) ||
+        children.some((item) => item.attrs?.itemIndent || item.attrs?.lineIndent || item.attrs?.markerStyle ||
+          item.attrs?.numberPrefix != null || taskNeedsHTML(item) ||
           item.content?.some(block => block.attrs?.foldGroup != null)))
         return { type: 'html', value: writeRich(n) }
       return {

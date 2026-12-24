@@ -6,11 +6,19 @@
 
 **To keep your library intact**, make a backup. It includes your notebook tree, local attachments, PDF annotations, version history, preferences, and Trash.
 
+## Before you open RC3
+
+**RC3 starts fresh.** It doesn’t search for or migrate older profiles. The default RC2 folders stay in place, usually `~/.config/folio-local/` on Linux or `%APPDATA%\folio-local\` on Windows. If you see the sample notes again, your old library may still be in that folder.
+
+1. In RC2, [back up each library](#back-up-your-library). Keep the original folders and close the app.
+2. [Start RC3 in a separate profile](getting-started.md#use-a-test-library). Choose an empty folder even if you’ve used a test profile before. The [new defaults](#where-your-notes-live) may already contain data, especially `%APPDATA%\ArvoTsuki\` on Windows.
+3. To try your notes, [restore a full backup](#check-a-full-backup) as a new library. Check notes, attachments and PDF citations on the copy. **Links starting with `folio-local://` won’t open.** Restoring preserves the original addresses. In the copy, recreate the links you need. RC3 uses `arvotsuki://`.
+
 ## Manage libraries
 
 Click the library name at the bottom of **Notebooks** or open **File → Libraries**. Select a name to switch. ArvoTsuki saves your edits first. Your local profile remembers the list and the last library you opened.
 
-- **New library…** creates an empty library in a subfolder named after it. The default location is `libraries/` in your profile. Use **Choose another folder** to pick a different parent folder.
+- **New library…** creates an empty library in a subfolder named after it. The default location is `libraries/` in your profile’s data directory. Use **Choose another folder** to pick a different parent folder.
 - **Open library…** adds an existing ArvoTsuki library. Choose the folder containing `library.sqlite`. Only open libraries you trust. Linked media can access the internet and scheduled backups can resume.
 - **Restore backup…** [opens a dated backup as a new library](#check-a-full-backup).
 - **Manage libraries…** lets you open the folder in your file manager or rename a library in the list. **Remove from list** leaves the files on disk. The original and current libraries always stay on the list.
@@ -77,16 +85,16 @@ These copies reference existing attachments. They can’t bring back a missing f
 
 ## Where your notes live
 
-Your original library lives in your profile folder. You can choose a different folder for each [additional library](#manage-libraries).
+Each library keeps Markdown notes in `pages/`, local attachments in `assets/` and notebook structure in `library.sqlite`. Preferences stay with the library. You can choose a different folder for each [additional library](#manage-libraries).
 
-| System | Default profile folder |
+| System | Default folder for the original library |
 | --- | --- |
-| Linux | `~/.config/folio-local` or `$XDG_CONFIG_HOME/folio-local` if set |
-| Windows | `%APPDATA%\folio-local` |
+| Linux | `~/.local/share/arvotsuki/libraries/original/` |
+| Windows | `%APPDATA%\ArvoTsuki\` |
 
-When you upgrade, leave your [existing profile folder](storage.md#profile-locations) in place. If your previous build used another folder or link format, test a [copy of your backup](#check-a-full-backup) first. Check a few internal links before editing your main library.
+On Linux, an absolute path in `XDG_DATA_HOME` replaces `~/.local/share`. Data, configuration, session state and cache live in separate directories. Copying only `~/.config` leaves your notes out.
 
-Each note has a Markdown file in `pages/`. Local attachments live in `assets/`. The `library.sqlite` catalog keeps track of names and notebook structure.
+The installed app and source build use the same paths. When you set [`ARVOTSUKI_DATA_DIR`](storage.md#profile-locations), the original library lives at the root of that folder. To use a library stored elsewhere, [open the folder containing `library.sqlite`](#manage-libraries).
 
 ## Privacy and network access
 
@@ -98,7 +106,7 @@ Opening a note can load images from the web. For example, a YouTube card can fet
 
 ## Check a full backup
 
-**Last full backup** shows the most recent completed copy. Skip unfinished folders with names that start with `.folio-local-partial-`.
+**Last full backup** shows the most recent completed copy. Skip unfinished folders with names that start with `.arvotsuki-partial-`.
 
 1. Choose **File → Restore backup…**. Select the dated folder containing `library.sqlite`, `pages/`, `assets/`, and `trash/`. For **Book club**, choose a backup you made after saving the note and its image.
 2. Check the date, folder, and counts. To leave the preview without creating a library or changing your notes, click **Cancel** or press **Esc**.
@@ -106,7 +114,7 @@ Opening a note can load images from the web. For example, a YouTube card can fet
 4. Only proceed if you know where the backup came from. Saved tabs may load content from the web. Check **I trust the source of this backup** and click **Restore and open**.
 5. Open **Book club** and check the image. Try a link to another note, a PDF annotation, and an item in Trash. To return to your previous library, click the library name at the bottom of **Notebooks**.
 
-Restoring creates an independent library under `libraries/` in your profile. It keeps the note names, links, and Trash from that date. You can restore the same backup twice under different names. The original backup and your more recent work stay in place. Set up automatic backups separately for the restored library.
+Restoring creates an independent library under `libraries/` in your profile’s data directory. It keeps the note names, links, and Trash from that date. You can restore the same backup twice under different names. The original backup and your more recent work stay in place. Set up automatic backups separately for the restored library.
 
 If you only want preferences, select **Settings only → Review settings**. Choose which groups to bring into your current library, click **Review changes**, then **Save**. Older backups may lack the separate settings file.
 

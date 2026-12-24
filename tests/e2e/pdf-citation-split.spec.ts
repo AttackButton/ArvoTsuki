@@ -5,6 +5,7 @@ import { pdfHref } from '../../src/shared/pdf-link'
 import { currentPdfPage } from './pdf'
 import { expect, test } from './studyFixture'
 import { treeRow } from './tree'
+import { openSourceAction, returnToSource } from './navigation'
 
 async function openReferences(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -63,12 +64,11 @@ async function openReferences(page: Page) {
   const notebook = treeRow(page, 'Leituras')
   await notebook.getByRole('button', { name: 'Recolher Leituras' }).click()
   await expect(notebook).toHaveAttribute('aria-expanded', 'false')
-  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
-  return { targets, main, side, citations, scroll, top, notebook, back }
+  return { targets, main, side, citations, scroll, top, notebook }
 }
 
 test('a divisão de referências preserva a rolagem ao abrir duas leituras em seções recolhidas a 150%', async ({ page }) => {
-  const { targets, main, side, citations, scroll, top, notebook, back } = await openReferences(page)
+  const { targets, main, side, citations, scroll, top, notebook } = await openReferences(page)
   for (const target of targets) {
     const citation = citations.filter({ hasText: target.label })
     const tab = page.getByRole('tab', { name: target.label, exact: true })
@@ -96,8 +96,10 @@ test('a divisão de referências preserva a rolagem ao abrir duas leituras em se
     }))
     const position = await reading()
     expect(position.note).toBeGreaterThan(0)
-    await expect(back).toBeEnabled()
-    await back.click()
+    const origin = await openSourceAction(page)
+    await expect(origin).toBeEnabled()
+    await expect(origin).toContainText('Referências')
+    await origin.click()
     await expect(side).toHaveAttribute('data-pane-active', 'true')
     await expect(side.getByRole('textbox', { name: 'Conteúdo da nota' })).toBeFocused()
     await expect(citation).toBeInViewport()
@@ -129,12 +131,15 @@ test('Quem cita revela a ocorrência na divisão de referências e mantém o PDF
 })
 
 test('fechar a divisão antes de voltar recupera a citação nas abas', async ({ page }) => {
-  const { main, side, citations, back, notebook } = await openReferences(page)
+  const { main, side, citations, notebook } = await openReferences(page)
   await citations.last().click()
-  await expect(back).toBeEnabled()
+  const origin = await openSourceAction(page)
+  await expect(origin).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(origin).toBeHidden()
   await side.getByRole('button', { name: 'Fechar divisão', exact: true }).click()
   await expect(side).toHaveCount(0)
-  await back.click()
+  await returnToSource(page)
   await expect(page.getByRole('tab', { name: 'Referências', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(main.locator('a[data-library-link="pdf"]').last()).toBeInViewport()
   await expect(main.locator('.ProseMirror')).toBeFocused()

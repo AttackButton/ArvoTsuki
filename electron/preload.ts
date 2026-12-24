@@ -13,10 +13,20 @@ async function mediaInput(file: File | string) {
 }
 
 function exitPreview() {
-  if (document.fullscreenElement?.matches('.website-card, .document-file, .reading-body:has(.website-card[data-fullscreen])') &&
-      !document.querySelector('dialog[open], :popover-open')) void document.exitFullscreen().catch(() => {})
+  const card = document.fullscreenElement
+  if (!card?.matches('.website-card, .document-file, .reading-body:has(.website-card[data-fullscreen])') ||
+    document.querySelector('dialog[open], :popover-open:not(.markdown-copy-feedback)') ||
+    card.matches('.markdown-card') && card.querySelector('.markdown-search:not([hidden])')) return
+  void document.exitFullscreen().catch(() => {})
 }
 ipcRenderer.on('notes:preview-escape', exitPreview)
+// A card, split and separate editor can all display the same link.
+// Keep one subscription per reference and a single IPC listener per window.
+const markdownListeners = new Map<string, Set<() => void>>()
+ipcRenderer.on('notes:markdown-file-changed', (_event, src: string) => {
+  markdownListeners.get(src)?.forEach(notify => notify())
+})
+
 // Let clicks reach the card behind a player or embedded browser surface.
 // A focused website keeps its own keyboard input.
 let selectionWatch: AbortController | undefined
@@ -53,7 +63,7 @@ window.addEventListener('keydown', selectionModifier, true)
 window.addEventListener('keyup', selectionModifier, true)
 window.addEventListener('blur', () => setMediaSelectionModifier(false))
 window.addEventListener('keydown', event => {
-  if (event.key === 'Escape') exitPreview()
+  if (event.key === 'Escape' && !event.isComposing) exitPreview()
 }, true)
 
 // Allow the native clipboard fallback once, during a paste dispatched by Chromium.
@@ -172,6 +182,7 @@ const api: DesktopAPI = {
   createLinkedNote: (...args) => ipcRenderer.invoke('notes:createLinkedNote', ...args),
   linkTargetInfo: id => ipcRenderer.invoke('notes:linkTargetInfo', id),
   createReplacementNote: (...args) => ipcRenderer.invoke('notes:createReplacementNote', ...args),
+  createMarkdownNote: (...args) => ipcRenderer.invoke('notes:createMarkdownNote', ...args),
   create: (...args) => ipcRenderer.invoke('notes:create', ...args),
   rename: (...args) => ipcRenderer.invoke('notes:rename', ...args),
   remove: (id) => ipcRenderer.invoke('notes:remove', id),
@@ -263,8 +274,27 @@ const api: DesktopAPI = {
   pickImage: async () => (await ipcRenderer.invoke('notes:pickImages', false))[0] ?? null,
   pickImages: () => ipcRenderer.invoke('notes:pickImages'),
   pickMedia: () => ipcRenderer.invoke('notes:pickMedia'),
-  pickFiles: formats => ipcRenderer.invoke('notes:pickFiles', formats),
+  pickFiles: (formats, mode) => ipcRenderer.invoke('notes:pickFiles', formats, mode),
   readDocument: (src, id) => ipcRenderer.invoke('notes:readDocument', src, id),
+  openMarkdownFile: src => ipcRenderer.invoke('notes:openMarkdownFile', src),
+  onMarkdownFileChanged(src, listener) {
+    let clients = markdownListeners.get(src)
+    if (!clients) {
+      clients = new Set()
+      markdownListeners.set(src, clients)
+      ipcRenderer.send('notes:watch-markdown', src, true)
+    }
+    const notify = () => listener()
+    clients.add(notify)
+    return () => {
+      if (!clients.delete(notify) || clients.size) return
+      markdownListeners.delete(src)
+      ipcRenderer.send('notes:watch-markdown', src, false)
+    }
+  },
+  saveMarkdownFile: (src, revision, text) => ipcRenderer.invoke('notes:saveMarkdownFile', src, revision, text),
+  readMarkdownDraft: src => ipcRenderer.invoke('notes:readMarkdownDraft', src),
+  writeMarkdownDraft: (src, draft) => ipcRenderer.invoke('notes:writeMarkdownDraft', src, draft),
   cancelDocumentRead: id => ipcRenderer.invoke('notes:cancelDocumentRead', id),
   saveMedia: (src, name) => ipcRenderer.invoke('notes:saveMedia', src, name),
   openMediaInDefaultApp: src => ipcRenderer.invoke('notes:openMediaInDefaultApp', src),
@@ -317,7 +347,8 @@ const api: DesktopAPI = {
       await decoder.tracks.ready
       const track = decoder.tracks.selectedTrack
       if (!track) throw Error(t('Não foi possível ler os quadros da imagem.'))
-      return { bytes, mime, animated: track.animated, width, height }
+      // Chromium can report an animated GIF track even for a single still frame.
+      return { bytes, mime, animated: track.animated && track.frameCount > 1, frameCount: track.frameCount, width, height }
     } finally {
       decoder.close()
     }
@@ -376,13 +407,13 @@ const api: DesktopAPI = {
     let latest: number | undefined
     const listener = async (_event: Electron.IpcRendererEvent, requestId: number) => {
       latest = requestId
-      let saved = false
+      let saved: boolean | 'cancel' = false
       try {
         saved = await callback()
       } catch (error) {
         console.error('Falha ao concluir o salvamento da nota:', error)
       }
-      ipcRenderer.send('notes:close-result', saved === true, requestId)
+      ipcRenderer.send('notes:close-result', saved === 'cancel' ? saved : saved === true, requestId)
     }
     const cancel = (_event: Electron.IpcRendererEvent, requestId: number) => {
       if (requestId === latest) cancelled()

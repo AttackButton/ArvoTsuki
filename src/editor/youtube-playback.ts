@@ -341,9 +341,12 @@ export class YoutubePlayback {
       if (this.cards.has(dom)) { this.refresh(card); this.restoreExpanded() }
     })
     return () => {
-      if (this.current?.card === card && this.current !== this.relocating) {
-        this.rememberExpanded(null)
-        this.close()
+      if (this.current?.card === card) {
+        if (this.current === this.relocating) this.keepFrameConnected(this.current.frame)
+        else {
+          this.rememberExpanded(null)
+          this.close()
+        }
       }
       precision.destroy()
       this.cards.delete(dom)
@@ -356,6 +359,12 @@ export class YoutubePlayback {
     return true
   }
 
+  private keepFrameConnected(frame: HTMLIFrameElement) {
+    const body = frame.ownerDocument.body
+    if (!this.panel && frame.isConnected && frame.parentNode !== body && typeof body.moveBefore === 'function')
+      body.moveBefore(frame, null)
+  }
+
   // An ordinary DOM reparent unloads a live iframe. Keep the same browsing
   // context connected while ProseMirror rebuilds a list item or moves its block.
   beforeEdit(tr: Transaction) {
@@ -366,28 +375,30 @@ export class YoutubePlayback {
     if (pos === undefined || !frame.isConnected) return
     const model = card.model()
     const mapped = tr.mapping.mapResult(pos)
+    let sameParents = false
     if (!mapped.deleted && tr.doc.nodeAt(mapped.pos) === model) {
       const before = tr.before.resolve(pos)
       const after = tr.doc.resolve(mapped.pos)
       if (before.depth === after.depth) {
-        let sameParents = true
+        sameParents = true
         for (let depth = 1; depth <= before.depth; depth++)
           if (!before.node(depth).sameMarkup(after.node(depth))) sameParents = false
-        if (sameParents) return
       }
+    } else {
+      // Moving a line carries the immutable media node with it. A new paste of
+      // the same YouTube ID is a different node and must not inherit its player.
+      let moved = false
+      tr.doc.descendants(node => { if (node === model) moved = true; return !moved })
+      if (!moved) return
     }
-    // Moving a line carries the immutable media node with it. A new paste of
-    // the same YouTube ID is a different node and must not inherit its player.
-    let moved = false
-    tr.doc.descendants(node => { if (node === model) moved = true; return !moved })
-    if (!moved) return
     this.relocating = current
-    const body = frame.ownerDocument.body
-    const canMove = typeof body.moveBefore === 'function'
-    if (canMove && !this.panel) body.moveBefore(frame, null)
+    // Even a neighbouring edit can rebuild the NodeView. In the common case
+    // leave the frame alone unless the view's destroy callback actually runs.
+    if (!sameParents) this.keepFrameConnected(frame)
     return () => {
       this.relocating = undefined
       if (this.current !== current) return
+      if (sameParents && this.cards.has(card.dom) && frame.isConnected) return
       const next = [...this.cards.values()].find(item => item.model() === model && item.dom.isConnected)
       const key = next?.key()
       if (!next || !key) {
@@ -399,7 +410,7 @@ export class YoutubePlayback {
       const previousKey = current.key
       current.key = key
       if (key !== previousKey) this.savePosition(current)
-      if (!canMove || !frame.isConnected) {
+      if (typeof next.dom.moveBefore !== 'function' || !frame.isConnected) {
         this.close()
         this.start(next, playing, { focus: false })
         return

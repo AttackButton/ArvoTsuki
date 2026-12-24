@@ -300,6 +300,7 @@ export function writeOrdinals(tr: Transaction, numbers: Map<number, number>, lis
         if (!index) tr.setNodeAttribute(listPos, 'start', ordinal)
         else splits.push({ pos: itemPos, list, start: ordinal })
       }
+      if (target !== undefined && style && item.attrs.numberPrefix) tr.setNodeAttribute(itemPos, 'numberPrefix', null)
       if (target !== undefined && style && item.attrs.markerStyle !== style)
         tr.setNodeAttribute(itemPos, 'markerStyle', style)
       next = ordinal + 1

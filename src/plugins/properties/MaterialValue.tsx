@@ -1,7 +1,7 @@
 import { t } from '../../i18n'
 import { Suspense, useEffect, useRef } from 'react'
 import { StorageIndicator } from '../../ui/StorageIndicator'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, FolderOpen, FilePenLine } from 'lucide-react'
 import { displayImage } from '../../editor/schema'
 import { videoThumbnail } from '../../editor/video-thumbnail'
 import type { DesktopAPI, TreeItem } from '../../shared/api'
@@ -99,8 +99,10 @@ function Thumbnail({ field, api }: { field: PropertyField; api: DesktopAPI }) {
   return <span className="material-thumb" aria-hidden="true"><span>{badge(field)}</span><span ref={ref} /></span>
 }
 
-export function MaterialValue({ field, api, items, selectors, open, setDisplay }: {
+export function MaterialValue({ field, api, items, selectors, open, setDisplay, showInFolder, editLinkedMarkdown }: {
   field: PropertyField; api: DesktopAPI; items: TreeItem[]; selectors: boolean
+  showInFolder(): void
+  editLinkedMarkdown?(src: string, name: string): void
   open(): void; setDisplay(value: 'link' | 'thumbnail'): void
 }) {
   const style = presentation(field)
@@ -123,6 +125,16 @@ export function MaterialValue({ field, api, items, selectors, open, setDisplay }
       </span>
       {field.kind === 'note' && !!title && <ArrowUpRight size={13} />}
     </button>
+    {field.kind === 'file' && externalProjectPath.test(field.value) && <>
+      {editLinkedMarkdown && /\.(md|markdown)$/.test(field.value) &&
+        <button type="button" className="reader-action" onClick={() => editLinkedMarkdown(field.value, title || field.name)}>
+          <FilePenLine size={15} aria-hidden="true" />{t('Editar Markdown')}
+        </button>}
+      <button type="button" className="reader-action" onClick={showInFolder}
+        aria-label={t('Mostrar na pasta') + ' · ' + (title || field.name)}>
+        <FolderOpen size={15} aria-hidden="true" />{t('Mostrar na pasta')}
+      </button>
+    </>}
     {selectors && <select aria-label={t('Exibição de {0}', field.name)} value={style}
       onChange={e => setDisplay(e.target.value as 'thumbnail' | 'link')}>
       <option value="thumbnail">{t('Miniatura')}</option>

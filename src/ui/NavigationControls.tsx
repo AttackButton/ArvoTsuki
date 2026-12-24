@@ -1,6 +1,6 @@
 import { t } from '../i18n'
-import { useId, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Link2 } from 'lucide-react'
 import { isWorkspaceShortcut, shortcutLabel } from '../editor/shortcut-map'
 import type { TreeItem } from '../shared/api'
 import { namesakeLabels } from '../shared/tree'
@@ -16,15 +16,18 @@ type Props = {
   recent: number[]
   shortcuts: Record<string, string>
   navigate: (index: number) => void
+  origin?: { label: string; name: string; run(): void }
 }
 
 const title = t('Abas recentemente acessadas')
 const separator = ' › '
 
-export function NavigationControls({ items, entries, index, recent, shortcuts, navigate }: Props) {
+export function NavigationControls({ items, entries, index, recent, shortcuts, navigate, origin }: Props) {
   const trigger = useRef<HTMLButtonElement>(null)
   const popupId = useId()
   const [at, setAt] = useState<Anchor | null>(null)
+  // Workspace shortcuts can change the note before the popup gets the key.
+  useEffect(() => setAt(null), [index])
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items])
   const previous = byId.get(entries[index - 1])
   const next = byId.get(entries[index + 1])
@@ -59,7 +62,7 @@ export function NavigationControls({ items, entries, index, recent, shortcuts, n
       </Tool>
       <button type="button" ref={trigger} className={'tool history-toggle' + (at ? ' active' : '')}
         title={title} aria-label={title} aria-expanded={!!at} aria-controls={at ? popupId : undefined}
-        aria-haspopup="menu" disabled={!entries.length}
+        aria-haspopup="menu" disabled={!entries.length && !origin}
         onClick={() => at ? setAt(null) : showHistory()}
         onKeyDown={event => {
           if (event.key !== 'ArrowDown' || isWorkspaceShortcut(event.nativeEvent, shortcuts)) return
@@ -86,22 +89,33 @@ export function NavigationControls({ items, entries, index, recent, shortcuts, n
               rows[event.key === 'Home' ? 0 : rows.length - 1]?.focus()
             }
           }}>
-          {visits.map(({ item, position, name, folder }) => {
-            const current = position === index
-            const hint = current ? t('Atual') : position === index - 1 ? t('Voltar') : ''
-            const Icon = current ? Check : ArrowLeft
-            return <button type="button" role="menuitem" key={item.id} className="menu-item"
-              title={folder + separator + name} aria-label={name} aria-description={hint ? hint + ' · ' + folder : folder}
-              aria-current={current ? 'page' : undefined}
-              onClick={() => {
-                setAt(null)
-                if (!current) navigate(position)
-              }}>
-              {hint ? <Icon className="visit-marker" aria-hidden="true" /> : <LibraryIcon item={item} />}
-              <span className="recent-caption"><span>{name}</span><small>{folder}</small></span>
-              {hint && <small className="visit-hint">{hint}</small>}
-            </button>
-          })}
+          <div className="navigation-visits">
+            {visits.map(({ item, position, name, folder }) => {
+              const current = position === index
+              const hint = current ? t('Atual') : position === index - 1 ? t('Voltar') : ''
+              const Icon = current ? Check : ArrowLeft
+              return <button type="button" role="menuitem" key={item.id} className="menu-item"
+                title={folder + separator + name} aria-label={name} aria-description={hint ? hint + ' · ' + folder : folder}
+                aria-current={current ? 'page' : undefined}
+                onClick={() => {
+                  setAt(null)
+                  if (!current) navigate(position)
+                }}>
+                {hint ? <Icon className="visit-marker" aria-hidden="true" /> : <LibraryIcon item={item} />}
+                <span className="recent-caption"><span>{name}</span><small>{folder}</small></span>
+                {hint && <small className="visit-hint">{hint}</small>}
+              </button>
+            })}
+          </div>
+          {origin && <button type="button" role="menuitem" className="menu-item navigation-origin"
+            title={origin.label + ' · ' + origin.name} aria-label={origin.label} aria-description={origin.name}
+            onClick={() => {
+              setAt(null)
+              origin.run()
+            }}>
+            <Link2 aria-hidden="true" />
+            <span className="recent-caption"><span>{origin.label}</span><small>{origin.name}</small></span>
+          </button>}
         </div>
       </Popup>}
     </div>

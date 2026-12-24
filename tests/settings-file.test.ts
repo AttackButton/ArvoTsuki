@@ -11,8 +11,8 @@ import { settingsFileName, settingsGroups } from '../src/shared/settings-file'
 it('cada preferência tem um grupo portátil ou fica explicitamente na biblioteca', () => {
   const local = [
     'calendarDates', 'collapsedNotebooks', 'expanded', 'expandedYoutubeCards', 'favorites', 'footnoteCopyPageIds',
-    'lastPageByNotebook', 'lastPageId', 'linkTargetAliases', 'openPageIds', 'pageEmbedOverrides', 'pageLayoutOverrides',
-    'pageZoomOverrides', 'pendingNoteLinks', 'readOnlyPageIds', 'readingPositions', 'recentItemIds', 'recentTextColors',
+    'lastPageByNotebook', 'lastPageId', 'linkTargetAliases', 'markdownAutoSaveLinked', 'openPageIds', 'pageEmbedOverrides', 'pageLayoutOverrides',
+    'pageZoomOverrides', 'pendingNoteLinks', 'previousPageId', 'readOnlyPageIds', 'readingPositions', 'recentItemIds', 'recentTextColors',
     'recentlyClosedPageIds', 'treeIconColors',
   ]
   const keys = Object.values(settingsGroups).flat()
@@ -20,11 +20,31 @@ it('cada preferência tem um grupo portátil ou fica explicitamente na bibliotec
   expect(Object.keys(JSON.parse(serializeSettings(defaults)).settings).sort()).toEqual(keys.sort())
 })
 
-it('exporta as três preferências de recolhimento e só importa as disponíveis no arquivo antigo', () => {
-  const folds = { showHeadingFoldControls: false, showListFoldControls: true, foldControlsOnHover: false }
+it('importa a contagem de imagens, vídeos, áudios e PDFs de forma independente', () => {
+  const options = { showImageOccurrences: false, showVideoOccurrences: true, showAudioOccurrences: false, showPdfOccurrences: false }
+  expect(parseSettings(serializeSettings(options), []).settings).toEqual(options)
+})
+
+it('leva a abertura do Markdown para outra biblioteca sem autorizar a gravação automática dos originais', () => {
+  const text = serializeSettings({ markdownAutoEdit: false, markdownAutoSaveLinked: true })
+  expect(parseSettings(text, []).settings).toEqual({ markdownAutoEdit: false })
+  const file = JSON.parse(text)
+  file.settings.markdownAutoSaveLinked = true
+  expect(() => parseSettings(JSON.stringify(file), [])).toThrow(/inválido ou incompatível/)
+})
+
+it('preserva as opções dos títulos ao importar configurações com a antiga opção de listas', () => {
+  const folds = { showHeadingFoldControls: false, foldControlsOnHover: false }
   const json = serializeSettings({ ...defaults, ...folds })
-  expect(parseSettings(json, ['por']).settings).toMatchObject(folds)
+  expect(json).not.toContain('showListFoldControls')
   const previous = JSON.parse(json)
+  for (const showListFoldControls of [true, false]) {
+    const old = { ...previous, settings: { ...previous.settings, showListFoldControls } }
+    const { settings } = parseSettings(JSON.stringify(old), ['por', 'eng'])
+    expect(settings).toMatchObject(folds)
+    expect(settings).toEqual(previous.settings)
+    expect(serializeSettings(settings)).toBe(json)
+  }
   previous.settings = { showHeadingFoldControls: false }
   expect(parseSettings(JSON.stringify(previous), ['por']).settings).toEqual(previous.settings)
 })
@@ -35,9 +55,9 @@ it('preserva parâmetros de escrita, atalhos e plugins integrados sem copiar dad
   const external = { enabled: true, fingerprint: 'a'.repeat(64), values: { custom: 'dado privado' } }
   const shortcuts = { footnote: '', 'replaced.editor': 'Alt+R' }
   const text = serializeSettings({
-    ...defaults, language: 'es', lineHeight: 1.45, theme: 'light', linkNoteFolder: id,
+    ...defaults, language: 'es', lineHeight: 1.45, theme: 'light', linkNoteFolder: id, confirmPendingNoteCreation: false,
     plugins: { 'notarium-reading': builtin, custom: external },
-    lastPageId: id, openPageIds: [id], pendingNoteLinks: { [id]: 'dado privado' }, shortcuts,
+    lastPageId: id, previousPageId: randomUUID(), openPageIds: [id], pendingNoteLinks: { [id]: 'dado privado' }, shortcuts,
   })
   expect(text).not.toContain(id)
   expect(text).not.toContain('dado privado')
@@ -45,6 +65,8 @@ it('preserva parâmetros de escrita, atalhos e plugins integrados sem copiar dad
   expect(settings).toMatchObject({ language: 'es', lineHeight: 1.45, theme: 'light', shortcuts })
   expect(settings.plugins).toEqual({ 'notarium-reading': builtin })
   expect(settings).not.toHaveProperty('linkNoteFolder')
+  expect(settings).not.toHaveProperty('previousPageId')
+  expect(settings.confirmPendingNoteCreation).toBe(false)
   expect(serializeSettings(settings)).toBe(text)
 })
 
@@ -62,7 +84,9 @@ it('recusa formatos desconhecidos, valores inválidos e tentativas de importar d
   for (const invalid of [
     null, [], {}, defaults, { ...file, version: 2 }, { ...file, format: 'outro' }, { ...file, settings: {} },
     ...[
-      { theme: 'red' }, { lastPageId: null }, { backupFolder: 'abc' }, { linkNoteFolder: randomUUID() },
+      { theme: 'red' }, { showListFoldControls: 'true' }, { lastPageId: null }, { previousPageId: randomUUID() },
+      { backupFolder: 'abc' }, { linkNoteFolder: randomUUID() },
+      { confirmPendingNoteCreation: 'false' },
       { ocrLanguages: ['xyz'] }, { useTrash: 1 }, { fetchYoutubeTitleOnInsert: 'false' }, { shortcuts: { undo: 5 } },
       { plugins: { custom: { enabled: true, fingerprint: 'a'.repeat(64), values: {} } } },
     ].map(patch => ({ ...file, settings: { ...file.settings, ...patch } })),

@@ -19,9 +19,9 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron'
 import { once } from 'node:events'
-import { existsSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
-import { profileDirectory, profileEnvironment } from './profile'
+import { profileLayout, profileEnvironment } from './profile'
 import { pathToFileURL } from 'node:url'
 import { LibraryCatalog } from './library-catalog'
 import { libraryActions, lockLibrary, openLibrarySession, type LibrarySession } from './library-session'
@@ -42,11 +42,13 @@ import { exportNoteImage } from './image-export'
 import { AnnotatedPdfExporter } from './pdf-export'
 import { attachmentFilename, copyOpenedFile, exportMediaFile, mediaFilename, type MediaInput } from './av-file'
 import { DocumentReads, importAttachment, openDocumentAsset } from './document-file'
+import { MarkdownFiles } from './markdown-file'
 import { attachmentLocations, changeAttachmentFile, externalPath, importLocalFiles, localFilePath, projectInfo } from './project-file'
 import { fileChoices } from './file-choices'
 import { externalProjectPath, projectSource } from '../src/shared/project-file'
 import { documentAssetPath, documentExtension, documentFormat } from '../src/shared/document-file'
 import { attachmentDialog, selectedExtensions } from './attachment-picker'
+import type { AttachmentMode } from '../src/shared/attachment-formats'
 import { avFormats } from '../src/shared/av-media'
 import { mediaResponse } from './av-protocol'
 import { CompatibleVideos } from './mkv-compatibility'
@@ -92,7 +94,30 @@ if (process.platform === 'linux') {
 app.setName(displayName)
 if (process.platform === 'win32') app.setAppUserModelId(identity.applicationId)
 if (process.platform === 'linux') app.setDesktopName(executableName + '.desktop')
-app.setPath('userData', profileDirectory(app.getPath('appData'), process.env))
+const profile = profileLayout(app.getPath('appData'), app.getPath('home'), process.env)
+app.setPath('userData', profile.userData)
+if (profile.xdg) {
+  const { state, cache } = profile.xdg
+  for (const path of [profile.userData, profile.data, state])
+    mkdirSync(path, { recursive: true, mode: 0o700 })
+  try { mkdirSync(cache, { recursive: true, mode: 0o700 }) } catch { /* Optional, like the OCR cache. */ }
+  app.setPath('sessionData', join(state, 'chromium'))
+  app.setPath('crashDumps', join(state, 'Crashpad'))
+  app.setAppLogsPath(join(state, 'logs'))
+}
+
+function openCatalog() {
+  return LibraryCatalog.open(profile.data, { separateOriginal: !!profile.xdg })
+}
+
+function libraryCache(id: string) {
+  return profile.xdg && join(profile.xdg.cache, 'libraries', id)
+}
+
+function startLibrary(entry: LibraryEntry, reviewingBackup = false) {
+  return openLibrarySession(entry, reviewingBackup, libraryCache(entry.id))
+}
+
 protocol.registerSchemesAsPrivileged([
   { scheme: 'folio-asset', privileges: { standard: true, secure: true } },
   { scheme: 'folio-player', privileges: { standard: true, secure: true } },
@@ -134,10 +159,10 @@ async function savePlaybackForBackup(win: BrowserWindow, shutdown: AbortSignal, 
 
 async function initialize() {
   setLanguage(languageForLocale(profileEnvironment(process.env, 'LANGUAGE') || app.getLocale()))
-  const catalog = await LibraryCatalog.open(app.getPath('userData'))
-  const active = await openLibrarySession(catalog.current).catch(error => {
+  const catalog = await openCatalog()
+  const active = await startLibrary(catalog.current).catch(error => {
     if (catalog.current.original) throw error
-    return openLibrarySession(catalog.fallbackToOriginal())
+    return startLibrary(catalog.fallbackToOriginal())
   })
   await openWindow(catalog, active)
 }
@@ -151,6 +176,8 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   const release: Array<() => void> = []
   const current = catalog.current
   const ses = current.original ? session.defaultSession : session.fromPartition('persist:library-' + current.id)
+  const cache = libraryCache(current.id)
+  if (cache) ses.setCodeCachePath(join(cache, 'code'))
   const initialPreferences = await library.preferences()
   setLanguage(initialPreferences.language)
   let frameKeys = initialPreferences.mediaFrameKeys
@@ -252,11 +279,16 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     win.show()
   }
   if (!inherited) showWindow()
+  const backupKey = catalog.localBackupKey
+  const localBackup = profile.xdg && backupKey ? {
+    config: join(profile.userData, 'backups', backupKey),
+    state: join(profile.xdg.state, 'reminders', backupKey),
+  } : undefined
   const backups = new Backups(library, message => {
     if (!win.isDestroyed()) win.webContents.send('notes:backup-error', message)
   }, status => {
     if (!win.isDestroyed()) win.webContents.send('notes:backup-status', status)
-  }, signal => savePlaybackForBackup(win, signal, () => listening))
+  }, signal => savePlaybackForBackup(win, signal, () => listening), localBackup)
   await backups.open()
   win.webContents.setWindowOpenHandler(({ url, referrer }) => {
     const link = youtubeExternalLink(url, referrer.url)
@@ -309,24 +341,35 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   }
   const mediaCache = new MediaCache(dataRoot, fetch, fetchWebImage)
   const documentReads = new DocumentReads(dataRoot)
+  const markdownFiles = new MarkdownFiles(library, profile.data)
   let externalOpens = new AbortController()
   function listen(channel: string, listener: (event: IpcMainEvent, ...args: unknown[]) => void) {
     ipcMain.on(channel, listener)
     release.push(() => ipcMain.off(channel, listener))
   }
+  listen('notes:watch-markdown', (event, src, subscribe) => {
+    if (!validSender(event) || typeof src !== 'string' || !externalProjectPath.test(src)) return
+    if (subscribe === false) { void markdownFiles.unwatch(src); return }
+    if (subscribe !== true || closing) return
+    const notify = () => {
+      if (!host.isDestroyed() && !host.isCrashed()) host.send('notes:markdown-file-changed', src)
+    }
+    void markdownFiles.watch(src, notify).catch(notify)
+  })
   listen('notes:begin-copy', event => {
     if (validSender(event)) {
       copyGeneration++
       imageTextCopy?.abort(Error(t('Leitura da imagem cancelada por uma cópia mais recente.')))
     }
   })
-  const clearMedia = () => {
+  const clearMedia = (keepRevisions = false) => {
     for (const task of pdfOcr.values()) task.abort()
     modelChange?.abort()
     documentReads.clear()
     externalOpens.abort()
     externalOpens = new AbortController()
-    return Promise.all([mediaCache.cancelAll(), frameTimes.clear().then(() => compatibleVideos.clear()), thumbnails.clear()])
+    return Promise.all([keepRevisions ? markdownFiles.idle() : markdownFiles.clear(),
+      mediaCache.cancelAll(), frameTimes.clear().then(() => compatibleVideos.clear()), thumbnails.clear()])
   }
   let pageWatcher: FSWatcher | undefined
   try {
@@ -385,8 +428,8 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     } catch (error) { console.warn(error) }
   }
   const chooseFiles = fileChoices(win)
-  const insertFiles = (files: MediaInput[], allowed?: string[]) =>
-    importLocalFiles(library, files, chooseFiles, notifyRules, allowed && new Set(allowed))
+  const insertFiles = (files: MediaInput[], allowed?: string[], mode?: AttachmentMode) =>
+    importLocalFiles(library, files, chooseFiles, notifyRules, allowed && new Set(allowed), mode)
   const pdfExporter = new AnnotatedPdfExporter(library, documentReads, async defaultPath => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: t('Exportar cópia anotada'), defaultPath, filters: [{ name: 'PDF', extensions: ['pdf'] }],
@@ -394,7 +437,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     })
     if (!canceled) return filePath
   })
-  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBeforeBackup' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
+  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onMarkdownFileChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBeforeBackup' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
     libraryCatalog: async () => catalog.state(),
     libraryAction: libraryActions(catalog, {
       checkReady(switching) {
@@ -452,6 +495,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     createLinkedNote: (...args) => library.createLinkedNote(...args),
     linkTargetInfo: id => library.linkTargetInfo(id),
     createReplacementNote: (...args) => library.createReplacementNote(...args),
+    createMarkdownNote: (...args) => library.createMarkdownNote(...args),
     create: (...args) => library.create(...args),
     removeMany: (...args) => library.removeMany(...args),
     trashHistory: () => library.trashHistory(),
@@ -632,16 +676,24 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
       })
     },
     async cancelDocumentRead(id) { documentReads.cancel(id) },
+    openMarkdownFile(src) {
+      if (closing) throw Error(t('A janela está fechando.'))
+      return markdownFiles.open(src)
+    },
+    saveMarkdownFile: (src, revision, text) => markdownFiles.save(src, revision, text),
+    readMarkdownDraft: src => markdownFiles.readDraft(src),
+    writeMarkdownDraft: (src, draft) => markdownFiles.writeDraft(src, draft),
     cacheMedia: (url, id) => {
       if (closing) throw Error(t('A janela está fechando.'))
       return mediaCache.start(url, id)
     },
     finishMediaCache: id => mediaCache.finish(id),
     cancelMediaCache: id => mediaCache.cancel(id),
-    async pickFiles(formats) {
+    async pickFiles(formats, mode = 'copy') {
+      if (mode !== 'copy' && mode !== 'link' && mode !== 'rules') throw Error(t('Operação inválida.'))
       const extensions = formats === 'all' ? undefined : selectedExtensions(formats, (await library.projectPreferences()).fileAssociations)
       const { canceled, filePaths } = await dialog.showOpenDialog(win, attachmentDialog(app.getPath('home'), extensions ?? ['*']))
-      return canceled ? [] : insertFiles(filePaths, extensions)
+      return canceled ? [] : insertFiles(filePaths, extensions, mode)
     },
     async pickMedia() {
       const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -953,7 +1005,9 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   async function finishClose(id: number) {
     let next: LibrarySession | undefined
     try {
-      await clearMedia()
+      // A failed library switch resumes this renderer and its open files.
+      // Invalidate the revisions only when the old window actually goes away.
+      await clearMedia(!!transition)
       await library.idle()
       if (!interactive(id)) return
       if (transition) {
@@ -961,7 +1015,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
         if (!saveConfirmed || !listening || host.isCrashed()) return resume()
         // Keep the current window alive until the new database is usable
         // and the selection has been durably recorded.
-        next = await openLibrarySession(await catalog.resolve(entry.id), transition.reviewingBackup)
+        next = await startLibrary(await catalog.resolve(entry.id), transition.reviewingBackup)
         if (!interactive(id)) return await next.close(false)
         await catalog.activate(entry.id)
         if (!interactive(id)) return await next.close(false)
@@ -1020,7 +1074,9 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     if (shutdown.active) return shutdown.saved(saved === true)
     const attempt = generation
     if (saved === true) void finishClose(attempt)
-    else if (transition) resume()
+    // A file editor waiting for a user decision already has its own dialog.
+    // Do not offer to discard the entire session as a failed note save.
+    else if (transition || saved === 'cancel') resume()
     else {
       resume()
       void dialog
@@ -1139,7 +1195,7 @@ async function importFromCommandLine(args: string[]) {
       )
     }
     await app.whenReady()
-    const catalog = await LibraryCatalog.open(app.getPath('userData'))
+    const catalog = await openCatalog()
     const { warning } = catalog.state()
     if (warning) throw Error(warning)
     const release = await lockLibrary(catalog.current.path)

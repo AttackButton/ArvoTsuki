@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import type { Preferences } from '../shared/api'
 import { formatMediaTime } from '../shared/web-media'
 import { setupMediaPopover } from './object-size-menu'
-import { adjacentSpeed, frameAction, speedLabel, type PrecisionAnchor, type PrecisionController } from './precision-model'
+import { adjacentSpeed, frameAction, speedLabel, type PrecisionAnchor, type PrecisionController, type PrecisionState } from './precision-model'
 import { formatShortcut } from './shortcut-map'
 import './precision.css'
 
@@ -123,6 +123,42 @@ export function speedMenu(player: PrecisionController, setRate: (rate: number) =
   return { update, destroy }
 }
 
+function exactTime(seconds: number) {
+  const ms = Math.round(seconds * 1000)
+  return formatMediaTime(Math.floor(ms / 1000), true) + '.' + String(ms % 1000).padStart(3, '0')
+}
+
+function frameLabel({ frame, total }: PrecisionState) {
+  return frame == null ? '' : total ? t('Quadro {0} de {1}', frame, total) : t('Quadro {0}', frame)
+}
+
+export function mediaPosition(dom: HTMLElement, player: PrecisionController) {
+  const label = document.createElement('span')
+  label.className = 'media-position'
+  label.contentEditable = 'false'
+  if (dom.matches('video, audio, iframe')) dom.after(label)
+  else dom.append(label)
+  let timer: number | undefined
+  function update() {
+    const state = player.state()
+    const text = player.kind === 'animation' ? frameLabel(state) || (state.pending ? t('Preparando quadros…') : '')
+      : exactTime(state.seconds)
+    if (label.textContent !== text) label.textContent = text
+    // Animation paints and YouTube progress messages already notify us.
+    // Only native media need a clock while playing.
+    if (state.paused) {
+      window.clearInterval(timer)
+      timer = undefined
+    } else if (timer === undefined && (player.kind === 'video' || player.kind === 'audio')) {
+      timer = window.setInterval(() => {
+        if (label.isConnected && !document.hidden && label.getClientRects().length) update()
+      }, 100)
+    }
+  }
+  update()
+  return { update, destroy() { window.clearInterval(timer); label.remove() } }
+}
+
 export function precisionBar(dom: HTMLElement, player: PrecisionController, speeds: (at: PrecisionAnchor) => void,
   step: (direction: 1 | -1) => void, frameKeys: () => Preferences['mediaFrameKeys'], close: () => void) {
   const bar = document.createElement('span')
@@ -164,8 +200,7 @@ export function precisionBar(dom: HTMLElement, player: PrecisionController, spee
   let lastApproximate: boolean | undefined
   function update() {
     const state = player.state()
-    const ms = Math.round(state.seconds * 1000)
-    const stamp = formatMediaTime(Math.floor(ms / 1000), true) + '.' + String(ms % 1000).padStart(3, '0')
+    const stamp = exactTime(state.seconds)
     if (time.textContent !== stamp) time.textContent = stamp
     const action = state.paused ? t('Reproduzir') : t('Pausar')
     if (play.title !== action || !play.firstChild) {
@@ -176,9 +211,8 @@ export function precisionBar(dom: HTMLElement, player: PrecisionController, spee
     const speed = speedLabel(state.rate)
     if (rate.textContent !== speed) rate.textContent = speed
     const description = state.pending ? t('Preparando quadros…') :
-      state.approximate ? t('Passo aproximado') :
-      state.frame != null ? (state.total ? t('Quadro {0} de {1}', state.frame, state.total) : t('Quadro {0}', state.frame)) : ''
-    frame.hidden = !description
+      state.approximate ? t('Passo aproximado') : frameLabel(state)
+    if (frame.hidden !== !description) frame.hidden = !description
     if (frame.textContent !== description) frame.textContent = description
     const keys = frameKeys()
     if (player.step && (lastKeys !== keys || lastApproximate !== state.approximate)) {
@@ -194,7 +228,7 @@ export function precisionBar(dom: HTMLElement, player: PrecisionController, spee
     }
   }
   update()
-  const timer = window.setInterval(() => {
+  const timer = player.kind === 'animation' ? undefined : window.setInterval(() => {
     if (bar.isConnected && !document.hidden && bar.getClientRects().length) update()
   }, 100)
   function destroy() {

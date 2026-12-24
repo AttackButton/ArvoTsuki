@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from './studyFixture'
+import { returnToSource } from './navigation'
 
 const body = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -119,7 +120,7 @@ test('tarefas, título e campos ficam protegidos e links abrem com clique, sem a
   await editor.getByText('Outra nota').click()
   await expect(editor).toHaveText('Texto editável')
   await expect(editor).toBeEditable()
-  await button(page, 'Voltar à nota de origem').click()
+  await returnToSource(page)
   await expect(editor).toHaveAttribute('aria-readonly', 'true')
   expect(await page.evaluate(id => window.desktop.readPage(id), info.id)).toEqual(info.before)
   await page.keyboard.press(toggle)

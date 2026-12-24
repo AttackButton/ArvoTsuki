@@ -24,7 +24,7 @@ async function openNote(page: Page, dataDir: string) {
     const markdown = [
       'Resumo de óptica',
       '<span style="color:#082436">Reflexão</span> e <mark data-color="#ffe082">refração</mark>.',
-      '[Artigo](folio-local://note/' + other + ') e [Fonte](https://example.org/)',
+      '[Artigo](arvotsuki://note/' + other + ') e [Fonte](https://example.org/)',
       '<table><tr><td style="background-color:#fff1c4">Índice</td><td>1,5</td></tr></table>',
       '<img src="' + src + '" alt="Amostra" width="96">',
       'Conclusão',
@@ -77,7 +77,7 @@ function colors(page: Page) {
     }
     return {
       plain: sample('p'), span: sample('span[style*="color"]'), mark: sample('mark'),
-      internal: sample('a[href^="folio-local:"]'), external: sample('a[href^="https:"]'),
+      internal: sample('a[href^="arvotsuki:"]'), external: sample('a[href^="https:"]'),
       cell: sample('td p'),
     }
   })

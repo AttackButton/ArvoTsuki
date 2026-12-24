@@ -1,14 +1,13 @@
-# Branding and compatibility
+# Branding and application identity
 
 [Português (Brasil)](branding.pt-BR.md) · [User manual](manual.md) · [All guides](README.md)
 
-ArvoTsuki is the default public name. Folio is the stable internal name. A build from this repository uses the same settings as a packaged build. The project and app both show the public name. These settings are independent of the builder’s home directory.
+The display name is **ArvoTsuki**. The npm package and Linux command use `arvotsuki`. The installed app and source build share one identity.
 
 | File | Controls | When to edit |
 | --- | --- | --- |
 | [branding.json](../config/branding.json) | Public name, Linux command, and PNG icon path | Changing the branding |
-| [identity.json](../config/identity.json) | Internal name, application ID, profile directory, protocol, and environment variable prefix | Creating an independent application |
-| [compatibility.json](../config/compatibility.json) | Profile names, environment variables, and protocols recognized from earlier versions | Adding compatibility with another version |
+| [identity.json](../config/identity.json) | Application ID, Linux and Windows profile names, link protocol, environment variable prefix and internal Electron name | Creating an independent application |
 
 The [name and icon policy](../TRADEMARKS.md) covers official builds, community packages, and forks. If you distribute your own build, tell users who maintains it and where to get help.
 
@@ -30,17 +29,17 @@ Use letters and numbers in the public name, with spaces or hyphens between words
 2. Build the packages with `npm run package:linux` and `npm run package:win`. The [electron-builder configuration](../electron-builder.js) reads these settings when naming the AppImage, ZIP, executables, and Linux menu entry.
 3. Before distributing a build, review existing shortcuts, the project page, separately published plugin examples, documentation, and screenshots. Building the app leaves those materials as written.
 
-The sample notes belong to the library from the first launch. Changing the name leaves those notes and user content intact. Old names may still occur in compiled packages because the app recognizes earlier profiles and links.
+The sample notes belong to the library from the first launch. Changing the branding preserves those notes and the user’s edits.
 
 ## Keep existing libraries accessible
 
-The application ID is `app.arvotsuki.folio`. New installations use the `folio-local` profile. The desktop app and command-line importer follow the same [profile lookup order](storage.md#profile-locations). Leave existing files in place. Separate libraries never merge automatically.
+The application ID is `app.arvotsuki.folio`. On Linux, `profileDirectory` sets the directory name to `arvotsuki` under each of the four XDG base directories. On Windows, `windowsProfileDirectory` selects `%APPDATA%\ArvoTsuki\`. The desktop app and command-line importer use the same [profile](storage.md#profile-locations). Neither searches for profiles under other names.
 
-For new documents, use the link builders for [notes and notebooks](../src/shared/note-link.ts), [PDFs](../src/shared/pdf-link.ts), [tags](../src/shared/inline-tag.ts), and [projects](../src/shared/link-scheme.ts). They share the `folio-local://` protocol. Electron uses the private `folio-asset`, `folio-media`, and `folio-player` protocols during a session.
+To test a build without opening your personal library, set `ARVOTSUKI_DATA_DIR` before running `npm run dev`. To test the language on first launch, also set `ARVOTSUKI_LANGUAGE`. See [Use a test library](getting-started.md#use-a-test-library).
 
-Keep [Markdown attributes and comments](markdown.md), built-in plugin IDs, and older preference keys stable. Changes to any of these require a separate compatibility review. Take a full backup before switching versions. Older builds may be unable to open the new profile or follow new links.
+Internal links use only `arvotsuki://`. Use the link builders for [notes and notebooks](../src/shared/note-link.ts), [PDFs](../src/shared/pdf-link.ts), [tags](../src/shared/inline-tag.ts) and [projects](../src/shared/link-scheme.ts). The `internalName` field keeps the value `folio` for Electron’s private resource protocols `folio-asset`, `folio-media` and `folio-player`.
 
-For an independent application, choose your own identifiers and review profile discovery and legacy variables before the first launch. Two builds with the same identity may open the same library.
+Keep the [Markdown format’s](markdown.md) `data-notarium` and `data-notarium-*` attributes, `notarium:` comments, built-in plugin IDs and preference keys stable. Before you first launch an independent application, choose distinct identifiers and use a separate profile.
 
 ## Check two builds
 

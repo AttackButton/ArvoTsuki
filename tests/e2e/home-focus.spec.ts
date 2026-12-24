@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { closeTestApp, expect, launch, test } from './electronFixture'
+import { returnToSource } from './navigation'
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const original = 'Consulte a Referência para detalhes.'
@@ -11,7 +12,7 @@ for (const link of [true, false]) test('Ctrl+Home imediato mantém o cursor no i
   const { id, href, markdown } = await page.evaluate(async ({ link, original }) => {
     const api = window.desktop
     const target = await api.create('page', null, 'Destino', 'Conteúdo do destino')
-    const href = 'notarium://note/' + target.id
+    const href = 'arvotsuki://note/' + target.id
     const markdown = link ? original.replace('Referência', '[Referência](' + href + ')') : original
     const { id } = await api.create('page', null, 'Roteiro', markdown)
     await api.setPreferences({ lastPageId: id, openPageIds: [id, target.id] })
@@ -42,7 +43,7 @@ for (const link of [true, false]) test('Ctrl+Home imediato mantém o cursor no i
     }, true)
     return times
   })
-  if (link) await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  if (link) await returnToSource(page)
   else await page.getByRole('tab', { name: 'Roteiro', exact: true }).click()
   await page.waitForFunction(text => document.activeElement?.textContent === text && !!getSelection()?.anchorOffset, original)
   await page.keyboard.press('Control+Home')

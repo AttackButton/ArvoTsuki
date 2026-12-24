@@ -18,16 +18,16 @@ function press(key: string, modifiers: KeyboardEventInit = {}) {
   }))
 }
 
-const group = ' data-fold-group="d8b26dca-6480-4a7e-a75f-03ba3ede2a83"'
 it.each([
-  ['lista', '1. Pai\n   - Filho\n2. Irmão', 1],
-  ['trecho', '<p' + group + '>Pai</p>\n\n<p' + group + '>Filho</p>\n\nIrmão', 0],
-] as const)('Shift+seta atravessa %s como uma unidade e a seta oposta restaura o cursor', (_, source, head) => {
+  ['título numerado', '1. ## Pai\n   - Filho\n2. ## Irmão'],
+  ['título sem marcador', '## Pai\n\nFilho\n\n## Irmão'],
+] as const)('Shift+seta atravessa %s como uma unidade e a seta oposta restaura o cursor', (_, source) => {
   const view = open(source)
   const { doc } = view.state
   const lines: number[] = []
   doc.descendants((node, pos) => { if (node.isTextblock) lines.push(pos + 1) })
   const [start, , next] = lines
+  const head = start - 1
   restoreHeadingFolds(view, [head])
   for (const down of [true, false]) {
     editor.commands.setTextSelection((down ? start : next) + 1)
@@ -40,6 +40,19 @@ it.each([
     expect(view.state.doc).toBe(doc)
   }
   expect(editor.can().undo()).toBe(false)
+})
+
+it('ignora posições antigas de listas e parágrafos sem ocultar nenhuma linha', () => {
+  const group = ' data-fold-group="d8b26dca-6480-4a7e-a75f-03ba3ede2a83"'
+  const view = open('1. Pai\n   - Filho\n\n<p' + group + '>Nome</p>\n\n<p' + group + '>Texto</p>')
+  const positions: number[] = []
+  view.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'listItem' || node.isTextblock) positions.push(pos)
+  })
+  restoreHeadingFolds(view, positions)
+  expect(readHeadingFolds(view.state)).toEqual([])
+  expect(view.dom.querySelector('button[aria-expanded], .heading-fold-hidden')).toBeNull()
+  expect(view.state.doc.textContent).toBe('PaiFilhoNomeTexto')
 })
 
 it('ao subir alcança o pai visível e mantém seus dois filhos recolhidos', () => {

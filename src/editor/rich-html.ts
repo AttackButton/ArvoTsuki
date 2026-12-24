@@ -24,6 +24,7 @@ import {
   youtubeCardAttrs,
 } from './schema'
 import { decodeListFormat, isBulletStyle, isNumberStyle, markerStyleFromHTML } from '../shared/list-format'
+import { isNumberPrefix, numberPrefixFromHTML } from '../shared/number-prefix'
 import { figureSizeNames, imageSizeNames, mediaSizeHTML, readMediaSize, type SizeMode } from './media-size-attributes'
 import { TABLE_LIMITS, validTableSize } from '../shared/table'
 import { normalizeLegacyTableColor, normalizeTableColor } from '../shared/cell-color'
@@ -435,9 +436,11 @@ function readBlockElement(el: Element): JSONContent {
     }
   }
   if (tag === 'li') {
-    attrs(el, ['data-checked', 'data-task-checked', 'data-item-indent', 'data-line-indent', 'data-marker-style'])
+    attrs(el, ['data-checked', 'data-task-checked', 'data-item-indent', 'data-line-indent', 'data-marker-style', 'data-number-prefix'])
     const markerStyle = markerStyleFromHTML(el)
     if (el.hasAttribute('data-marker-style') && !markerStyle) unsupported()
+    const numberPrefix = numberPrefixFromHTML(el)
+    if (el.hasAttribute('data-number-prefix') && !numberPrefix) unsupported()
     const checked = el.getAttribute('data-checked')
     if (checked !== null && !['true', 'false'].includes(checked)) unsupported()
     const taskChecked = el.getAttribute('data-task-checked')
@@ -460,6 +463,7 @@ function readBlockElement(el: Element): JSONContent {
         ...(checked !== null && { checked: checked === 'true' }),
         ...(taskChecked !== null && { taskChecked: taskChecked === 'true' }),
         ...(markerStyle && { markerStyle }),
+        ...(numberPrefix && { numberPrefix }),
       },
       content: children,
     }
@@ -670,9 +674,12 @@ export function writeRich(node: JSONContent, leadingCheck?: boolean): string {
       const style = a.markerStyle
       if (style != null && !isNumberStyle(style) && !isBulletStyle(style)) return unsupported()
       const attr = style ? ' data-marker-style="' + style + '"' : ''
+      if (a.numberPrefix != null && (!isNumberPrefix(a.numberPrefix) || style != null && style !== 'decimal'))
+        return unsupported()
+      const prefix = a.numberPrefix ? ' data-number-prefix="' + a.numberPrefix + '"' : ''
       if (a.taskChecked != null && typeof a.taskChecked !== 'boolean') return unsupported()
       const check = a.taskChecked == null ? '' : ' data-task-checked="' + a.taskChecked + '"'
-      html = '<li' + itemIndentAttributes(a) + attr + check + '>' + content + '</li>'
+      html = '<li' + itemIndentAttributes(a) + attr + prefix + check + '>' + content + '</li>'
       break
     }
     case 'taskItem':

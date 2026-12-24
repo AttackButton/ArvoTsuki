@@ -16,6 +16,7 @@ import {
   BULLET_STYLES, decodeListFormat, encodeListFormat, isBulletStyle, isListFormat, isNumberStyle,
   markerStyleFromHTML, STANDARD_LIST_FORMAT, type BulletStyle, type ListFormat, type NumberStyle,
 } from '../shared/list-format'
+import { isNumberPrefix, numberPrefixFromHTML } from '../shared/number-prefix'
 import { MAX_ORDINAL_INPUT, numberMarker } from './number-marker'
 import { signedIndentAttribute, validIntegerAttribute } from './integer-attribute'
 import { childMarkerGutter, decodeHeadMarkerSpace, decodeMarkerGutter, encodeMarkerGutter, hasChildGutter, MAX_INLINE_MARKER_EM, parseMarkerWidth, validMarkerWidth } from './marker-gutter'
@@ -431,8 +432,9 @@ export function setTypedNumberStyle(tr: Transaction, style: NumberStyle, default
   const format = listFormatAt($head, defaults)
   const inherited = format.numbers[styleLevelAt($head, byLevel) % format.numbers.length]
   const override = style === 'decimal' && inherited === 'decimal' ? null : style
-  if ($head.node(-1).attrs.markerStyle !== override) {
+  if ($head.node(-1).attrs.numberPrefix || $head.node(-1).attrs.markerStyle !== override) {
     const marks = tr.storedMarks
+    if ($head.node(-1).attrs.numberPrefix) tr.setNodeAttribute($head.before(-1), 'numberPrefix', null)
     tr.setNodeAttribute($head.before(-1), 'markerStyle', override).setStoredMarks(marks)
   }
 }
@@ -572,6 +574,7 @@ function setMarkerStyle(editor: Editor, { state, view }: IndentTarget, kind: Mar
       const styleAtLevel = model[styles][level % model[styles].length]
       if (styleAtLevel !== inherited[styles][level % inherited[styles].length]) override = styleAtLevel
     }
+    if ($pos.node(depth).attrs.numberPrefix) tr.setNodeAttribute($pos.before(depth), 'numberPrefix', null)
     if ($pos.node(depth).attrs.markerStyle !== override)
       tr.setNodeAttribute($pos.before(depth), 'markerStyle', override)
   }
@@ -653,6 +656,7 @@ export function typedNumberSequence(tr: Transaction, defaults: ListFormat, byLev
 }
 
 function numberStyle(item: PMNode, level: number, format: ListFormat): NumberStyle {
+  if (item.attrs.numberPrefix) return 'decimal'
   return isNumberStyle(item.attrs.markerStyle) ? item.attrs.markerStyle : format.numbers[level % format.numbers.length]
 }
 
@@ -671,7 +675,7 @@ export function effectiveMarker(list: PMNode, item: PMNode, level: number, forma
 function markerLabel(list: PMNode, index: number, level: number, format: ListFormat): string {
   const item = list.child(index)
   if (list.type.name === 'orderedList')
-    return numberMarker(numberStyle(item, level, format), Number(list.attrs.start) + index)
+    return (item.attrs.numberPrefix ?? '') + numberMarker(numberStyle(item, level, format), Number(list.attrs.start) + index)
   // Standalone checkboxes use the same text margin as a bullet at this level.
   return BULLET_STYLES[bulletStyle(item, level, format)]
 }
@@ -1952,6 +1956,54 @@ function swapSiblingLines(tr: Transaction, direction: -1 | 1): boolean {
   return true
 }
 
+// Portable Markdown has no outline gestures, folds or note numbering rules.
+// Only exchange siblings. A list item travels with its nested content, and
+// neither the first nor the last item can escape its list.
+export function moveMarkdownBlocks(tr: Transaction, direction: -1 | 1): boolean {
+  const { selection } = tr
+  if (!(selection instanceof TextSelection)) return false
+  const { $from, $to } = selection
+  const endAtNext = !selection.empty && !$to.parentOffset && !$from.sameParent($to)
+  const end = endAtNext ? Selection.findFrom(tr.doc.resolve($to.before()), -1, true)?.$head : $to
+  if (!end || end.pos < $from.pos) return false
+  let depth = $from.depth - 1
+  if (depth < 0) return false
+  if (depth && isList($from.node(depth - 1).type.name)) depth--
+  if (end.depth <= depth || $from.start(depth) !== end.start(depth)) return false
+  const parent = $from.node(depth)
+  if (depth && !isList(parent.type.name) && parent.type.name !== 'blockquote') return false
+  // A range ending partway into a different container must not silently
+  // take an entire table or list along with a paragraph.
+  if (!isList(parent.type.name) && end.depth !== depth + 1) return false
+  const first = $from.index(depth), last = end.index(depth)
+  const from = first - Number(direction < 0)
+  const to = last + 1 + Number(direction > 0)
+  if (from < 0 || to > parent.childCount) return false
+  const rows = parent.content.content.slice(from, to)
+  if (rows.some(row => row.type.name === 'rawMarkdown')) return false
+  const neighbor = direction < 0 ? rows.shift()! : rows.pop()!
+  if (direction < 0) rows.push(neighbor)
+  else rows.unshift(neighbor)
+  // Moving the paragraph between two lists or two quotes can turn them
+  // into one block when the Markdown is next read.
+  const joins = (left: PMNode | null, right: PMNode | null) =>
+    left && right && left.type === right.type && (isList(left.type.name) || left.type.name === 'blockquote')
+  if (joins(parent.maybeChild(from - 1), rows[0]) || joins(rows.at(-1)!, parent.maybeChild(to))) return false
+  const replacement = Fragment.fromArray(rows)
+  if (!parent.canReplace(from, to, replacement)) return false
+  tr.replaceWith($from.posAtIndex(from, depth), $from.posAtIndex(to, depth), replacement)
+  const offset = direction * neighbor.nodeSize
+  const start = $from.pos + offset
+  let finish = end.pos + offset
+  if (endAtNext && last + direction + 1 < parent.childCount) {
+    const after = $from.posAtIndex(last + 1, depth) + offset
+    finish = Selection.findFrom(tr.doc.resolve(after), 1, true)?.from ?? finish
+  }
+  const forward = selection.anchor <= selection.head
+  tr.setSelection(TextSelection.create(tr.doc, forward ? start : finish, forward ? finish : start))
+  return true
+}
+
 export function moveLine(editor: Editor, direction: -1 | 1, gesture?: OutlineGesture, target: IndentTarget = editor): boolean {
   const { state, view } = target
   if (hasPickedMarkers(state)) return false
@@ -1984,7 +2036,7 @@ function markerWidth(list: PMNode, item: PMNode, label: string, pageFont = 'Inte
   const font = level && list.type.name === 'orderedList' ? '620 100px ' + pageFont + ', Inter, sans-serif' : undefined
   // Canvas uses proportional digits. Reserve the full tabular advance for
   // narrow digits too, especially for large chapter numbers such as 111.
-  const text = font ? label.replace(/[0-9]/g, '0') : label
+  const text = font || item.attrs.numberPrefix ? label.replace(/[0-9]/g, '0') : label
   return Number((measureMarker(text, font) * headingSizes[level]).toFixed(3))
 }
 
@@ -2249,6 +2301,15 @@ export const ListEditing = Extension.create<{
       {
         types: ['listItem'],
         attributes: {
+          numberPrefix: {
+            default: null,
+            keepOnSplit: false,
+            validate: value => {
+              if (value !== null && !isNumberPrefix(value)) throw RangeError(t('Representação fora do subconjunto editável.'))
+            },
+            parseHTML: numberPrefixFromHTML,
+            renderHTML: ({ numberPrefix }) => isNumberPrefix(numberPrefix) ? { 'data-number-prefix': numberPrefix } : {},
+          },
           markerStyle: {
             default: null,
             keepOnSplit: true,

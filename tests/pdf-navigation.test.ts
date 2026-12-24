@@ -3,6 +3,7 @@ import { pdfNavigation } from '../src/editor/pdf-navigation'
 import { markCenter } from '../src/editor/pdf-point'
 import { pdfAppearance } from '../src/editor/pdf-night'
 import { pdfMatchRange, pdfSearch } from '../src/editor/pdf-search'
+import { documentSearch } from '../src/editor/document-search'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 const controllers: AbortController[] = []
@@ -97,6 +98,39 @@ it('mapeia uma ocorrência em duas linhas até o texto selecionável', () => {
   layer.innerHTML = '<span>Leitura</span><br><span>contínua.</span>'
   const range = pdfMatchRange(layer, 'Leitura\ncontínua.', { from: 3, to: 12 })
   expect(range?.toString()).toBe('turacont')
+})
+
+it('a nota recebe os trechos disponíveis, cancela saltos antigos e reaproveita páginas na busca interna', async () => {
+  const { root, nav, pages, signal } = reader()
+  const card = document.body.appendChild(document.createElement('figure'))
+  card.className = 'document-file'
+  card.append(root)
+  const getPage = vi.fn(async (page: number) => {
+    if (page === 2) throw Error('página inválida')
+    return { getTextContent: async () => ({ items: [{ str: 'Café cafe' }] }) }
+  })
+  const file = { numPages: 2, getPage } as unknown as PDFDocumentProxy
+  const show = vi.fn()
+  const search = pdfSearch(root, pages, nav, () => file, show, signal)
+  nav.append(search.panel)
+  const note = documentSearch(root)!
+  const task = new AbortController(), partial = vi.fn()
+  const hits = await note.search('cafe', task.signal, partial)
+  expect(partial).toHaveBeenCalledOnce()
+  expect(hits).toHaveLength(2)
+  expect(hits[0].snippet).toContain('Café cafe')
+  expect(show).not.toHaveBeenCalled()
+  hits[1].show(true)
+  expect(show).toHaveBeenCalledWith(1, undefined, false)
+  expect(search.panel.hidden).toBe(true)
+  task.abort()
+  hits[0].show(true)
+  expect(show).toHaveBeenCalledOnce()
+  search.find('cafe', 1)
+  await vi.waitFor(() => expect(search.panel.querySelector('[role=status]')?.textContent).toBe('1 de 2'))
+  expect(getPage.mock.calls).toEqual([[1], [2], [2]])
+  note.closeLocal()
+  expect(search.panel.hidden).toBe(true)
 })
 
 it('a busca consulta páginas desmontadas, navega pela lista e descarta a consulta anterior', async () => {

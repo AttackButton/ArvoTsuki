@@ -6,7 +6,6 @@ import { readHeadingFolds, restoreHeadingFolds, setHeadingFoldingEnabled } from 
 import { pickedLinePositions, setPickedLines } from '../src/editor/line-selection'
 import { lineDepth } from '../src/editor/list-depth'
 import { ListEditing } from '../src/editor/lists'
-import { applyParagraphFold } from '../src/editor/paragraph-fold'
 import { editorExtensions } from '../src/editor/schema'
 import { EditorShortcuts, runEditorAction } from '../src/editor/shortcuts'
 
@@ -28,9 +27,9 @@ function at(text: string) {
   return result
 }
 
-function select(text: string, end?: string) {
+function select(text: string) {
   const { tr, doc } = editor.state
-  editor.view.dispatch(tr.setSelection(TextSelection.create(doc, at(text) + 1, end ? at(end) + 1 + end.length : undefined)))
+  editor.view.dispatch(tr.setSelection(TextSelection.create(doc, at(text) + 1)))
 }
 
 function depths() {
@@ -49,9 +48,9 @@ function press(key: string, flags: KeyboardEventInit = {}) {
 }
 
 it('Tab e Alt+← incluem linhas vazias, subtítulos e listas sem abrir o título nem recuar a seção seguinte', () => {
-  open('# Plano\n\nIntrodução\n\n<p></p>\n\n## Etapa\n\n1. Tarefa\n   - Detalhe\n\n<h1 data-indent="2">Fim</h1>')
+  open('# Plano\n\nIntrodução\n\n<p></p>\n\n## Etapa\n\n1. ### Tarefa\n   - Detalhe\n\n<h1 data-indent="2">Fim</h1>')
   select('Plano')
-  const closed = () => [at('Plano'), at('Etapa'), at('Tarefa') - 1]
+  const closed = () => [at('Plano'), at('Etapa'), at('Tarefa')]
   restoreHeadingFolds(editor.view, closed())
   const original = editor.state.doc
   press('Tab')
@@ -71,10 +70,8 @@ it('Tab e Alt+← incluem linhas vazias, subtítulos e listas sem abrir o títul
   expect(readHeadingFolds(editor.state)).toEqual(closed())
 })
 
-it('o trecho de parágrafos fechado termina antes de uma linha avulsa mais recuada', () => {
-  open('Plano\n\nEtapa\n\n<p data-indent="3">Avulsa</p>')
-  select('Plano', 'Etapa')
-  expect(applyParagraphFold(editor.view)).toBe(true)
+it('a seção fechada termina antes do próximo título mesmo quando ele está mais recuado', () => {
+  open('## Plano\n\nEtapa\n\n<h2 data-indent="3">Outra</h2>')
   select('Plano')
   restoreHeadingFolds(editor.view, [0])
   press('ArrowRight', { altKey: true })
@@ -85,15 +82,18 @@ it('o trecho de parágrafos fechado termina antes de uma linha avulsa mais recua
   expect(readHeadingFolds(editor.state)).toEqual([0])
 })
 
-it.each(['', '## '])('aninha o ramo fechado com subitens desligados e preserva as setas ao promover (%s)', prefix => {
-  open('1. Antes\n2. ' + prefix + 'Plano\n   1. Filha\n      - Neta\n3. ' + prefix + 'Fim')
+it.each([
+  ['orderedList', '1. Antes\n2. ## Plano\n   1. ### Filha\n      - Neta\n3. ## Fim'],
+  ['bulletList', '- Antes\n- ## Plano\n  - ### Filha\n    - Neta\n- ## Fim'],
+])('aninha o título fechado com subitens desligados e preserva as setas ao promover (%s)', (list, markdown) => {
+  open(markdown)
   select('Plano')
-  const closed = () => [at('Plano') - Number(!prefix), at('Filha') - 1]
+  const closed = () => [at('Plano'), at('Filha')]
   restoreHeadingFolds(editor.view, closed())
   const original = editor.state.doc
   press('Tab')
   expect(depths()).toEqual([1, 2, 3, 4, 1])
-  expect(editor.state.doc.firstChild!.firstChild!.lastChild!.type.name).toBe('orderedList')
+  expect(editor.state.doc.firstChild!.firstChild!.lastChild!.type.name).toBe(list)
   expect(readHeadingFolds(editor.state)).toEqual(closed())
   press('Tab', { shiftKey: true })
   expect(depths()).toEqual([1, 1, 2, 3, 1])
@@ -117,14 +117,14 @@ it.each(['', '---\n\n'])('um nível 16 oculto impede recuo parcial mesmo após u
   expect(onIndentLimit).toHaveBeenCalledOnce()
 })
 
-it('ao escolher marcadores com subitens desligados só o ramo fechado leva o corpo', () => {
-  open('1. Fechado\n   - Filha\n2. Aberto\n   - Detalhe\n3. Fim')
+it('ao escolher marcadores com subitens desligados só o título fechado leva o corpo', () => {
+  open('1. ## Fechado\n   - Filha\n2. ## Aberto\n   - Detalhe\n3. ## Fim')
   select('Fechado')
-  restoreHeadingFolds(editor.view, [at('Fechado') - 1])
+  restoreHeadingFolds(editor.view, [at('Fechado')])
   const picks = () => [at('Fechado'), at('Aberto')]
   editor.view.dispatch(setPickedLines(editor.state.tr, picks(), true))
   press('Tab')
   expect(depths()).toEqual([2, 3, 2, 2, 1])
   expect(pickedLinePositions(editor.state)).toEqual(picks())
-  expect(readHeadingFolds(editor.state)).toEqual([at('Fechado') - 1])
+  expect(readHeadingFolds(editor.state)).toEqual([at('Fechado')])
 })

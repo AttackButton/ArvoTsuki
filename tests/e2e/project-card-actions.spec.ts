@@ -32,7 +32,7 @@ test('o menu do cartão permite localizar um original movido e copiar só este a
     const api = window.desktop
     return (await api.readPage((await api.preferences()).lastPageId!)).markdown
   })
-  await expect.poll(saved).toContain('folio-local://project/')
+  await expect.poll(saved).toContain('arvotsuki://project/')
   await rename(original, moved)
   await page.reload()
   await expect(card).toContainText('Arquivo indisponível')

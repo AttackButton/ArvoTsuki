@@ -18,8 +18,7 @@ export function protectedSelection(state: EditorState) {
   const closed = hiddenHeadingSections(state)
   if (!closed.length) return
   const selection = completeFoldSelection(state)
-  const reveal = closed.filter(({ node, pos, body, end }) => {
-    const line = node.type.name === 'listItem' ? pos + 1 : pos
+  const reveal = closed.filter(({ pos: line, body, end }) => {
     if (picks.length && selection === state.selection) return picks.some(p => p === line || p >= body && p < end)
     return selection.ranges.some(({ $from, $to }) => $from.pos < end && $to.pos > body)
   })

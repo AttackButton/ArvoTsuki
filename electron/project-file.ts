@@ -12,6 +12,7 @@ import {
   type ProjectInfo,
 } from '../src/shared/project-file'
 import type { ImportedImage, Preferences } from '../src/shared/api'
+import type { AttachmentMode } from '../src/shared/attachment-formats'
 import { managedFilename, type FileLocationInfo } from '../src/shared/file-location'
 import { fileExtension } from '../src/shared/file-associations'
 import { importAttachment } from './document-file'
@@ -90,16 +91,21 @@ async function linkFile(library: Library, source: string, ext: string) {
 // Decide the whole batch before allocating a link or copying any bytes.
 // A clipboard blob without a backing path can only be copied.
 export async function importLocalFiles(library: Library, files: MediaInput[], choose: FileChoice,
-  notify?: NotifyRules, allowed?: ReadonlySet<string>): Promise<(ImportedImage | ImportedMedia)[]> {
+  notify?: NotifyRules, allowed?: ReadonlySet<string>, mode: AttachmentMode = 'rules'): Promise<(ImportedImage | ImportedMedia)[]> {
   if (!Array.isArray(files) || !files.length) return []
-  const { fileAssociations } = await library.projectPreferences()
+  // A choice in the file picker applies to this batch only. Other entry
+  // points (paste, drop, image and media pickers) keep the extension rules.
+  const fileAssociations = mode === 'rules' ? (await library.projectPreferences()).fileAssociations : {}
   const entries = files.map(projectInput).map(entry => ({ ...entry, kind: sourceKind(library.root, entry.source) }))
   const pending: typeof entries = []
   for (const entry of entries) {
     const { source, ext, name } = entry
     if (allowed && !allowed.has(ext)) throw Error(t('O formato de “{0}” está fora dos formatos selecionados.', name))
     if (typeof source === 'string') await regularFile(source)
-    if (entry.kind === 'asset' || entry.kind === 'page') continue
+    if (entry.kind === 'asset') continue
+    if (mode === 'link' && entry.kind !== 'external')
+      throw Error(t('Não é possível vincular “{0}”. Escolha copiar para a biblioteca.', name))
+    if (mode !== 'rules' || entry.kind === 'page') continue
     const rule = fileAssociations[ext]
     if (!rule || rule === 'ask' && typeof source === 'string') pending.push(entry)
   }
@@ -123,11 +129,11 @@ export async function importLocalFiles(library: Library, files: MediaInput[], ch
     const links: { path: string; index: number }[] = []
     for (const [index, item] of entries.entries()) {
       const { source, name, ext } = item
-      const mode = choices.get(ext) ?? fileAssociations[ext]
+      const storage = mode === 'rules' ? choices.get(ext) ?? fileAssociations[ext] : mode
       if (item.kind === 'asset') {
         const src = '../assets/' + name
         inserted[index] = assetPath.test(src) ? { src, alt: name } : { src, name }
-      } else if (item.kind === 'external' && typeof source === 'string' && mode === 'link') {
+      } else if (item.kind === 'external' && typeof source === 'string' && storage === 'link') {
         links.push({ path: resolve(source), index })
       } else {
         const copy = await copyFile(library, item)

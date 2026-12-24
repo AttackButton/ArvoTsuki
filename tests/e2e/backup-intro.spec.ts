@@ -117,7 +117,7 @@ test('o aviso da mesma unidade permite cancelar, escolher outra pasta e aceitar 
       expect(await decisions.jsonValue()).toEqual(Array(3).fill(['Usar esta pasta', 'Escolher outra pasta…', 'Cancelar']))
       expect(await readdir(folders[0])).toEqual([])
       const [backup] = await readdir(folders[1])
-      expect(backup).toMatch(/^folio-local-/)
+      expect(backup).toMatch(/^arvotsuki-/)
       expect(await status(page)).toMatchObject({
         folder: await realpath(folders[1]), lastBackup: await realpath(join(folders[1], backup)), running: false, error: null,
       })

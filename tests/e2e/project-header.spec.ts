@@ -56,7 +56,7 @@ test('o campo Arquivo abre e mostra o projeto vinculado ou copiado após reabrir
     const fields = (await api.headers()).pages[(await api.preferences()).lastPageId!].fields
     return fields.flatMap(field => field.kind === 'file' ? [field.value] : [])
   })
-  expect(sources).toEqual([expect.stringMatching(/^folio-local:\/\/project\/[\da-f-]+\.ldtk$/),
+  expect(sources).toEqual([expect.stringMatching(/^arvotsuki:\/\/project\/[\da-f-]+\.ldtk$/),
     expect.stringMatching(/^\.\.\/assets\/[\da-f-]+\.ase$/)])
   const copy = join(dataDir, 'assets', basename(sources[1]))
   const map = button(page, 'Abrir Mapa')

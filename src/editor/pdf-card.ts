@@ -1,7 +1,10 @@
 import type { EditorView } from '@tiptap/pm/view'
 import { t } from '../i18n'
+import { bindAttachmentCount } from './attachment-counts'
 import type { AttachmentReference } from '../shared/attachment-state'
-import { cardFullscreen, rememberCardPosition, type PreviewAction } from './card-fullscreen'
+import { cardFullscreen, type PreviewAction } from './card-fullscreen'
+import { cardFill } from './card-fill'
+import { restoreExpandedCard } from './selection-focus'
 import { clearNoteSelection } from './line-selection'
 import { navigateMenu, setupMediaPopover } from './object-size-menu'
 import { pdfSelection } from './pdf-annotations'
@@ -65,6 +68,7 @@ export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLEl
   caption.prepend(pdfIcon('FileText'))
   const title = caption.querySelector('strong')!
   title.title = title.textContent
+  if (ref) bindAttachmentCount(title, 'pdf', ref, view, getPos)
   original.replaceChildren(pdfIcon(ref ? 'Download' : 'ExternalLink'))
   original.title = ref ? t('Salvar original como…') : t('Abrir PDF no navegador padrão do sistema')
   const save = ref && pdfButton('ChevronDown', t('Opções de salvamento'))
@@ -72,7 +76,7 @@ export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLEl
     save.className = 'pdf-save-options'
     original.after(save)
   }
-  const expand = controls.appendChild(pdfButton('Maximize2', t('Ocupar toda a nota'), toggleFill))
+  const { button: expand, expanded, fill, restore } = cardFill(card, controls, preview, view, () => openPreview(false))
   const fullscreen = cardFullscreen(card, controls, status, view, getPos, commands)
   // The pages handle annotation hits first. Capture the native text before
   // focusing the popover, independently of ProseMirror's selection in the note.
@@ -106,62 +110,17 @@ export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLEl
     button.addEventListener('click', enterReader, true)
   }
   fullscreen.button.addEventListener('click', () => openPreview(false), true)
-  card.addEventListener('fullscreenchange', refresh)
-  const expanded = () => card.hasAttribute('data-pdf-expanded')
   function refresh() {
     fullscreen.button.hidden = expand.hidden = action.hidden
-    expand.disabled = document.fullscreenElement === card
-    expand.title = expanded() ? t('Restaurar tamanho') : t('Ocupar toda a nota')
-    expand.setAttribute('aria-label', expand.title)
-    expand.setAttribute('aria-pressed', String(expanded()))
-    expand.replaceChildren(pdfIcon(expanded() ? 'Minimize2' : 'Maximize2'), expanded() ? expand.title : '')
     more.hidden = !ref && action.hidden
   }
-
-  // Keep the same node view and canvas. Leaving the note's flow changes its
-  // scroll extent, so remember the note's own offsets independently of the PDF.
-  let restore: (() => void) | undefined
-  function fill() {
-    if (expanded() || document.fullscreenElement || action.hidden) return
-    const pane = card.closest<HTMLElement>('.paper-scroll')
-    if (!pane) return
-    pane.querySelector('[data-pdf-expanded]')?.dispatchEvent(new Event('pdf-restore'))
-    const returnToCard = rememberCardPosition(card, view)
-    card.setAttribute('data-pdf-expanded', '')
-    restore = () => {
-      card.removeAttribute('data-pdf-expanded')
-      restore = undefined
-      refresh()
-      returnToCard?.()
-    }
-    refresh()
-    preview.focus({ preventScroll: true })
-  }
-  function toggleFill() {
-    if (document.fullscreenElement === card || action.hidden) return
-    if (restore) restore()
-    else {
-      void openPreview(false)
-      fill()
-    }
-  }
-  card.addEventListener('pdf-restore', () => restore?.())
-  card.addEventListener('pdf-toggle-fill', toggleFill)
-  card.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !restore || document.fullscreenElement ||
-        card.querySelector(':popover-open, dialog[open]')) return
-    event.preventDefault()
-    event.stopPropagation()
-    restore()
-    expand.focus({ preventScroll: true })
-  })
 
   // Action menus also work before opening the reader. Only deliver to the
   // original request, even if loading was canceled and the card opened again.
   let visit = 0
   async function reveal(type: 'pdf-panel' | 'pdf-open-point' | 'pdf-open-search', detail: unknown) {
     if (!ref || action.hidden) return
-    if (!expanded()) card.closest('.paper-scroll')?.querySelector('[data-pdf-expanded]')?.dispatchEvent(new Event('pdf-restore'))
+    if (!expanded()) restoreExpandedCard(view)
     const current = ++visit
     if (type === 'pdf-open-point') {
       void openPreview(true, detail as PdfPoint)
@@ -239,7 +198,7 @@ export function pdfCard(card: HTMLElement, controls: HTMLElement, status: HTMLEl
     fill, refresh,
     exit() {
       visit++
-      restore?.()
+      restore()
       fullscreen.exit()
     },
   }

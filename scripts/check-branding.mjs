@@ -6,7 +6,6 @@ import { join, resolve } from 'node:path'
 import { _electron as electron, expect } from '@playwright/test'
 import branding from '../config/branding.json' with { type: 'json' }
 import identity from '../config/identity.json' with { type: 'json' }
-import compatibility from '../config/compatibility.json' with { type: 'json' }
 
 const [first, second, secondName] = process.argv.slice(2)
 if (!first || Boolean(second) !== Boolean(secondName))
@@ -15,10 +14,8 @@ if (!first || Boolean(second) !== Boolean(secondName))
 const root = await mkdtemp(join(tmpdir(), 'folio-brand-'))
 const profile = join(root, 'profile')
 const env = { ...process.env, XDG_CONFIG_HOME: root }
-for (const prefix of [identity.environmentPrefix, ...compatibility.environmentPrefixes]) {
-  env[prefix + '_DATA_DIR'] = profile
-  env[prefix + '_LANGUAGE'] = 'pt-BR'
-}
+env[identity.environmentPrefix + '_DATA_DIR'] = profile
+env[identity.environmentPrefix + '_LANGUAGE'] = 'pt-BR'
 
 async function open(executable, name, check) {
   const app = await electron.launch({

@@ -5,6 +5,7 @@ import { basename, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { attachmentId } from '../src/shared/attachment-identity'
 import { avKind } from '../src/shared/av-media'
+import { localBookmarkKind } from '../src/shared/media-bookmarks'
 import { documentFormat } from '../src/shared/document-file'
 import { isLibraryId } from '../src/shared/note-link'
 import type { AttachmentAction, AttachmentReference, AttachmentState, ReadingMark } from '../src/shared/attachment-state'
@@ -14,6 +15,42 @@ type RecordRow = Omit<AttachmentState, 'suggestedName' | 'sourceName' | 'related
 
 const nameKey = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('pt-BR')
 const empty = (): Details => ({ position: 0, marks: [] })
+
+// Originals keep the asset key used by existing bookmarks, even for an explicit original ID.
+export function attachmentBookmarkKey(db: DatabaseSync, src: string, documentId: string) {
+  const id = attachmentId(src, documentId)
+  const kind = localBookmarkKind(src)
+  if (!id || !kind) throw Error(t('Referência de anexo inválida.'))
+  if (id === attachmentId(src)) return src
+  if (!db.prepare('SELECT 1 FROM attachment_documents WHERE id=? AND src=?').get(id, src))
+    throw Error(t('Esta referência não corresponde a uma leitura deste arquivo na biblioteca.'))
+  return kind + ':' + id
+}
+
+function copyBookmarks(db: DatabaseSync, source: string, target: string) {
+  const marks = db.prepare('SELECT seconds,title,frame FROM media_bookmarks WHERE source=? ORDER BY seconds,rowid').all(source)
+  if (!marks.length) return
+  const insert = db.prepare('INSERT INTO media_bookmarks(id,source,seconds,title,frame) VALUES(?,?,?,?,?)')
+  for (const mark of marks) insert.run(randomUUID(), target, mark.seconds, mark.title, mark.frame)
+}
+
+// Version 0 shared all lists by asset. Version 1 already isolated audio, including
+// copies the user deliberately cleared. Snapshot only the still-shared lists.
+export function migrateAttachmentBookmarks(db: DatabaseSync) {
+  const version = db.prepare('PRAGMA user_version').get()?.user_version
+  if (version !== 0 && version !== 1) return
+  const copies = db.prepare(`
+    SELECT id,src FROM attachment_documents WHERE sourceId IS NOT NULL
+      AND EXISTS (SELECT 1 FROM media_bookmarks WHERE source=attachment_documents.src)
+  `).all()
+  for (const { id, src } of copies) {
+    if (typeof src !== 'string') continue
+    const kind = localBookmarkKind(src)
+    if (!kind || (version === 1 && kind === 'audio')) continue
+    copyBookmarks(db, src, kind + ':' + id)
+  }
+  db.exec('PRAGMA user_version = 2')
+}
 
 function suggest(name: string, used: Set<string>) {
   const ext = name.match(/\.[a-z0-9]{1,10}$/i)?.[0] ?? ''
@@ -124,6 +161,9 @@ export async function updateAttachment(db: DatabaseSync, root: string, ref: Atta
       try {
         if (!stored) insert(row)
         insert(copy)
+        const kind = localBookmarkKind(src)
+        if (!action.clean && kind)
+          copyBookmarks(db, id === original ? src : kind + ':' + id, kind + ':' + copy.id)
         db.exec('COMMIT')
       } catch (error) {
         db.exec('ROLLBACK')

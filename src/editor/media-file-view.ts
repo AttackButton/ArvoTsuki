@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { bindAttachmentCount } from './attachment-counts'
 import { reportLiveMedia } from './live-media'
 import { readingFor, type Reading } from './attachment-reading'
 import type { Node as PMNode } from '@tiptap/pm/model'
@@ -52,7 +53,7 @@ export async function savePlaybackPositions(view: EditorView, mode: 'force' | 'b
 /** The original attachment reference stays on the document node. The session
  * can move these live controls into a replacement NodeView for the same occurrence. */
 export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPlaybackOptions | undefined,
-  getPos: () => number | undefined) {
+  getPos: () => number | undefined, view: EditorView) {
   const src: string = node.attrs.src
   const url = avPlaybackURL(src)
   const kind = avKind(src)
@@ -77,6 +78,9 @@ export function mountMediaCard(dom: HTMLElement, node: PMNode, options: MediaPla
   }
   dom.append(caption)
   if (!options || !url || !kind) return
+  // The caption moves with the live player. Resolve its current host's position on click.
+  if (!web)
+    bindAttachmentCount(title, kind, { src, documentId: node.attrs.documentId }, view, () => getPos())
   const playback = options
   const reading = readingFor(node, options.attachmentDocument)
   const sourceURL = url

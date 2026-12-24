@@ -1,6 +1,7 @@
 import { getLanguage, t } from '../src/i18n'
+import { convertMarkdown } from './import-markdown'
 import { createHash, randomUUID } from 'node:crypto'
-import { updateAttachment } from './attachment-documents'
+import { attachmentBookmarkKey, migrateAttachmentBookmarks, updateAttachment } from './attachment-documents'
 import { readHeaders, updateHeaders } from './header-store'
 import { applyTemplateMetadata, pruneTemplateDefaults, readNoteTemplates, templateForUse, updateNoteTemplates } from './note-template-store'
 import type { NoteTemplate, NoteTemplateAction, TemplateUse } from '../src/shared/note-templates'
@@ -10,7 +11,8 @@ import { indexInlineTags, readTags, updateTags } from './tag-store'
 import { inlineTagIds } from './inline-tags'
 import type { TagAction } from '../src/shared/tags'
 import type { AttachmentReference, AttachmentAction } from '../src/shared/attachment-state'
-import { mediaBookmarkSource, type MediaBookmark, type MediaBookmarkAction } from '../src/shared/media-bookmarks'
+import { localBookmarkKind, mediaBookmarkSource, type MediaBookmark, type MediaBookmarkAction } from '../src/shared/media-bookmarks'
+import { animatedImageURL } from '../src/shared/animated-image'
 import { constants, type BigIntStats } from 'node:fs'
 import {
   copyFile,
@@ -38,7 +40,7 @@ import { pageStamps, planRestore, TrashSession, type ArchivedGroup, type Restora
 import { childrenByParent, normalizeName, selectionRoots, siblingStepOrders, validateMove, validateMoveMany, validateSelection } from '../src/shared/tree'
 import { examples } from './example'
 import { baseLanguage, type Language } from '../src/i18n/languages'
-import { defaults, isId, validatePrefs, type WindowBounds } from './preferences'
+import { defaults, isId, removeLegacyListFoldControl, validatePrefs, type WindowBounds } from './preferences'
 import { serializeSettings, settingsFileName } from './settings-file'
 import { projectAssociations } from '../src/shared/file-associations'
 import { withPageDate, withoutPageDate } from './page-date-header'
@@ -104,19 +106,22 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 // Previously released versions reject unknown keys in preferences.json and
 // library-icons.json. Keep each file readable by the version that created it.
-const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
+const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-occurrences', 'audio-occurrences', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'markdown-editing', 'pdf-reader', 'pdf-selection-links', 'pdf-occurrences', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'pending-link-confirmation', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
 function preferenceFiles(prefs: Preferences) {
   const {
     language, plugins, calendarDates, showTagCounts, showPageTags, typedTags, tagStyle, treeIconStyle, treeIconColors, showCurrentPageIcon, pasteYoutubeCards, showActionNotices,
     backupSetupReminder, backupSetupMonths, backupDriveReminder, backupDriveMonths,
     autoHideLibraryScrollbars, autoHideHorizontalScrollbars, searchScope,
-    localAnimationMode, webAnimationMode, showSelectedImageInfo, localMediaMode, webMediaMode,
+    localAnimationMode, webAnimationMode, showSelectedImageInfo,
+    showImageOccurrences, showVideoOccurrences, showAudioOccurrences,
+    localMediaMode, webMediaMode,
     showLocalVideoThumbnails, showWebVideoThumbnails, showOpenMediaInDefaultApp,
     rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
     tableColorPalette, confirmTableDeletion, showTableExpandButtons, confirmMediaDeletion, confirmSingleMediaDeletion, recentTextColors,
     previewPdf, previewMarkdown, previewText, previewAseprite, projectImport, fileAssociations, storageIndicators, showHeadingFoldControls, readOnlyPageIds,
-    showListFoldControls, foldControlsOnHover,
-    pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks,
+    markdownAutoEdit, markdownAutoSaveLinked,
+    foldControlsOnHover,
+    pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks, showPdfOccurrences,
     nightMode, nightPreserveImages, nightMonochrome, nightScope,
     versionHistoryEnabled, versionIntervalMinutes, versionRetentionDays, versionStorageMB,
     pageWidthMode, pageLayoutOverrides,
@@ -127,7 +132,7 @@ function preferenceFiles(prefs: Preferences) {
     recentItemIds, showRecentItemPaths, favorites, restoreTabsOnStartup, showTabCount, tabCountMode, showSelectionIndicator, showMoveHandles,
     splitColors, splitGlyphs, splitFirstColor,
     linkSuggestionsExplicit, linkSuggestionsProse, showLinkCounts, linkCountMode, linkColors, linkTargetAliases, confirmExternalLinks,
-    linkNoteFolder, reviewLinksOnRename, autoLinkWebUrls, pendingNoteLinks: _reservations,
+    linkNoteFolder, confirmPendingNoteCreation, reviewLinksOnRename, autoLinkWebUrls, pendingNoteLinks: _reservations,
     taskCheckboxPosition, taskCheckboxShape, taskMarkerReplacement, openLinksOnClick, enableConversationImport, downloadConversationImages,
     enableImageOCR, enablePdfOCR, autoImageOCR, ocrLanguages, highlightOcrTitles, highlightOcrParagraphs, ocrTableHighlight,
     ocrReadingOrder, ocrCompactTable, ocrBulletPerParagraph, ocrBlankLine, ocrListMode, ocrPreserveLines, ...general
@@ -154,14 +159,19 @@ function preferenceFiles(prefs: Preferences) {
     'youtube-title-lookup': { fetchYoutubeTitleOnInsert },
     'image-playback': { localAnimationMode, webAnimationMode },
     'selected-image-info': { showSelectedImageInfo },
+    'media-occurrences': { showImageOccurrences, showVideoOccurrences },
+    // Older builds reject the entire media group if it contains an unknown key.
+    'audio-occurrences': { showAudioOccurrences },
     'media-playback': { localMediaMode, webMediaMode },
     'media-controls': { rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel },
     'playback-continuity': { keepPdfOpen, keepWebsiteOpen, keepVideoPlaying, keepYoutubePlaying, keepAnimationPlaying, playAnimationsOnOpen },
     'video-thumbnails': { showLocalVideoThumbnails, showWebVideoThumbnails },
     'external-media': { showOpenMediaInDefaultApp },
     'document-previews': { previewPdf, previewMarkdown, previewText },
+    'markdown-editing': { markdownAutoEdit, markdownAutoSaveLinked },
     'pdf-reader': { pdfColors, pdfConfirmDelete, pdfResume, pdfExpand },
     'pdf-selection-links': { pdfSelectionLinks },
+    'pdf-occurrences': { showPdfOccurrences },
     'project-files': { previewAseprite, projectImport },
     'file-associations': { fileAssociations, storageIndicators },
     'embed-preferences': { pasteWebsiteCards, pastePdfCards, pageEmbedOverrides },
@@ -182,6 +192,7 @@ function preferenceFiles(prefs: Preferences) {
     'external-link-confirmation': { confirmExternalLinks },
     'link-aliases': { linkTargetAliases },
     'link-note-folder': { linkNoteFolder },
+    'pending-link-confirmation': { confirmPendingNoteCreation },
     'link-rename-review': { reviewLinksOnRename },
     'conversation-import': { enableConversationImport, downloadConversationImages },
     'image-ocr': { enableImageOCR },
@@ -191,7 +202,7 @@ function preferenceFiles(prefs: Preferences) {
     'ocr-layout': { ocrReadingOrder, ocrCompactTable, ocrBulletPerParagraph, ocrBlankLine, ocrListMode },
     'search-preferences': { searchScope },
     'heading-folds': { showHeadingFoldControls },
-    'fold-controls': { showListFoldControls, foldControlsOnHover },
+    'fold-controls': { foldControlsOnHover },
     'read-only-pages': { readOnlyPageIds },
     'night-mode': { nightMode, nightPreserveImages, nightMonochrome, nightScope },
     'night-scope': { nightScope: nightScope === 'pdf' ? nightScope : undefined },
@@ -229,6 +240,19 @@ const settingNames = new Set([...sidecars, 'preferences', 'window'].map(name => 
 export const isSettingFile = (name: string) => settingNames.has(name)
 const captureMarker = '.notarium-capture'
 const activeCaptures = new Set<string>()
+
+// An immutable attachment can temporarily have one extra hard link for each
+// running backup. No other aliases are expected while editing a Markdown copy.
+export async function onlyBackupLinks(name: string, entry: BigIntStats) {
+  let links = 1n
+  for (const staging of activeCaptures) {
+    const pinned = await lstat(join(staging, 'library', 'assets', name), { bigint: true }).catch(error => {
+      if (!missing(error)) throw error
+    })
+    if (pinned?.isFile() && pinned.dev === entry.dev && pinned.ino === entry.ino) links++
+  }
+  return entry.nlink === links
+}
 
 async function cleanInterruptedCaptures(root: string) {
   for (const entry of await readdir(root, { withFileTypes: true })) {
@@ -335,10 +359,12 @@ async function readSearchFile(path: string) {
   }
 }
 
+const bookmarkFrameColumn = 'frame INTEGER CHECK(frame BETWEEN 1 AND ' + Number.MAX_SAFE_INTEGER + ')'
 const mediaBookmarkTable = `
   CREATE TABLE IF NOT EXISTS media_bookmarks (
     id TEXT PRIMARY KEY, source TEXT NOT NULL, seconds REAL NOT NULL CHECK(seconds >= 0),
-    title TEXT NOT NULL CHECK(length(title) <= 200)
+    title TEXT NOT NULL CHECK(length(title) <= 200),
+    ${bookmarkFrameColumn}
   ) STRICT;
 `
 
@@ -372,16 +398,22 @@ export class Library {
     readonly root: string,
     private db: DatabaseSync,
     reviewingBackup: boolean,
+    private readonly cacheRoot?: string,
   ) {
     this.recovery = new PageRecovery(join(root, 'pages'), reviewingBackup)
     this.versions = new PageVersions(db, work => this.transaction(work), reviewingBackup)
   }
 
-  static async open(root: string, initialLanguage: Language = baseLanguage, options: { examples?: boolean; reviewingBackup?: boolean } = {}) {
+  static async open(root: string, initialLanguage: Language = baseLanguage, options: {
+    examples?: boolean
+    reviewingBackup?: boolean
+    /** Private cache directory for this library. Defaults to the library root. */
+    cacheRoot?: string
+  } = {}) {
     await Promise.all(
       ['pages', 'assets', 'trash'].map((dir) => mkdir(join(root, dir), { recursive: true })),
     )
-    const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')), !!options.reviewingBackup)
+    const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')), !!options.reviewingBackup, options.cacheRoot)
     try {
       await lib.initialize(initialLanguage, options.examples !== false)
       return lib
@@ -409,7 +441,10 @@ export class Library {
           SELECT rowid,id,source,seconds,title FROM media_bookmarks_seconds;
         DROP TABLE media_bookmarks_seconds;
       `)
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('media_bookmarks') WHERE name='frame'").get())
+        this.db.exec('ALTER TABLE media_bookmarks ADD COLUMN ' + bookmarkFrameColumn)
       this.db.exec('CREATE INDEX IF NOT EXISTS bookmarks_by_source ON media_bookmarks(source,seconds)')
+      migrateAttachmentBookmarks(this.db)
       this.db.exec('DROP TRIGGER IF EXISTS archive_deleted_item')
       this.db.exec('DROP TRIGGER IF EXISTS purge_page_tags')
       // Earlier revisions stored just the head. NULL keeps the natural section boundary.
@@ -499,6 +534,7 @@ export class Library {
         delete typing.renumberPreviousItems
       const hadRecentFilter = 'recentItemFilter' in saved
       if (hadRecentFilter) delete saved.recentItemFilter
+      const hadListFolds = removeLegacyListFoldControl(saved)
       const mode = legacyTaskMarkerMode(saved)
       if (mode && saved.taskMarkerReplacement === undefined) saved.taskMarkerReplacement = mode
       readNightScope(saved)
@@ -515,7 +551,7 @@ export class Library {
           (key !== 'pageAlignment' || saved.pageAlignment === 'right') &&
           (key !== 'pageDateFormat' || extendedDate(saved.pageDateFormat!)))) sidecarsToWrite.add(name)
       }
-      rewriteGeneral = hadRecentFilter || sidecarsToWrite.size > 0
+      rewriteGeneral = hadRecentFilter || hadListFolds || sidecarsToWrite.size > 0
       this.prefs = { ...this.prefs, ...saved }
       this.prefs.markdownTyping = { ...defaults.markdownTyping, ...saved.markdownTyping }
       if (typing?.orderedList !== undefined) {
@@ -528,12 +564,13 @@ export class Library {
         const saved = JSON.parse(data) as Partial<Preferences>
         const hadRecentFilter = name === 'recent-items' && 'recentItemFilter' in saved
         if (hadRecentFilter) delete saved.recentItemFilter
+        const hadListFolds = name === 'fold-controls' && removeLegacyListFoldControl(saved)
         const legacyMode = name === 'task-appearance' ? legacyTaskMarkerMode(saved) : undefined
         if (name === 'night-mode') readNightScope(saved)
         validatePrefs(saved)
         if (Object.keys(saved).some(key => !Object.hasOwn(groups[name], key))) throw Error(t('Preferência inválida.'))
         if (saved.fileAssociations !== undefined) hasFileAssociations = true
-        if (hadRecentFilter) sidecarsToWrite.add(name)
+        if (hadRecentFilter || hadListFolds) sidecarsToWrite.add(name)
         // A previous build may have since turned PDF processing off.
         if (name === 'night-scope' && saved.nightScope === 'pdf' && this.prefs.nightScope === 'notes') {
           sidecarsToWrite.add(name)
@@ -710,17 +747,23 @@ export class Library {
     })
   }
 
-  mediaBookmarks(src: string, action?: MediaBookmarkAction): Promise<MediaBookmark[]> {
+  mediaBookmarks(src: string, action?: MediaBookmarkAction, documentId?: string | null): Promise<MediaBookmark[]> {
     return this.run(async () => {
-      const key = await this.mediaKey(src, action?.type === 'add' || action?.type === 'edit')
-      const list = () => this.db.prepare('SELECT id,seconds,title FROM media_bookmarks WHERE source=? ORDER BY seconds,rowid')
-        .all(key).map(row => ({ id: String(row.id), seconds: Number(row.seconds), title: String(row.title) }))
+      const source = await this.mediaKey(src, action?.type === 'add' || action?.type === 'edit')
+      const key = documentId == null ? source : attachmentBookmarkKey(this.db, source, documentId)
+      const list = () => this.db.prepare('SELECT id,seconds,title,frame FROM media_bookmarks WHERE source=? ORDER BY seconds,rowid')
+        .all(key).map(row => ({ id: String(row.id), seconds: Number(row.seconds), title: String(row.title),
+          ...(row.frame !== null && { frame: Number(row.frame) }) }))
       if (action === undefined) return list()
       if (!action || typeof action !== 'object' || Array.isArray(action) || !['add', 'edit', 'remove'].includes(action.type) ||
           (action.type !== 'add' && !isId(action.id))) throw Error(t('Não foi possível atualizar esta marcação.'))
       if (action.type !== 'remove') {
         const seconds = action.seconds
         const wholeSeconds = key.startsWith('youtube:') || key.startsWith('spotify:')
+        if (action.frame !== undefined) {
+          const animation = localBookmarkKind(source) === 'animation' || (source.startsWith('av:') && animatedImageURL(src))
+          if (!animation || !Number.isSafeInteger(action.frame) || action.frame < 1) throw Error(t('Posição inválida.'))
+        }
         if (!Number.isFinite(seconds) || seconds < 0 || (!Number.isSafeInteger(seconds) &&
             (wholeSeconds || !Number.isSafeInteger(Math.round(seconds * 1000)) || Math.round(seconds * 1000) / 1000 !== seconds)))
           throw Error(t('Posição inválida.'))
@@ -729,13 +772,13 @@ export class Library {
       }
       return this.transaction(() => {
         if (action.type === 'add') {
-          this.db.prepare('INSERT INTO media_bookmarks(id,source,seconds,title) VALUES(?,?,?,?)')
-            .run(randomUUID(), key, action.seconds, action.title.trim())
+          this.db.prepare('INSERT INTO media_bookmarks(id,source,seconds,title,frame) VALUES(?,?,?,?,?)')
+            .run(randomUUID(), key, action.seconds, action.title.trim(), action.frame ?? null)
         } else {
           const result = action.type === 'remove'
             ? this.db.prepare('DELETE FROM media_bookmarks WHERE id=? AND source=?').run(action.id, key)
-            : this.db.prepare('UPDATE media_bookmarks SET seconds=?,title=? WHERE id=? AND source=?')
-              .run(action.seconds, action.title.trim(), action.id, key)
+            : this.db.prepare('UPDATE media_bookmarks SET seconds=?,title=?,frame=? WHERE id=? AND source=?')
+              .run(action.seconds, action.title.trim(), action.frame ?? null, action.id, key)
           if (!result.changes) throw Error(t('A marcação mudou em outra aba. Confira a versão atual.'))
         }
         return list()
@@ -1052,7 +1095,7 @@ export class Library {
       ocr && ((src, abort) => ocr.recognize(src, abort)), tags, sources => attachmentLocations(this, sources))
   }
   private ocrEngine() {
-    return this.imageOCR ??= new ImageOCR(this.root, undefined, this.prefs.ocrLanguages)
+    return this.imageOCR ??= new ImageOCR(this.root, undefined, this.prefs.ocrLanguages, this.cacheRoot)
   }
   async imageOcrReview(src: string, action?: OcrReviewAction) {
     const hash = await imageReviewKey(this.root, src)
@@ -1208,6 +1251,19 @@ export class Library {
   createFromTemplate(parentId: string | null, name: string, id: string, revision: number, markdown?: string) {
     return this.run(() => this.createTemplatePage(name, { parentId, id, revision, markdown },
       { reservedId: this.reservedNoteId(name) }))
+  }
+
+  createMarkdownNote(sourceId: string, name: string, text: string) {
+    return this.run(() => {
+      const source = this.snapshot().find(item => item.id === sourceId && item.kind === 'page')
+      if (!source) throw Error(t('A nota de origem não está disponível.'))
+      if (typeof text !== 'string' || text.includes('\0') || text.length > 2 * 1024 * 1024)
+        throw Error(t('Conteúdo inicial inválido.'))
+      // Only the Markdown was selected. Never infer permission to read its
+      // neighbors or interpret private references as existing library files.
+      const { markdown } = convertMarkdown(text, () => undefined, () => {})
+      return this.createItem('page', source.parentId, name, markdown, { after: source.position })
+    })
   }
 
   create(kind: TreeItem['kind'], parentId: string | null, name: string, initialMarkdown = '') {
@@ -1449,8 +1505,13 @@ export class Library {
     return this.run(() => this.removeBatch(ids, useTrash))
   }
 
+  private trashSnapshot() {
+    const row = this.db.prepare('SELECT COUNT(*) AS total FROM trash_items').get()!
+    return this.trashSession.history(this.prefs.useTrash, Number(row.total))
+  }
+
   trashHistory() {
-    return this.run(() => this.trashSession.history(this.prefs.useTrash))
+    return this.run(() => this.trashSnapshot())
   }
 
   undoTrash(token: string): Promise<TrashHistoryResult> {
@@ -1458,7 +1519,7 @@ export class Library {
       const { batch, entries } = this.trashSession.undo(token, id => this.archivedEntry(id))
       const { usedRecovery } = await this.restoreBatch(entries, undefined, batch)
       return { ...batch, ids: [...batch.ids], recovered: usedRecovery, pendingFiles: 0,
-        history: this.trashSession.history(this.prefs.useTrash) }
+        history: this.trashSnapshot() }
     })
   }
 
@@ -1467,7 +1528,7 @@ export class Library {
       if (!this.prefs.useTrash) throw Error(t('Não é possível refazer uma exclusão com a Lixeira desativada.'))
       const redo = await this.trashSession.redo(token, pageStamps(this.db, id => this.pagePath(id)))
       const pendingFiles = await this.removeBatch(redo.batch.ids, true, redo)
-      const history = this.trashSession.history(true)
+      const history = this.trashSnapshot()
       return { ...history.undo!, recovered: false, pendingFiles, history }
     })
   }
@@ -2198,8 +2259,8 @@ export class Library {
       const legacyTab = this.hasSavedLastPage && lastPageId ? [lastPageId] : []
       const pageIds = this.activePageIds(openPageIds ?? legacyTab)
       const activePageId = lastPageId && pageIds.includes(lastPageId) ? lastPageId : pageIds[0] ?? null
-      if (!restoreTabsOnStartup && (openPageIds?.length !== 0 || lastPageId !== null)) {
-        const prefs = { ...this.prefs, openPageIds: [], lastPageId: null }
+      if (!restoreTabsOnStartup && (openPageIds?.length !== 0 || lastPageId !== null || this.prefs.previousPageId !== null)) {
+        const prefs = { ...this.prefs, openPageIds: [], lastPageId: null, previousPageId: null }
         await this.writeSettings('preferences', preferenceFiles(prefs).preferences)
         this.commitSettingBackups()
         this.prefs = prefs

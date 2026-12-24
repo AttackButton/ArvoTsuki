@@ -135,7 +135,8 @@ export function Popup({
     >
       {children}
     </div>,
-    document.body,
+    // A popup attached to the body would be behind a fullscreen reader.
+    document.fullscreenElement?.contains(trigger ?? null) ? document.fullscreenElement : document.body,
   )
 }
 

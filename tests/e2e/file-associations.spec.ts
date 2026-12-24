@@ -74,7 +74,7 @@ test('um lote pode ser cancelado ou decidido por extensão, preservando a ordem 
   await expect.poll(() => page.evaluate(async () => {
     const api = window.desktop
     return (await api.readPage((await api.preferences()).lastPageId!)).markdown
-  })).toMatch(/\.xcf">A.xcf[\s\S]+folio-local:\/\/project\/.+\.xcf">D.XCF/)
+  })).toMatch(/\.xcf">A.xcf[\s\S]+arvotsuki:\/\/project\/.+\.xcf">D.XCF/)
   await page.reload()
   await expect(cards.first()).toContainText('Cópia no ' + displayName)
   await expect(cards.last()).toContainText('Vínculo externo')

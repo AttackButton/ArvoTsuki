@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
 import { openTreeNoteInNewTab, treeRow } from './tree'
+import { returnToSource } from './navigation'
 
 const article = 'Artigo 5º'
 const project = 'ArcoVerde'
@@ -88,7 +89,7 @@ test('seguir um link e voltar à nota de origem preserva a seleção e a posiç�
   const link = editor(page).getByRole('link', { name: 'projeto', exact: true })
   await link.click({ modifiers: ['Control'] })
   await expect(editor(page)).toContainText('Ideias para')
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(link).toBeVisible()
   const paragraph = () => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('p')?.textContent)
   await expect.poll(paragraph).toContain('Consulte o projeto')

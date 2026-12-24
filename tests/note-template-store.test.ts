@@ -157,7 +157,7 @@ it('resolve tags mescladas e não recria as apagadas ao copiar o cabeçalho e o 
   const b = (await lib.updateTags(1, { type: 'create', path: 'Obra' })).tags[1]
   const c = (await lib.updateTags(2, { type: 'create', path: 'Outra' })).tags[2]
   const material = {
-    ...template, tagIds: [a.id, b.id, c.id], markdown: '[#Livro](folio-local://tag/' + a.id + ')',
+    ...template, tagIds: [a.id, b.id, c.id], markdown: '[#Livro](arvotsuki://tag/' + a.id + ')',
   }
   const saved = await apply({ type: 'save', template: material })
   await lib.updateTags(3, { type: 'merge', ids: [a.id, b.id], target: { id: b.id } })

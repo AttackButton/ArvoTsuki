@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { reportLiveMedia } from './live-media'
-import { animationFrames } from './animation-frames'
+import { animationFrames, animationFrameTime } from './animation-frames'
 import { mediaBookmarksButton } from './media-bookmark-menu'
 import { precisionChanged, registerPrecision, type PrecisionController } from './precision'
 import { retainedView } from './retained-views'
@@ -22,6 +22,14 @@ export interface AnimationOptions extends CopyControls {
   inBackground?(): boolean
   openFile(src: string, name: string): void
   openLink(url: string): void
+}
+
+const localTracks = new WeakMap<Node, () => Promise<boolean>>()
+
+/** Check the actual track, including a local card explicitly shown as a file. */
+export async function isLocalAnimation(dom: Node | null) {
+  const track = dom && localTracks.get(dom)
+  return track ? track().catch(() => false) : false
 }
 
 export function refreshAnimationViews(view: EditorView, entering = false) {
@@ -114,13 +122,18 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
   let frames: ReturnType<typeof animationFrames> | undefined
   let registration: ReturnType<typeof registerPrecision> | undefined
   const canDecode = typeof ImageDecoder !== 'undefined' && typeof IntersectionObserver !== 'undefined'
-  const queued: ({ step: -1 | 1 } | { seek: number })[] = []
+  const queued: ({ step: -1 | 1 } | { seek: number } | { frame: number })[] = []
   let loading = false
   let alive = true
   let error = ''
-  let media: { url: string; blob: Blob; animated: boolean; properties: string; placeholder?: string } | undefined
+  let media: { url: string; blob: Blob; animated: boolean; frameCount?: number; properties: string; placeholder?: string } | undefined
   let poster: string | undefined
   let posterLoad: Promise<void> | undefined
+  let pendingRead: ReturnType<AnimationOptions['read']> | undefined
+  function read() {
+    return pendingRead ??= options.read(src).finally(() => { pendingRead = undefined })
+  }
+  if (!web && !staticImage) localTracks.set(dom, async () => media?.animated ?? (await read()).animated)
 
   function available() {
     return canDecode && (media ? !!media.placeholder : !staticImage)
@@ -128,7 +141,7 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
 
   function showFrame(command: (typeof queued)[number]) {
     if (!alive || !available()) return
-    if ('seek' in command) queued.length = 0
+    if (!('step' in command)) queued.length = 0
     queued.push(command)
     opened = paused = true
     if (!media) void load()
@@ -138,7 +151,8 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
   const controller: PrecisionController = {
     kind: 'animation', src,
     state: () => ({ rate, paused: !opened || paused, unavailable: !available(), seconds: 0, pending: loading,
-      requiresRemoteLoad: !!web && !media, ...frames?.state() }),
+      requiresRemoteLoad: !!web && !media, frame: poster && !img.hidden ? 1 : undefined,
+      total: media?.frameCount, ...frames?.state() }),
     setRate(value) {
       if (!alive || value === rate || !Number.isFinite(value) || value < .1 || value > 4) return
       rate = value
@@ -155,6 +169,27 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
     step(direction) { showFrame({ step: direction }) },
     seek(seconds) {
       if (Number.isFinite(seconds) && seconds >= 0) showFrame({ seek: seconds })
+    },
+    seekFrame(frame) {
+      if (Number.isSafeInteger(frame) && frame >= 1) showFrame({ frame })
+    },
+    async frameTrack() {
+      // Inspect local files on demand, but never fetch a remote image just
+      // because a bookmark dialog was opened.
+      if (!alive || !available() || (web && !media)) return
+      const data = media ?? await read()
+      const total = data.frameCount
+      if (!alive || !data.animated || !total || total < 2) return
+      return {
+        total,
+        async timeAt(frame) {
+          if (!Number.isSafeInteger(frame) || frame < 1 || frame > total) throw Error(t('Informe um número de quadro entre 1 e {0}.', total))
+          try {
+            return frames?.secondsAt(frame) ??
+              await animationFrameTime('blob' in data ? data.blob : new Blob([data.bytes], { type: data.mime }), frame)
+          } catch { throw Error(t('Não foi possível ler os quadros da imagem.')) }
+        },
+      }
     },
   }
 
@@ -196,10 +231,11 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
         URL.revokeObjectURL(media.placeholder!)
         media.placeholder = undefined
         render()
-      }, pauseAnimation, () => precisionChanged(dom))
+      }, pauseAnimation, () => registration?.positionChanged())
       frames.setRate(rate)
       for (const command of queued) {
         if ('seek' in command) frames.seek(command.seek)
+        else if ('frame' in command) frames.seekFrame(command.frame)
         else frames.step(command.step)
       }
       queued.length = 0
@@ -257,10 +293,10 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
     error = ''
     render()
     try {
-      const data = await options.read(src)
+      const data = await read()
       if (!alive) return
       const blob = new Blob([data.bytes], { type: data.mime })
-      media = { blob, animated: data.animated, url: URL.createObjectURL(blob),
+      media = { blob, animated: data.animated, frameCount: data.frameCount, url: URL.createObjectURL(blob),
         properties: imagePropertiesText(imageFormatLabel(data.mime.slice('image/'.length)), data.width, data.height) }
       if (!data.animated) paused = false
       if (data.animated && canDecode) {
@@ -398,6 +434,7 @@ function animationView(initial: PMNode, web: URL | undefined, options: Animation
     ignoreMutation: mutation => mutation.type !== 'selection',
     destroy() {
       alive = false
+      localTracks.delete(dom)
       reportLiveMedia(dom)
       registration?.destroy()
       copyControl?.destroy()

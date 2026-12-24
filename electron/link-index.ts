@@ -4,16 +4,24 @@ import type { TreeItem } from '../src/shared/api'
 import { isLibraryId, libraryDestination } from '../src/shared/note-link'
 import { pdfDestination } from '../src/shared/pdf-link'
 import { namesakeLabels } from '../src/shared/tree'
-import { destinationKey, LINK_PAGE_SIZE, type ChangedLinkPage, type DocumentLink, type IndexedLinkPage, type ReferenceCount,
-  type LinkIndexUpdate, type LinkQuery, type LinkResponse, type OrphanNote } from '../src/shared/link-occurrences'
+import { destinationKey, LINK_PAGE_SIZE, CARD_HEADING_LIMIT, type ChangedLinkPage, type DocumentLink, type IndexedLinkPage,
+  type LinkIndexUpdate, type LinkQuery, type LinkResponse, type OrphanNote, type PdfCard, type ReferenceCount } from '../src/shared/link-occurrences'
 
 interface Entry { stamp: string; page?: IndexedLinkPage | null }
 const byName = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
+function validCard(card: PdfCard) {
+  return card && isLibraryId(card.file) && isLibraryId(card.reading) &&
+    (card.pos === undefined || (Number.isSafeInteger(card.pos) && card.pos >= 0)) &&
+    (card.heading === undefined || (typeof card.heading === 'string' && card.heading.length <= CARD_HEADING_LIMIT))
+}
+
 function validPage(page: IndexedLinkPage) {
   return page && isLibraryId(page.id) && (page.revision === null || typeof page.revision === 'string') &&
     (page.anchors === undefined || (Array.isArray(page.anchors) && page.anchors.every(key => typeof key === 'string'))) &&
-    (page.pdfCards === undefined || (Array.isArray(page.pdfCards) && page.pdfCards.every(card =>
-      card && isLibraryId(card.file) && isLibraryId(card.reading)))) &&
+    (page.pdfCards === undefined || (Array.isArray(page.pdfCards) && page.pdfCards.every(validCard))) &&
+    (page.mediaCards === undefined || (Array.isArray(page.mediaCards) && page.mediaCards.every(card =>
+      validCard(card) && card.pos !== undefined && card.heading !== undefined &&
+      (card.kind === 'image' || card.kind === 'video' || card.kind === 'audio')))) &&
     Array.isArray(page.links) && page.links.every((link: DocumentLink) => link && Number.isSafeInteger(link.from) &&
       Number.isSafeInteger(link.to) && link.from >= 0 && link.to > link.from &&
       [link.href, link.label, link.before, link.after].every(value => typeof value === 'string'))
@@ -84,6 +92,7 @@ export class LibraryLinkIndex {
       (query.review !== undefined && typeof query.review !== 'boolean') ||
       (query.pdfId !== undefined && !isLibraryId(query.pdfId)) ||
       (query.pdfCards !== undefined && typeof query.pdfCards !== 'boolean') ||
+      (query.mediaCards !== undefined && typeof query.mediaCards !== 'boolean') ||
       (query.href !== undefined && typeof query.href !== 'string') ||
       (query.kind !== undefined && !['all', 'external', 'internal'].includes(query.kind)) ||
       (query.orphans !== undefined && typeof query.orphans !== 'boolean') ||
@@ -94,6 +103,7 @@ export class LibraryLinkIndex {
       throw Error(t('Consulta de links inválida.'))
     const result: LinkResponse = { total: 0, destinationCounts: {}, matches: 0, unreadable: 0, rows: [] }
     if (query.pdfCards) result.pdfCards = {}
+    if (query.mediaCards) result.mediaCards = {}
     // A single pass serves the whole trash. A link to an anchor belongs to the
     // group of its note, but keeps its original href for precise navigation.
     const groups = new Map<string, string>()
@@ -141,6 +151,7 @@ export class LibraryLinkIndex {
       }
       result.total += page.links.length
       if (result.pdfCards && page.pdfCards?.length) result.pdfCards[item.id] = page.pdfCards
+      if (result.mediaCards && page.mediaCards?.length) result.mediaCards[item.id] = page.mediaCards
       if (requested.size) this.countDestinations(page, requested)
       if (orphans) {
         // Always inspect every source, even a note that already has an incoming link.

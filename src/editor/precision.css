@@ -68,14 +68,38 @@
   font-weight: 650;
 }
 .precision-time { margin: 0 4px }
+.media-position {
+  display: block;
+  padding: 3px 8px;
+  font: 600 12px/1.5 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: var(--panel);
+  text-align: center;
+  user-select: none;
+  border-radius: 5px;
+}
+.media-position:empty { display: none }
+/* Reserve the bottom edge for the video card's height handle, even before hover. */
+.tiptap[contenteditable=true] figure:has(> .object-handles .resize-height) > .media-position {
+  padding-bottom: 11px;
+}
 .precision-frame { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--muted) }
 @media print {
-  .precision-controls, .precision-speed { display: none }
+  .precision-controls, .precision-speed, .media-position { display: none }
 }
 
 /* Keep the note's combined editing and media menu usable on smaller displays. */
 .precision-actions { display: contents }
 .popup:has(> .precision-actions) > .menu-item, .precision-actions .menu-item { padding-block: 6px }
+:is(.precision-actions, .youtube-size-menu) .menu-item[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+:is(.precision-actions, .youtube-size-menu) .menu-item[aria-pressed=true]::after {
+  content: '✓';
+  margin-inline-start: auto;
+}
 :is(.precision-actions, .youtube-size-menu) .menu-item[aria-keyshortcuts] kbd {
   flex: none;
   min-width: 21px;

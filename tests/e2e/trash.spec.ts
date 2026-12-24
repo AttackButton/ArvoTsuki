@@ -31,7 +31,7 @@ test('lixeira confirma várias notas, restaura no caderno original e pede confir
   await expect.poll(() => childNames(page, 'Projetos')).toEqual([])
   await expect(row('Projetos')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: 'Nenhuma nota neste caderno' })).toBeVisible()
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 2 itens', exact: true }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   const project = trash.getByRole('listitem', { name: 'ArcoVerde', exact: true })
   await expect(project).toBeVisible()
@@ -45,6 +45,7 @@ test('lixeira confirma várias notas, restaura no caderno original e pede confir
   await next.getByRole('button', { name: 'Restaurar', exact: true }).click()
   await restore.getByRole('button', { name: 'Confirmar restauração', exact: true }).click()
   await expect(next).toHaveCount(0)
+  await expect(page.locator('.library-trash-count')).toHaveText('1')
   expect(await childNames(page, 'Projetos')).toEqual(['Próxima versão'])
   expect(
     await page.evaluate(async (id) => (await window.desktop.readPage(id)).markdown, extra.id),
@@ -57,6 +58,8 @@ test('lixeira confirma várias notas, restaura no caderno original e pede confir
   await purge.getByRole('button', { name: 'Confirmar exclusão permanente', exact: true }).click()
   await expect(project).toHaveCount(0)
   await trash.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Lixeira · 0 itens', exact: true })).toBeVisible()
+  await expect(page.locator('.library-trash-count')).toBeHidden()
   await expect(page.getByRole('textbox', { name: 'Conteúdo da nota' })).toHaveText(
     'Rascunho que precisa ser recuperado',
   )
@@ -87,7 +90,7 @@ test('com a lixeira desativada, até uma única página exige confirmação de e
   await expect(row).toHaveCount(0)
   await expect(readFile(join(dataDir, 'pages', id + '.md'))).rejects.toMatchObject({ code: 'ENOENT' })
   await expect(readFile(join(dataDir, 'trash', id + '.md'))).rejects.toMatchObject({ code: 'ENOENT' })
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 0 itens', exact: true }).click()
   await expect(
     page
       .getByRole('dialog', { name: 'Lixeira', exact: true })
@@ -127,7 +130,7 @@ test('restaura notas com pai ausente em outro caderno ou em Recuperados e preser
   await trashViaContextMenu(page, 'Projetos')
   await dialog.getByRole('button', { name: 'Enviar para a lixeira', exact: true }).click()
   await expect(row('Projetos')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 6 itens', exact: true }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   const entry = (name: string) => trash.getByRole('listitem', { name, exact: true })
   const restore = page.getByRole('dialog', { name: 'Restaurar da lixeira', exact: true })
@@ -184,7 +187,7 @@ test('restaura apenas os itens marcados, com os descendentes do caderno e os des
     return { projects: projects.id, studies: studies.id, folder: folder.id, inner: inner.id,
       branch: branch.id, separate: separate.id, loose: loose.id, keep: keep.id }
   })
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: /^Lixeira · / }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   await expect(trash.getByRole('listitem')).toHaveCount(4)
   await trash.getByRole('checkbox', { name: 'Selecionar Orçamento', exact: true }).check()
@@ -219,7 +222,7 @@ test('excluir uma seleção e esvaziar a lixeira aguardam confirmação e preser
     await api.removeMany([project.id, draft.id, keep.id], true)
     return { report: report.id, draft: draft.id, keep: keep.id, active: active.id }
   })
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: /^Lixeira · / }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   await expect(trash.getByRole('listitem')).toHaveCount(3)
   const all = trash.getByRole('checkbox', { name: 'Selecionar todos', exact: true })
@@ -292,7 +295,7 @@ test('as confirmações da lixeira podem ser personalizadas por tipo de seleçã
   await trashViaContextMenu(page, 'Constitucional')
   await expect(row('Constitucional')).toHaveCount(0)
   await expect(dialog).toHaveCount(0)
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 4 itens', exact: true }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   for (const name of ['ArcoVerde', 'Planejamento', 'Constitucional']) {
     await expect(trash.getByRole('listitem', { name, exact: true })).toBeVisible()

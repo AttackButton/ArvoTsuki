@@ -56,6 +56,8 @@ Open **⋯** (**Time bookmarks**) beside the audio or video controls in the side
 
 The library stores these bookmarks and includes them in backups. The same YouTube video, Spotify episode, attachment, or direct link shares a bookmark list across notes. Links to **03:11** and **08:30** in one YouTube lecture share the list, for example. Each property keeps its own opening time set with **Bookmark time**.
 
+For local audio and video, the list belongs to the [independent copy](manual.md#shared-attachments-and-independent-copies) the property uses. When you create a copy from a card in a note, **Copy time bookmarks and playback progress** duplicates the list and saved position. Choose **Start blank** to begin with an empty list and no saved position. Existing copies keep the bookmarks they displayed before the update. Later edits affect only the copy in use.
+
 For audio, video, and YouTube, **⋯** also includes **Playback speed** and **Precision controls**. With a video focused, press `[` or `]` to pause and step by frame. Steps are approximate for YouTube and direct video links. Audio and video files support millisecond bookmarks. **Bookmark time** still stores the property’s starting position in whole seconds. Spotify provides its own controls.
 
 ## Create or link a reference note

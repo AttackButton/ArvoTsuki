@@ -37,11 +37,12 @@ export async function startupBackupNotice(
   library: Library,
   checkDrive: (() => Promise<BackupDriveRelation>) | null,
   now = Date.now(),
+  state = library.root,
 ): Promise<BackupNotice | null> {
-  const clock = await readClock(library.root, now)
+  const clock = await readClock(state, now)
   const prefs = await library.backupReminderPreferences()
   if (!clock || clock.configured !== !!checkDrive) {
-    await saveBackupNoticeClock(library.root, !!checkDrive, now)
+    await saveBackupNoticeClock(state, !!checkDrive, now)
     return !clock && library.newProfile && !checkDrive && prefs.backupSetupReminder ? 'intro' : null
   }
   if (checkDrive ? !prefs.backupDriveReminder : !prefs.backupSetupReminder) return null
@@ -52,10 +53,10 @@ export async function startupBackupNotice(
   const kind = checkDrive ? await checkDrive() : 'setup'
   if (kind === 'unknown') return null
   if (kind === 'different') {
-    await saveBackupNoticeClock(library.root, true, now)
+    await saveBackupNoticeClock(state, true, now)
     return null
   }
   // Ignoring the banner counts as postponing it. Never show it on every launch.
-  await saveBackupNoticeClock(library.root, !!checkDrive, now, clock.shownCount + 1)
+  await saveBackupNoticeClock(state, !!checkDrive, now, clock.shownCount + 1)
   return kind
 }

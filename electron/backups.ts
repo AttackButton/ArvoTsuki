@@ -1,6 +1,6 @@
 import { t } from '../src/i18n'
 import { createHash } from 'node:crypto'
-import { access, constants, lstat, readdir, readFile, realpath } from 'node:fs/promises'
+import { access, constants, lstat, mkdir, readdir, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { BackupStatus } from '../src/shared/api'
 import { atomicWrite, isSettingFile, type Library } from './storage'
@@ -157,9 +157,11 @@ export class Backups {
     private warn: (message: string) => void,
     private changed: (status: BackupStatus) => void = () => {},
     private savePlayback?: (signal: AbortSignal) => Promise<boolean>,
+    private local?: { config: string; state: string },
   ) {}
 
-  private get path() { return join(this.library.root, settingsFile) }
+  private get path() { return join(this.local?.config ?? this.library.root, settingsFile) }
+  private get noticeRoot() { return this.local?.state ?? this.library.root }
 
   async open() {
     try {
@@ -283,11 +285,12 @@ export class Backups {
     if (this.error || this.destinationError) return null
     const plan = this.plan
     try {
+      if (this.local) await mkdir(this.noticeRoot, { recursive: true, mode: 0o700 })
       const notice = await startupBackupNotice(this.library, plan && (async () => {
         await verifyDestination(plan.profile, plan)
         const relation = await compareBackupDrives(plan.profile, plan.folder)
         return this.plan === plan && !this.configuring ? relation : 'unknown'
-      }))
+      }), Date.now(), this.noticeRoot)
       return this.plan === plan && !this.error && !this.destinationError ? notice : null
     } catch {
       // An unavailable destination or reminder file must never block startup.
@@ -342,6 +345,7 @@ export class Backups {
           !(await lstat(join(completed, settingsFileName))).isFile())
         throw Error(t('A pasta de destino mudou. Verifique a unidade ou escolha a pasta novamente.'))
     } : undefined
+    if (this.local) await mkdir(this.local.config, { recursive: true, mode: 0o700 })
     await atomicWrite(this.path, JSON.stringify(saved) + '\n', verify)
     this.plan = plan
     this.recent = recent
@@ -374,12 +378,17 @@ export class Backups {
       this.error = null
       this.clearDestinationCheck()
       // Updating a reminder is optional even if the backup plan was saved.
-      await saveBackupNoticeClock(this.library.root, !!this.plan).catch(() => {})
+      await this.resetNotice().catch(() => {})
     } catch (error) {
       this.schedule(hour)
       throw error
     } finally { this.configuring = false }
     return choice === null ? this.publishStatus() : this.start(true)
+  }
+
+  private async resetNotice() {
+    if (this.local) await mkdir(this.noticeRoot, { recursive: true, mode: 0o700 })
+    await saveBackupNoticeClock(this.noticeRoot, !!this.plan)
   }
 
   start(manual = true) {

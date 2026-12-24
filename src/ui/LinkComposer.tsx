@@ -237,7 +237,7 @@ function Composer({ editor, page, items, prefs, form, fields, choices, typing, c
   useLayoutEffect(() => {
     if (!typing || creating) return
     const dom = editor.view.dom
-    const key = (e: KeyboardEvent) => events.current.keyboard(e)
+    const key = (e: KeyboardEvent) => { if (e.target === dom) events.current.keyboard(e) }
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) close()
     }

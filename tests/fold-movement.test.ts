@@ -32,14 +32,12 @@ function select(label: string, to = label) {
   const { doc, tr } = editor.state
   editor.view.dispatch(tr.setSelection(TextSelection.create(doc, at(label) + 2, at(to) + 2)))
 }
-const closed = () => hiddenHeadingSections(editor.state).map(({ node }) =>
-  node.type.name === 'listItem' ? node.firstChild!.textContent : node.textContent)
+const closed = () => hiddenHeadingSections(editor.state).map(({ node }) => node.textContent)
 const hidden = () => [...editor.view.dom.querySelectorAll('.heading-fold-hidden')].map(el => el.textContent).join('')
 const rows = () => editor.state.doc.content.content.map(node => node.textContent)
-const passage = ['Tema', 'Um', 'Dois'].map(s => '<p data-fold-group="c1a2cd97-2d7a-408b-9f0c-33d7b40f0451">' + s + '</p>').join('\n\n')
 
 it.each([false, true])('Alt+↓ e ↑ atravessam uma linha visível por vez com ramos aninhados, vizinha fechada %s', folded => {
-  open('Antes\n\n## Plano\n\nTexto\n\n### Sub\n\n- Raiz\n  - Folha\n\n## Outra\n\nCorpo\n\n## Fim',
+  open('Antes\n\n## Plano\n\nTexto\n\n### Sub\n\n- #### Raiz\n  - Folha\n\n## Outra\n\nCorpo\n\n## Fim',
     ['Raiz', 'Sub', 'Plano', ...(folded ? ['Outra'] : [])])
   select('Plano')
   const before = editor.state
@@ -171,8 +169,8 @@ it('uma seleção iniciada no texto anterior inclui a seção e atravessa uma li
   expect(editor.state.doc.eq(before.doc)).toBe(true)
 })
 
-it('troca o trecho inteiro e pula o corpo quando a seleção invertida vizinha atravessa o trecho', () => {
-  open('Antes\n\n' + passage + '\n\nMeio\n\nFim', ['Tema'])
+it('troca a seção inteira e pula o corpo quando a seleção invertida vizinha atravessa o título', () => {
+  open('Antes\n\n## Tema\n\nUm\n\nDois\n\n## Meio\n\nFim', ['Tema'])
   select('Tema')
   expect(runEditorAction(editor, 'moveLineUp')).toBe(true)
   expect(editor.state.doc.textContent).toBe('TemaUmDoisAntesMeioFim')
@@ -188,7 +186,7 @@ it('troca o trecho inteiro e pula o corpo quando a seleção invertida vizinha a
 })
 
 it.each(['Pai', 'Fim'])('troca título numerado com o irmão sem entrar no ramo recolhido, cursor em %s', label => {
-  open('7. ## Pai\n   - Filho\n     - Neto\n8. ## Fim', ['Filho', 'Pai'])
+  open('7. ## Pai\n   - ### Filho\n     - Neto\n8. ## Fim', ['Filho', 'Pai'])
   select(label)
   const before = editor.state.doc
   expect(runEditorAction(editor, label === 'Pai' ? 'moveLineDown' : 'moveLineUp')).toBe(true)
@@ -258,25 +256,34 @@ it.each([
   expect(closed()).toEqual(['Plano'])
 })
 
-it.each(['Pai', 'Irmão'])('troca também os parágrafos externos dos ramos, recolhido em %s', label => {
-  open('- Pai\n\n<p data-indent="1">Um</p>\n\n- Irmão\n\n<p data-indent="1">Dois</p>\n\nFim', [label])
+it.each(['Pai', 'Irmão'])('move uma linha visível por vez com parágrafos fora dos marcadores e %s fechado', label => {
+  open('- ## Pai\n\n<p data-indent="1">Um</p>\n\n- ## Irmão\n\n<p data-indent="1">Dois</p>\n\n## Fim', [label])
   select(label)
   const down = label === 'Pai'
   expect(runEditorAction(editor, down ? 'moveLineDown' : 'moveLineUp')).toBe(true)
+  expect(editor.state.doc.textContent).toBe(down ? 'IrmãoPaiUmDoisFim' : 'PaiIrmãoDoisUmFim')
+  expect(hidden()).toBe(down ? 'Um' : 'Dois')
+  expect(runEditorAction(editor, down ? 'moveLineDown' : 'moveLineUp')).toBe(true)
   expect(editor.state.doc.textContent).toBe('IrmãoDoisPaiUmFim')
   expect(hidden()).toBe(down ? 'Um' : 'Dois')
-  expect(runEditorAction(editor, down ? 'moveLineUp' : 'moveLineDown')).toBe(true)
+  for (let i = 0; i < 2; i++) expect(runEditorAction(editor, down ? 'moveLineUp' : 'moveLineDown')).toBe(true)
   expect(editor.state.doc.textContent).toBe('PaiUmIrmãoDoisFim')
   expect(hidden()).toBe(down ? 'Um' : 'Dois')
 })
 
-it('mantém com o irmão aberto o último subitem recolhido ao subir o ramo seguinte', () => {
-  open('- Pai\n  - Filho\n    - Neto\n- Outro\n  - Detalhe', ['Filho', 'Outro'])
+it('não separa um subtítulo do pai e permite mover a seção seguinte quando ambos estão fechados', () => {
+  open('- ## Pai\n  - ### Filho\n    - Neto\n- ## Outro\n  - Detalhe', ['Filho', 'Outro'])
   select('Outro')
+  const before = editor.state
+  expect(runEditorAction(editor, 'moveLineUp')).toBe(false)
+  expect(editor.state).toBe(before)
+  restoreHeadingFolds(editor.view, [at('Pai'), at('Filho'), at('Outro')])
   expect(runEditorAction(editor, 'moveLineUp')).toBe(true)
   expect(editor.state.doc.textContent).toBe('OutroDetalhePaiFilhoNeto')
+  expect(hidden()).toBe('DetalheFilhoNeto')
+  expect(closed()).toEqual(['Outro', 'Pai', 'Filho'])
+  restoreHeadingFolds(editor.view, [at('Outro'), at('Filho')])
   expect(hidden()).toBe('DetalheNeto')
-  expect(closed()).toEqual(['Outro', 'Filho'])
 })
 
 it('Ctrl+T duas vezes não permite ao título fechado capturar texto fora da citação', () => {
@@ -294,12 +301,17 @@ it('Ctrl+T duas vezes não permite ao título fechado capturar texto fora da cit
   expect(hidden()).toBe('Um')
 })
 
-it('não coloca texto recuado dentro de um ramo de lista fechado', () => {
-  open('<p data-indent="1">Livre</p>\n\n- Pai\n  - Filho', ['Pai'])
+it('não coloca texto recuado dentro de um título fechado com marcador', () => {
+  open('<p data-indent="1">Livre</p>\n\n- ## Pai\n  - Filho', ['Pai'])
   select('Livre')
   const before = editor.state
-  expect(runEditorAction(editor, 'moveLineDown')).toBe(false)
-  expect(editor.state).toBe(before)
+  expect(runEditorAction(editor, 'moveLineDown')).toBe(true)
+  expect(rows()).toEqual(['PaiFilho', 'Livre'])
+  expect(hidden()).toBe('Filho')
+  expect(editor.state.doc.lastChild!.attrs.indent).toBe(1)
+  expect(runEditorAction(editor, 'undo')).toBe(true)
+  expect(editor.state.doc.eq(before.doc)).toBe(true)
+  expect(readHeadingFolds(editor.state)).toEqual(readHeadingFolds(before))
 })
 
 it('mover a linha vizinha não acrescenta texto ao título fechado que ficou parado', () => {
@@ -310,8 +322,8 @@ it('mover a linha vizinha não acrescenta texto ao título fechado que ficou par
   expect(hidden()).toBe('Texto')
 })
 
-it('o arraste salta um trecho recolhido mesmo nas prévias longas e desfaz em um passo', () => {
-  open('Antes\n\n' + passage + '\n\nA\n\nB\n\nC\n\nFim', ['Tema'])
+it('o arraste salta uma seção recolhida mesmo nas prévias longas e desfaz em um passo', () => {
+  open('Antes\n\n## Tema\n\nUm\n\nDois\n\n## A\n\nB\n\nC\n\nFim', ['Tema'])
   select('Antes')
   const before = editor.state
   const planner = createDragMovement(editor, before.selection, true)
@@ -393,8 +405,8 @@ it('um título recuado atravessa um marcador aberto sem virar filho dele nem tra
   expect(editor.state.doc.nodeAt(at('A'))!.attrs.indent).toBe(3)
 })
 
-it('arrastar dois títulos sobre um terceiro preserva o recolhimento da lista interna ao desfazer', () => {
-  open('# A\n\na\n\n# B\n\nb\n\n# C\n\n- c\n  - cc\n\n# D\n\nd', ['c', 'A', 'B', 'C'])
+it('arrastar dois títulos sobre um terceiro preserva o subtítulo com marcador ao desfazer', () => {
+  open('# A\n\na\n\n# B\n\nb\n\n# C\n\n- ## c\n  - cc\n\n# D\n\nd', ['c', 'A', 'B', 'C'])
   const { tr, doc } = editor.state
   editor.view.dispatch(tr.setSelection(TextSelection.create(doc, at('A') + 1, at('B') + 2)))
   const before = editor.state

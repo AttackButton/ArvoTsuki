@@ -10,7 +10,7 @@ import { editorExtensions } from '../src/editor/schema'
 let editor: Editor
 afterEach(() => editor.destroy())
 
-it.each(['heading', 'listItem'])('revelar a seleção de %s conserva o estado do outro tipo desativado', active => {
+it('desativar os títulos revela o corpo, mantém a dobra salva e não habilita outros controles', () => {
   editor = new Editor({
     extensions: editorExtensions(),
     content: parseMarkdown('- Lista\n  - Primeiro\n\n# Plano\n\nSegundo'),
@@ -19,32 +19,26 @@ it.each(['heading', 'listItem'])('revelar a seleção de %s conserva o estado do
   const { doc } = view.state
   const select = (from: number, to = from) =>
     view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, from, to)))
-  for (const selector of ['.list-fold-toggle', '.heading-fold-toggle'])
-    view.dom.querySelector<HTMLButtonElement>(selector)!.click()
-
-  const sections = hiddenHeadingSections(view.state)
-  const enabled = sections.find(s => s.node.type.name === active)!
-  const inactive = sections.find(s => s.node.type.name !== active)!
-  const closed = readHeadingFolds(view.state)
-  setHeadingFoldingEnabled(view, {
-    showHeadingFoldControls: active === 'heading', showListFoldControls: active === 'listItem', foldControlsOnHover: true,
-  })
-  expect(hiddenHeadingSections(view.state)).toEqual([enabled])
-  select(inactive.caret)
+  view.dom.querySelector<HTMLButtonElement>('.heading-fold-toggle')!.click()
+  const [heading] = hiddenHeadingSections(view.state)
+  const options = { showHeadingFoldControls: false, foldControlsOnHover: true }
+  setHeadingFoldingEnabled(view, options)
+  expect(hiddenHeadingSections(view.state)).toEqual([])
+  expect(view.dom.querySelector('button[aria-expanded]')).toBeNull()
+  select(heading.caret)
   expect(revealBeforeDelete(view, false)).toBe(false)
-  const body = Selection.findFrom(doc.resolve(inactive.body), 1, true)!.head
+  const body = Selection.findFrom(doc.resolve(heading.body), 1, true)!.head
   revealHeadingPosition(view, body)
-  expect(readHeadingFolds(view.state)).toEqual(closed)
+  select(body)
+  expect(readHeadingFolds(view.state)).toEqual([heading.pos])
 
-  select(enabled.pos + (active === 'heading' ? 1 : 2), enabled.caret)
+  setHeadingFoldingEnabled(view, { ...options, showHeadingFoldControls: true })
+  expect(hiddenHeadingSections(view.state)).toEqual([heading])
+  expect(view.state.selection.head).toBe(heading.caret)
+  expect(view.dom.querySelectorAll('button[aria-expanded]')).toHaveLength(1)
+  select(heading.pos + 1, heading.caret)
   const paste = new Event('paste', { bubbles: true, cancelable: true })
   expect(view.dom.dispatchEvent(paste)).toBe(false)
   expect(view.state.doc).toBe(doc)
-  expect(hiddenHeadingSections(view.state)).toEqual([])
-  expect(readHeadingFolds(view.state)).toEqual([inactive.pos])
-
-  select(body)
-  setHeadingFoldingEnabled(view, true)
-  expect(hiddenHeadingSections(view.state)).toEqual([inactive])
-  expect(view.state.selection.head).toBe(inactive.caret)
+  expect(readHeadingFolds(view.state)).toEqual([])
 })

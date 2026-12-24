@@ -68,8 +68,9 @@ export function TypingMath({ editor, bindings, enabled, links, tags, insert }: P
       }
     }
     const key = (e: KeyboardEvent) => {
+      if (e.target !== dom) return
       input = false
-      if (e.defaultPrevented || e.target !== dom || e.isComposing || editor.view.composing ||
+      if (e.defaultPrevented || e.isComposing || editor.view.composing ||
           e.ctrlKey || e.altKey || e.metaKey || !editor.isEditable) return
       input = e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete'
       const q = active.current
@@ -110,7 +111,7 @@ export function TypingMath({ editor, bindings, enabled, links, tags, insert }: P
         editor.view.dispatch(state.tr.insertText(e.data).scrollIntoView())
       }
     }
-    const compose = () => requestAnimationFrame(refresh)
+    const compose = (e: CompositionEvent) => { if (e.target === dom) requestAnimationFrame(refresh) }
     const outside = (e: Event) => {
       if (active.current && e.target !== dom && !panel.current?.contains(e.target as Node)) dismiss()
     }

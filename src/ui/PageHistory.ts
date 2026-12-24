@@ -8,6 +8,14 @@ export class PageHistory {
   private index = 0
   private accessCount = 0
   private tabs = new Map<string, symbol>()
+  private restoredPrevious?: string
+
+  // Restore only the toggle. Back and Forward start in the new session.
+  restorePair(active: string | null, previous: string | null) {
+    if (!active || !previous || active === previous || this.visits[this.index]?.id !== active ||
+      !this.tabs.has(previous) || this.visits.length !== 1) return
+    this.restoredPrevious = previous
+  }
 
   snapshot() {
     const entries = this.visits.map(visit => visit.id)
@@ -22,7 +30,7 @@ export class PageHistory {
     })
     const pinned = [index, index - 1].filter(position => entries[position] !== undefined)
     const sorted = [...others.values()].sort((a, b) => this.visits[b].lastAccess - this.visits[a].lastAccess)
-    return { entries, index, recent: pinned.concat(sorted) }
+    return { entries, index, recent: pinned.concat(sorted), previousAccessId: this.destination('toggleRecentTab')?.id }
   }
 
   private previousAccess() {
@@ -38,6 +46,8 @@ export class PageHistory {
   }
 
   destination(request: number | HistoryCommand) {
+    if (request === 'toggleRecentTab' && this.restoredPrevious)
+      return { id: this.restoredPrevious, index: undefined, occupant: this.restoredPrevious }
     const index = typeof request === 'number' ? request : request === 'toggleRecentTab' ? this.previousAccess()
       : this.index + (request === 'navigateBack' ? -1 : 1)
     const visit = this.visits[index]
@@ -49,6 +59,7 @@ export class PageHistory {
   // Commit only after the editor has successfully changed. Background opens
   // never call this, so they neither add a visit nor discard forward history.
   visit(id: string | null, replaced?: string, index?: number) {
+    if (id !== this.visits[this.index]?.id) this.restoredPrevious = undefined
     if (id === null) {
       this.visits.length = Math.min(this.index + 1, this.visits.length)
       this.index = this.visits.length
@@ -76,10 +87,18 @@ export class PageHistory {
     // A page opened in the background has its own tab, even if an older
     // visit to that page refers to a tab that now holds another note.
     for (const id of open) if (!this.tabs.has(id)) this.tabs.set(id, Symbol())
+    if (this.restoredPrevious && !open.has(this.restoredPrevious)) {
+      this.restoredPrevious = undefined
+      return true
+    }
+    return false
   }
 
   removeMissing(pages: Set<string>) {
-    if (this.visits.every(visit => pages.has(visit.id))) return false
+    const lostPair = !!this.restoredPrevious && !pages.has(this.restoredPrevious)
+    if (lostPair) this.restoredPrevious = undefined
+    if (this.visits.every(visit => pages.has(visit.id))) return lostPair
+    this.restoredPrevious = undefined
     const kept: Visit[] = []
     let index: number | undefined
     for (const [i, visit] of this.visits.entries()) {

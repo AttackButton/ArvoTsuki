@@ -1,67 +1,12 @@
 import { Extension } from '@tiptap/core'
-import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history'
+import { isHistoryTransaction } from '@tiptap/pm/history'
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
-import { AllSelection, Plugin, TextSelection, type EditorState } from '@tiptap/pm/state'
+import { Plugin } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
-import type { EditorView } from '@tiptap/pm/view'
 import { isLibraryId } from '../shared/note-link'
-import { selectedLines } from './line-selection'
 
-// A group is local to consecutive siblings. Never bridge a heading, a list,
-// a table cell boundary, or a gap left by a disjoint selection.
-function target(state: EditorState) {
-  const { doc, selection } = state
-  if (!(selection instanceof TextSelection || selection instanceof AllSelection)) return null
-  const lines = [...selectedLines(state)].sort((a, b) => a - b)
-  if (!lines.length) return null
-  const start = doc.resolve(lines[0])
-  const parent = start.parent
-  if (parent.type.name === 'listItem' || parent.type.name === 'taskItem') return null
-  if (selection instanceof AllSelection && (parent !== doc || lines.length !== doc.childCount)) return null
-  const first = start.index()
-  let pos = start.pos
-  let group: string | null = null
-  for (let i = 0; i < lines.length; i++) {
-    const index = first + i
-    const node = parent.maybeChild(index)
-    if (lines[i] !== pos || node?.type.name !== 'paragraph') return null
-    const id = node.attrs.foldGroup
-    // A lone paragraph left after editing has no fold and can be regrouped.
-    const active = id && (parent.maybeChild(index - 1)?.attrs.foldGroup === id ||
-      parent.maybeChild(index + 1)?.attrs.foldGroup === id) ? id : null
-    if (i && group !== active) return null
-    group = active
-    pos += node.nodeSize
-  }
-  if (!group) return lines.length > 1 ? { action: 'create' as const, lines } : null
-
-  let left = first, right = first + lines.length
-  while (left > 0 && parent.child(left - 1).attrs.foldGroup === group) left--
-  while (parent.maybeChild(right)?.attrs.foldGroup === group) right++
-  const members: number[] = []
-  pos = start.posAtIndex(left)
-  for (let i = left; i < right; i++) {
-    members.push(pos)
-    pos += parent.child(i).nodeSize
-  }
-  return { action: 'remove' as const, lines: members }
-}
-
-export function paragraphFoldAction(state: EditorState) {
-  return target(state)?.action ?? null
-}
-
-export function applyParagraphFold(view: EditorView) {
-  if (!view.editable) return false
-  const range = target(view.state)
-  if (!range) return false
-  const id = range.action === 'create' ? crypto.randomUUID() : null
-  const tr = closeHistory(view.state.tr)
-  for (const pos of range.lines) tr.setNodeAttribute(pos, 'foldGroup', id)
-  view.dispatch(tr)
-  return true
-}
-
+// Older notes can still contain data-fold-group. Preserve their metadata
+// on edits and keep pasted copies independent, without hiding any text.
 export const ParagraphFolding = Extension.create({
   name: 'folioParagraphFolding',
   addGlobalAttributes: () => [{

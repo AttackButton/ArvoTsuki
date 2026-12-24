@@ -2,7 +2,7 @@
 
 [Português (Brasil)](markdown.pt-BR.md) · [User manual](manual.md) · [All guides](README.md)
 
-New internal links start with `folio-local://`. ArvoTsuki also accepts older `arvotsuki://` and `notarium://` links. The format retains `data-notarium` attributes and `notarium:` comments for compatibility with existing libraries. There is no batch conversion. Saving preserves the addresses of older note and notebook links. The editor generates tag links from UUIDs, so an older tag may acquire the new prefix when you save its note. Versions that predate `folio-local://` may be unable to open new links. See the [compatibility guide](branding.md).
+ArvoTsuki uses only `arvotsuki://` for internal links to notes, notebooks, headings, tables, tags, PDF citations and linked files. RC2 links starting with `folio-local://` won’t open. ArvoTsuki leaves those addresses unchanged when [restoring a backup](your-files.md#before-you-open-rc3). The `data-notarium` and `data-notarium-*` attributes and `notarium:` comments are part of the document format. See [Branding and application identity](branding.md).
 
 Each note occupies one UTF-8 Markdown file at `pages/<id>.md`. Opening the note parses the file into a ProseMirror document in memory. On save, ArvoTsuki writes Markdown in memory, parses it back and compares the two trees. If content, marks or hierarchy still differ after a second attempt using a restricted set of HTML elements and attributes, the save fails and the previous file remains available.
 
@@ -30,8 +30,8 @@ Horizontal scrolling for deeply nested branches affects only the screen. It leav
 | Explicit numbering format | An HTML list with the supported `data-list-format` attribute. |
 | Numbering sequence or glyph chosen for one line | `data-marker-style` on the `li`, as in `<li data-marker-style="lower-roman"><p>Topic</p></li>`. |
 | Blockquote, horizontal rule, code block | A quote starting with `>`, a thematic break or a code fence with an optional language. |
-| Link | A Markdown link to an HTTP, HTTPS or mailto address, or to another library note at `folio-local://note/<uuid>`. |
-| Inline tag | `[#Studies/Law](folio-local://tag/<uuid>)` or the HTML form `<span data-notarium-tag="<uuid>">#Studies/Law</span>`. |
+| Link | A Markdown link to an HTTP, HTTPS or mailto address, or to another library note at `arvotsuki://note/<uuid>`. |
+| Inline tag | `[#Studies/Law](arvotsuki://tag/<uuid>)` or the HTML form `<span data-notarium-tag="<uuid>">#Studies/Law</span>`. |
 | Inline formula | `$x^2 + y^2$` |
 | Display formula | `$$` on separate lines before and after the TeX. The parser also accepts `$$y=x^2$$` on a line of its own. |
 | Embedded website | `<figure data-notarium="website"><a href="https://example.org/">Example</a></figure>`. The note stores the HTTP or HTTPS address and link label. In each new app session the card waits for a click before loading the site. Navigation and full-screen mode preserve the original address. |
@@ -41,9 +41,9 @@ Horizontal scrolling for deeply nested branches affects only the screen. It leav
 | Direct image link | `![Map](https://example.org/map.png)`. The note retains the address for PNG, JPEG, GIF and WebP images. |
 | Audio or video | `<figure data-notarium="media"><a href="../assets/<uuid>.mp3">Interview.mp3</a></figure>`. A direct HTTP or HTTPS URL also works. Looping defaults to on for each card. Turning it off saves `data-loop="false"` on the `figure`. |
 | PDF, Markdown or TXT document | `<figure data-notarium="document"><a href="../assets/<uuid>.pdf">Handout.pdf</a></figure>`. Direct HTTP and HTTPS links and files ending in `.md`, `.markdown` or `.txt` also work. The note stores the name and reference. Opening or collapsing the preview leaves saved Markdown intact. |
-| [PDF citation](#pdf-citations) | A Markdown link to `folio-local://pdf/…` identifies the document copy, annotation and citation format. |
-| [Aseprite or LDtk project](manual.md#aseprite-and-ldtk-projects) | `<figure data-notarium="document"><a href="../assets/<uuid>.aseprite">Planet.aseprite</a></figure>` for a copy or `<figure data-notarium="document"><a href="folio-local://project/<uuid>.ldtk">Worlds.ldtk</a></figure>` for a link. Both accept `.aseprite`, `.ase` and `.ldtk`. Resolving an external address requires the original library record. The preview and absolute path stay out of Markdown. |
-| [Other files and links](manual.md#files-and-attachments) | For a copy without a built-in viewer, use `<figure data-notarium="document"><a href="../assets/<uuid>.psd">Cover.psd</a></figure>`. External file links use `folio-local://project/<uuid>.<ext>`, including PDFs, images, audio and video. Only the library that knows this ID can resolve the path. Removing an extension association keeps existing cards readable. |
+| [PDF citation](#pdf-citations) | A Markdown link to `arvotsuki://pdf/…` identifies the document copy, annotation and citation format. |
+| [Aseprite or LDtk project](manual.md#aseprite-and-ldtk-projects) | `<figure data-notarium="document"><a href="../assets/<uuid>.aseprite">Planet.aseprite</a></figure>` for a copy or `<figure data-notarium="document"><a href="arvotsuki://project/<uuid>.ldtk">Worlds.ldtk</a></figure>` for a link. Both accept `.aseprite`, `.ase` and `.ldtk`. Resolving an external address requires the original library record. The preview and absolute path stay out of Markdown. |
+| [Other files and links](manual.md#files-and-attachments) | For a copy without a built-in viewer, use `<figure data-notarium="document"><a href="../assets/<uuid>.psd">Cover.psd</a></figure>`. External file links use `arvotsuki://project/<uuid>.<ext>`, including PDFs, images, audio and video. Only the library that knows this ID can resolve the path. Removing an extension association keeps existing cards readable. |
 | Half-width website or PDF | `data-half-size="true"` on the `figure` halves both preview dimensions for that card. The setting survives collapsing the preview and saving a PDF copy. Restoring normal size removes the attribute. |
 | Website or PDF viewport | The `figure` can store `data-width="480"` or `data-width-percent="75"` with or without `data-height="320"`. Height alone also works. Explicit dimensions override half width. |
 | Media display in a note | **Display in note…** saves `data-playback-mode="auto"`, `"click"` or `"file"` on an audio or video `figure` or on the `img` of an image with display controls. **Use app preferences** removes the attribute. Two occurrences of the same file can use different settings. |
@@ -55,14 +55,14 @@ Horizontal scrolling for deeply nested branches affects only the screen. It leav
 | Highlight color | `<mark style="background-color:#ffe082">text</mark>` |
 | Font, size and color | `<span style="font-family:Georgia;font-size:18pt;color:#664422">text</span>` |
 | Indentation and alignment | `<p data-indent="2" style="text-align:center">text</p>` and equivalent heading attributes. |
-| Collapsible passage | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Topic</p>` and the consecutive paragraphs with the same UUID, even without indentation. |
+| Paragraph group from an older version | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Topic</p>`. Consecutive paragraphs can share the same UUID. |
 | Indented list item without a preceding sibling | `<li data-item-indent="1"><p>Text</p></li>` inside a supported HTML list. |
 | Indenting only the first line of an item with descendants | `<li data-line-indent="1"><p>Topic</p><ul><li><p>Detail</p></li></ul></li>` inside a supported HTML list. |
 | Explicit empty paragraph | `<p></p>` |
 
-When you collapse a passage, its first paragraph stays visible. The file retains the text and formatting of every paragraph in the group. The library remembers which passages are closed. Other readers can display the full text even if they ignore `data-fold-group`.
+ArvoTsuki still reads and saves valid `data-fold-group` attributes on paragraphs. The group stays visible in full unless it belongs to a [collapsed heading section](manual.md#headings-and-lists).
 
-For headings, the library records each collapsed heading's position for that revision of the note and, when needed, the end of its hidden content. Text added between closed sections stays visible when you reopen the note. Markdown preserves explicit blank paragraphs and all text in reading order.
+The library records each collapsed heading’s position for that revision of the note and, when needed, the end of its hidden content. Text added between closed sections stays visible when you reopen the note. Markdown preserves explicit blank paragraphs and all text in reading order.
 
 Font names and sizes match the toolbar options. Text colors accept hexadecimal RGB. Highlights use the ten toolbar colors and seven soft OCR shades in the [allowed colors](../src/shared/highlights.ts). OCR uses the same `mark` element for paragraphs and cell text. **Remove highlight** keeps cell backgrounds and other formatting. Alignment can be `left`, `center`, `right` or `justify`. The `data-indent` attribute stores an integer number of visual steps. Other Markdown readers need explicit support to display this indentation.
 
@@ -148,15 +148,15 @@ Website cards retain a plain text link for other readers. In-note search finds t
 
 Markdown excludes visited content, browsing history and `iframe` elements. The parser accepts a single HTTP or HTTPS link without credentials inside the `figure`. Unsupported structures remain available as recoverable Markdown source.
 
-An internal link looks like `[Level plan](folio-local://note/0edba6a3-d4bf-499e-8791-000000000008)`. The UUID identifies the note in the library. Renaming or moving the target preserves the link and its label. If the target goes to Trash, restoring that note makes the link work again.
+An internal link looks like `[Level plan](arvotsuki://note/0edba6a3-d4bf-499e-8791-000000000008)`. The UUID identifies the note in the library. Renaming or moving the target preserves the link and its label. If the target goes to Trash, restoring that note makes the link work again.
 
-A notebook address takes the form `folio-local://notebook/<uuid>`. A heading link uses `folio-local://note/<note-uuid>#heading-<heading-uuid>`. The first link to a heading gives it an ID in the document, as in `<h2 data-heading-id="0edba6a3-d4bf-499e-8791-000000000009">Outline</h2>`. Ordinary headings keep standard Markdown syntax. Renaming, reordering or cutting and moving a section within the same note preserves its ID. A copied section gets a new one.
+A notebook address takes the form `arvotsuki://notebook/<uuid>`. A heading link uses `arvotsuki://note/<note-uuid>#heading-<heading-uuid>`. The first link to a heading gives it an ID in the document, as in `<h2 data-heading-id="0edba6a3-d4bf-499e-8791-000000000009">Outline</h2>`. Ordinary headings keep standard Markdown syntax. Renaming, reordering or cutting and moving a section within the same note preserves its ID. A copied section gets a new one.
 
-A table link uses `folio-local://note/<note-uuid>#table-<table-uuid>`. The target note stores the UUID in `<table data-table-id="0edba6a3-d4bf-499e-8791-000000000010">`. The table switches to HTML to preserve the address. A link inside another cell can point back to the original table.
+A table link uses `arvotsuki://note/<note-uuid>#table-<table-uuid>`. The target note stores the UUID in `<table data-table-id="0edba6a3-d4bf-499e-8791-000000000010">`. The table switches to HTML to preserve the address. A link inside another cell can point back to the original table.
 
 Choosing a suggestion after `[[` inserts a Markdown link with text and a target. An alias becomes the label of that occurrence. Alternative names for target searches live in library metadata. The editor draws the count and external glyph outside the document.
 
-Closing `[[Name]]` without a matching target creates an ordinary link to `folio-local://note/<uuid>`. The library [reserves the UUID](storage.md#pending-links) until you create the note. Pending links have a dashed underline and a button showing separated chain links. An unavailable note gets a wavy underline and a slashed link icon. Creating a reserved note, deleting a target or restoring one from Trash leaves the source notes’ Markdown and revisions intact.
+Closing `[[Name]]` without a matching target creates an ordinary link to `arvotsuki://note/<uuid>`. The library [reserves the UUID](storage.md#pending-links) until you create the note. Pending links have a dashed underline and a button showing separated chain links. An unavailable note gets a wavy underline and a slashed link icon. Creating a reserved note, deleting a target or restoring one from Trash leaves the source notes’ Markdown and revisions intact.
 
 When you [repair a link](storage.md#recovering-links-and-renaming-notes) by choosing another note or creating a replacement, the editor changes the address and preserves the label and formatting. **Also update…** includes other occurrences of the same address. If the old link pointed to a heading or table, the new address opens the chosen note without the previous anchor.
 
@@ -164,19 +164,21 @@ When you [repair a link](storage.md#recovering-links-and-renaming-notes) by choo
 
 A conversation copied as HTML may include labeled links and clickable images. ArvoTsuki keeps each destination and saves the image as a local attachment if the clipboard supplies its data or a reachable image address. Pasting a reply as Markdown preserves the label and address for both `[Manual](https://example.org/guide)` and references such as `[Manual][1]` with a matching definition.
 
-Images supplied as files go into `assets`. Pasting, dragging or selecting multiple files with **Insert image** preserves image order. GIF and WebP files retain their original bytes and work offline. To move attachments with Markdown, keep `assets` beside `pages`.
+Images copied to the library go into `assets`. Pasting, dragging or selecting multiple files with **Insert image** preserves image order. GIF and WebP files retain their original bytes and work offline. To move attachments with Markdown, keep `assets` beside `pages`.
 
 To insert images, audio and video together, right-click the insertion point or press **Shift+F10**, then choose **Insert files…**. All formats start checked. Uncheck the ones you want to hide and click **Choose files…** to select one or more files. The JPEG filter includes `.jpg` and `.jpeg`. Extensions registered in Preferences also appear. To include a new format, use **Other files…**.
+
+[**Insert files…**](manual.md#insert-files-in-a-note) defaults to copying files. If you choose **Link to original**, Markdown stores the filename and a reference with an ID and extension. The local path stays in the library catalog. The library backup includes only the link.
 
 For MP4, MKV or WebM video and MP3 or M4A audio, paste the files, drag them into the note or use **More formatting → Insert audio or video…**. The note records the name and relative path of each local copy. Pasting a direct address with one of these extensions preserves the URL, including query parameters. Each item gets its own card. Under **Tools → Preferences → Audio and video files**, choose click-to-play, autoplay or display as a file or link.
 
 In **Audio and video files**, **Show thumbnails of attached videos** defaults to on. MP4, WebM and MKV cards display a video frame when they come into view. Click the thumbnail to start playback. **Load thumbnails for linked videos** fetches a frame from the site and defaults to off. **Show as file** and **Show as link** display the item’s name.
 
-Under **Tools → Preferences → Images and videos**, choose how to show attached GIFs and WebPs. Animations play on opening the note by default. You can also show a thumbnail with a play button or list the filename.
+Under **Tools → Preferences → Images, videos, and audio**, choose how to show attached GIFs and WebPs. Animations play on opening the note by default. You can also show a thumbnail with a play button or list the filename.
 
 Pasting or dragging an HTTP or HTTPS address for a PNG, JPEG, GIF or WebP stores that address. The format can appear at the end of the path (`.png`, `.jpg`, `.jpeg`, `.gif` or `.webp`) or in the `format` query parameter. This also covers `.gifv` images on `media.tumblr.com` and its subdomains. **Direct image links** defaults to **Load on click**. Use **Show image** for PNG and JPEG or **Play** for GIF and WebP. You can also load automatically or show only the link.
 
-Under **Tools → Preferences → Images and videos**, turn on **Show selected image information** for the original format and pixel dimensions. This option starts off. The information appears only while an image is selected and stays out of Markdown, even after resizing.
+Under **Tools → Preferences → Images, videos, and audio**, turn on **Show selected image information** for the original format and pixel dimensions. This option starts off. The information appears only while an image is selected and stays out of Markdown, even after resizing.
 
 To use an image offline, choose **Save a copy in the note** on its card or enter its address under **More formatting → Image from URL…**. The option to include the source adds an editable link below the inserted image.
 
@@ -200,27 +202,39 @@ Markdown stores the title, thumbnail and video address as shown in the table abo
 
 **Edit title…** updates the thumbnail’s alternate text, including the `alt` attribute on HTML cards. **Get title from YouTube** uses the video ID, including for Shorts links, and fills in the field for review. Saving makes that card’s title searchable offline. Other cards for the same video keep their own titles.
 
-When you insert a link without a title, automatic lookup uses the same field. You can turn it off under **Images and videos**. Opening a note preserves the saved captions, including “YouTube video”. Use **Tools → Get YouTube titles…** to review updates to those captions. Long titles appear with an ellipsis on screen. The Markdown keeps the full name.
+When you insert a link without a title, automatic lookup uses the same field. You can turn it off under **Images, videos, and audio**. Opening a note preserves the saved captions, including “YouTube video”. Use **Tools → Get YouTube titles…** to review updates to those captions. Long titles appear with an ellipsis on screen. The Markdown keeps the full name.
 
 When you paste or insert a link with `t=191`, `t=191s`, `t=3m11s`, `start=191` or `#t=191`, the card stores **3:11** in the destination address as `&t=191s`. The same rule applies to links inside resized cards, with `&amp;` in HTML. Copying the card preserves the original start time. Watching leaves the link unchanged. The profile tracks resume positions by note, video, start time and order among identical cards. Once playback ends, the next play uses the link’s start time again.
 
 **Edit start time…** changes the time in the card address. Zero removes the time parameter. **Resume where I left off** defaults to on, including in older notes. Turning it off saves `data-resume="false"` and always starts at the link time without reading or updating local progress. **Always from the beginning** sets the start time to zero and turns off resuming. Copying the card carries both choices. Copying just the link retains only the start time.
 
-The [speed and frame controls](manual.md#playback-speed-and-frame-stepping) affect playback. Opening the bar, changing speed or stepping through frames of an attachment leaves the document untouched. Per-item speed preferences and bookmarks with millisecond precision travel with library backups.
+The [speed and frame controls](manual.md#playback-speed-and-frame-stepping) affect playback. Opening the bar, showing the current position, changing speed, or stepping through frames of an attachment leaves the document untouched. Library backups include per-item speed preferences, bookmarks with millisecond precision, and [bookmarks by frame number](manual.md#bookmark-a-gif-or-webp-frame) for animated GIFs and WebPs.
 
-**Bookmarks for this media** are stored in the library database and included in backups. Adding, editing or deleting a bookmark preserves the note’s Markdown. ArvoTsuki groups bookmarks by YouTube video, Spotify episode, library file or direct file URL without its time fragment. Two cards for the same video can start at different times and share the list. Exporting just Markdown retains the card’s start time and omits the bookmarks.
+**Bookmarks for this media** are stored in the library database and included in backups. Adding, editing or deleting a bookmark preserves the note’s Markdown. For local audio, video, and animation, the `data-document-id` attribute identifies each [independent copy’s](manual.md#shared-attachments-and-independent-copies) bookmark list. Without that attribute, an attachment uses the original file’s list. ArvoTsuki groups web bookmarks by YouTube video, Spotify episode, or direct file URL without its time fragment. Two cards for the same YouTube video can start at different times and share the list. Exporting just Markdown retains the card’s start time and omits the bookmarks.
 
 A thumbnail on its own line can identify a video through the link around the image or the ID in an official thumbnail URL such as `https://i.ytimg.com/vi/VIDEO_ID/hqdefault.jpg`. With **Show a thumbnail when pasting YouTube links** on, it becomes a card. With the option off, a linked image keeps both the image and destination, and a video address pasted alone becomes a text link.
+
+## Markdown files in cards
+
+When you [edit a Markdown file](manual.md#edit-a-markdown-file), the text stays in the file. The note stores a reference. Saving a library copy updates only the edited card’s address. For a linked file, the address stays the same. **Convert to note** creates an independent document from the current text.
+
+A link to a heading in the same file uses a fragment such as `[Résumé](#résumé)`. Right-click the heading and choose **Copy section link** to get the correct fragment, including accents and a numeric suffix for repeated headings. In the card, click the link to follow it in reading mode or **Ctrl+click** while editing. The return arrow beside the heading stays out of the file.
+
+The card and **Visual** mode in the **Edit** window preserve front matter and the syntax of untouched blocks. Content the editor cannot safely represent appears as source text. For simple edits, the editor tries to replace just the changed text and preserve the surrounding markup. For example, checking a task can change just `[ ]` to `[x]` while leaving the other list items intact.
+
+When you move list items with **Alt+↑** or **Alt+↓** in the visual editor, numbers stay in their original positions. For example, a list written with `3)`, `4)` and `5)` keeps those numbers in that order. Formatting and nested items move with the text. Inside a code block, lines stay within the fences.
+
+For larger edits, the editor may standardize spacing and delimiters or use HTML for a highlight or an empty paragraph. Before saving, it reads back the generated Markdown and checks that its structure matches the edit. If conversion fails, undo the change. For precise control over syntax, open **Edit** and change the text in **Source** or **Side by side**.
 
 ## PDF citations
 
 A citation from an attached PDF is a Markdown link. Even when the label shows just a page number, the annotation UUID distinguishes two passages on that page.
 
 ```markdown
-[P. 12](folio-local://pdf/0edba6a3-d4bf-499e-8791-000000000001/0edba6a3-d4bf-499e-8791-000000000002/0edba6a3-d4bf-499e-8791-000000000003/0edba6a3-d4bf-499e-8791-000000000001/0edba6a3-d4bf-499e-8791-000000000004/12/page/ffe596 "Handout · P. 12 · Definition")
+[P. 12](arvotsuki://pdf/0edba6a3-d4bf-499e-8791-000000000001/0edba6a3-d4bf-499e-8791-000000000002/0edba6a3-d4bf-499e-8791-000000000003/0edba6a3-d4bf-499e-8791-000000000001/0edba6a3-d4bf-499e-8791-000000000004/12/page/ffe596 "Handout · P. 12 · Definition")
 ```
 
-The address follows the pattern `folio-local://pdf/<document>/<annotation>/<source-note>/<file>/<occurrence>/<page>/<format>/<color>`. The first five fields are UUIDs. The original document’s UUID matches that of the file in `assets/`. An independent copy has its own document UUID. Sending citations assigns an occurrence UUID to each new citation. Pasting the same link several times can repeat that ID.
+The address follows the pattern `arvotsuki://pdf/<document>/<annotation>/<source-note>/<file>/<occurrence>/<page>/<format>/<color>`. The first five fields are UUIDs. The original document’s UUID matches that of the file in `assets/`. An independent copy has its own document UUID. Sending citations assigns an occurrence UUID to each new citation. Pasting the same link several times can repeat that ID.
 
 The source note is the first place the reader checks. The reader matches the file, its reading state and the annotation against cards and file properties in active notes. Moving a card preserves the citation address. If several notes still contain that copy and the source note no longer does, the reader asks which note to open. A file property without a matching card opens in a separate reader.
 

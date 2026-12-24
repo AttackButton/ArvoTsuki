@@ -33,6 +33,28 @@ dialog:has(.media-bookmarks) {
   font-variant-numeric: tabular-nums;
   min-width: 5ch;
 }
+.media-bookmark-seek small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.bookmark-unit, .bookmark-unit label, .bookmark-frame-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bookmark-unit label {
+  margin: 0;
+  cursor: pointer;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.bookmark-unit input { margin: 0; accent-color: var(--accent) }
+.bookmark-unit label:has(:checked) { color: var(--accent); background: var(--accent-soft) }
+.bookmark-frame-field input { flex: 1 }
+.bookmark-frame-field span { font-variant-numeric: tabular-nums }
 .media-bookmark-seek span {
   flex: 1 1 9em;
 }

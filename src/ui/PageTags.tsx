@@ -40,6 +40,7 @@ export function PageTags({ tags, pageId, show, counts, tagStyle, assign, editor,
   const open = (id: string) => show({ type: 'tagNotes', id })
   function context(e: MouseEvent, id?: string) {
     e.preventDefault()
+    if (!readOnly && !editor.isEditable) return
     const rect = e.currentTarget.getBoundingClientRect()
     setMenu({ at: { x: e.clientX || rect.left, y: e.clientY || rect.bottom }, id })
   }
@@ -76,7 +77,9 @@ export function PageTags({ tags, pageId, show, counts, tagStyle, assign, editor,
     view.dispatch(closeHistory(state.tr).delete(pos, pos + 1).scrollIntoView())
     view.focus()
   }
-  const add = () => show({ type: 'tagEntry', pageId })
+  const add = () => {
+    if (editor.isEditable) show({ type: 'tagEntry', pageId })
+  }
   const label = readOnly ? t('Ver tags da nota') : t('Adicionar tag')
   const hint = label + (!readOnly && shortcut ? ' · ' + shortcut : '')
   if (!attached.length && (!launcher || readOnly)) return null

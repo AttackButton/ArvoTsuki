@@ -65,17 +65,20 @@ export interface DialogValues {
     | 'versionHistoryEnabled' | 'versionIntervalMinutes' | 'versionRetentionDays' | 'versionStorageMB'
     | 'backupSetupReminder' | 'backupSetupMonths' | 'backupDriveReminder' | 'backupDriveMonths'
     | 'highlightCurrentPage' | 'showCurrentPageIcon' | 'treeIconStyle' | 'showPageOutline' | 'showHeadingFoldControls'
-    | 'showListFoldControls' | 'foldControlsOnHover'
+    | 'foldControlsOnHover'
     | 'autoHideLibraryScrollbars' | 'autoHideHorizontalScrollbars'
     | 'showPagePath' | 'markdownTyping' | 'markdownTrimSpaces'
     | 'openLinksOnClick' | 'autoLinkWebUrls' | 'confirmExternalLinks' | 'includeImageSourceLink' | 'pasteYoutubeCards' | 'fetchYoutubeTitleOnInsert'
     | 'includeYoutubeSourceLink' | 'resumeYoutubeOnReturn' | 'rememberMediaSpeed' | 'mediaFrameKeys' | 'mediaFrameWheel'
-    | 'linkSuggestionsExplicit' | 'linkSuggestionsProse' | 'reviewLinksOnRename' | 'showLinkCounts' | 'showTagCounts' | 'typedTags' | 'tagStyle' | 'linkCountMode' | 'linkColors' | 'linkNoteFolder'
+    | 'linkSuggestionsExplicit' | 'linkSuggestionsProse' | 'reviewLinksOnRename' | 'showLinkCounts' | 'showTagCounts' | 'typedTags' | 'tagStyle' | 'linkCountMode' | 'linkColors'
+    | 'linkNoteFolder' | 'confirmPendingNoteCreation'
     | 'localAnimationMode' | 'webAnimationMode' | 'localMediaMode' | 'webMediaMode'
     | 'keepPdfOpen' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'
     | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'showOpenMediaInDefaultApp' | 'showSelectedImageInfo'
+    | 'showImageOccurrences' | 'showVideoOccurrences' | 'showAudioOccurrences'
     | 'previewPdf' | 'previewMarkdown' | 'previewText' | 'pasteWebsiteCards' | 'pastePdfCards'
-    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand' | 'pdfSelectionLinks'
+    | 'markdownAutoEdit' | 'markdownAutoSaveLinked'
+    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand' | 'pdfSelectionLinks' | 'showPdfOccurrences'
     | 'previewAseprite' | 'fileAssociations' | 'storageIndicators'
     | 'enableConversationImport' | 'downloadConversationImages' | keyof OcrOptions
     | 'lineHeight' | 'pageWidth' | 'pageWidthMode' | 'rememberReadingPosition' | 'restoreTabsOnStartup' | 'showTabCount' | 'tabCountMode'
@@ -400,7 +403,6 @@ function WorkspaceFields({
   const [treeIconStyle, setTreeIconStyle] = useState(prefs.treeIconStyle)
   const [showPageOutline, setShowPageOutline] = useState(prefs.showPageOutline)
   const [showHeadingFoldControls, setShowHeadingFoldControls] = useState(prefs.showHeadingFoldControls)
-  const [showListFoldControls, setShowListFoldControls] = useState(prefs.showListFoldControls)
   const [foldControlsOnHover, setFoldControlsOnHover] = useState(prefs.foldControlsOnHover)
   const [showTableExpandButtons, setShowTableExpandButtons] = useState(prefs.showTableExpandButtons)
   const [confirmTableDeletion, setConfirmTableDeletion] = useState(prefs.confirmTableDeletion)
@@ -414,6 +416,7 @@ function WorkspaceFields({
   const [openLinksOnClick, setOpenLinksOnClick] = useState(prefs.openLinksOnClick)
   const [autoLinkWebUrls, setAutoLinkWebUrls] = useState(prefs.autoLinkWebUrls)
   const [linkNoteFolder, setLinkNoteFolder] = useState(prefs.linkNoteFolder)
+  const [confirmPendingNoteCreation, setConfirmPendingNoteCreation] = useState(prefs.confirmPendingNoteCreation)
   const linkFolders = useMemo(() => {
     if (form.type !== 'preferences') return []
     const nodes = new Map(items.map(item => [item.id, item]))
@@ -434,6 +437,11 @@ function WorkspaceFields({
   const [linkColors, setLinkColors] = useState(prefs.linkColors)
   const [includeImageSourceLink, setImageSourceLink] = useState(prefs.includeImageSourceLink)
   const [showSelectedImageInfo, setShowSelectedImageInfo] = useState(prefs.showSelectedImageInfo)
+  const [mediaOccurrences, setMediaOccurrences] = useState({
+    showImageOccurrences: prefs.showImageOccurrences !== false,
+    showVideoOccurrences: prefs.showVideoOccurrences !== false,
+    showAudioOccurrences: prefs.showAudioOccurrences !== false,
+  })
   const [localAnimationMode, setLocalAnimationMode] = useState(prefs.localAnimationMode)
   const [webAnimationMode, setWebAnimationMode] = useState(prefs.webAnimationMode)
   const [localMediaMode, setLocalMediaMode] = useState(prefs.localMediaMode)
@@ -443,8 +451,10 @@ function WorkspaceFields({
   const [showOpenMediaInDefaultApp, setShowOpenMediaInDefaultApp] = useState(prefs.showOpenMediaInDefaultApp)
   const [documentPreviews, setDocumentPreviews] = useState({
     previewPdf: prefs.previewPdf, previewMarkdown: prefs.previewMarkdown, previewText: prefs.previewText,
+    markdownAutoEdit: prefs.markdownAutoEdit, markdownAutoSaveLinked: prefs.markdownAutoSaveLinked,
     pdfColors: prefs.pdfColors, pdfConfirmDelete: prefs.pdfConfirmDelete, pdfResume: prefs.pdfResume, pdfExpand: prefs.pdfExpand,
     pdfSelectionLinks: prefs.pdfSelectionLinks,
+    showPdfOccurrences: prefs.showPdfOccurrences !== false,
     previewAseprite: prefs.previewAseprite,
   })
   const [fileAssociations, setFileAssociations] = useState(prefs.fileAssociations)
@@ -529,7 +539,6 @@ function WorkspaceFields({
       treeIconStyle,
       showPageOutline,
       showHeadingFoldControls,
-      showListFoldControls,
       foldControlsOnHover,
       showTableExpandButtons,
       enableFootnotes,
@@ -539,6 +548,7 @@ function WorkspaceFields({
       openLinksOnClick,
       autoLinkWebUrls,
       linkNoteFolder,
+      confirmPendingNoteCreation,
       confirmExternalLinks,
       linkSuggestionsExplicit,
       linkSuggestionsProse,
@@ -551,6 +561,7 @@ function WorkspaceFields({
       linkColors,
       includeImageSourceLink,
       showSelectedImageInfo,
+      ...mediaOccurrences,
       localAnimationMode,
       webAnimationMode,
       localMediaMode,
@@ -683,13 +694,8 @@ function WorkspaceFields({
                   onChange={event => setShowHeadingFoldControls(event.target.checked)} />
                 {fields.showHeadingFoldControls.label}
               </label>
-              <label className="pref-check" data-preference-keywords={fields.showListFoldControls.keywords}>
-                <input type="checkbox" checked={showListFoldControls} aria-describedby="heading-fold-hint"
-                  onChange={event => setShowListFoldControls(event.target.checked)} />
-                {fields.showListFoldControls.label}
-              </label>
               <p className="pref-note" id="heading-fold-hint">
-                {t('Desative uma opção para mostrar o conteúdo correspondente. Ao reativá-la, os blocos voltam ao estado anterior.')}
+                {t('Desative para mostrar todas as seções. Ao reativar, os títulos voltam ao estado anterior.')}
               </p>
               <label className="pref-check" data-preference-keywords={fields.foldControlsOnHover.keywords}>
                 <input type="checkbox" checked={foldControlsOnHover} aria-describedby="fold-hover-hint"
@@ -913,6 +919,11 @@ function WorkspaceFields({
                 <p id="pending-link-help" className="pref-note">
                   {t('Em um link pendente, use')} {linkModifier}{t('+clique no texto ou clique no botão com elos separados para criar e abrir a nota. Um clique simples no texto permite editá-lo, mesmo com a abertura por um clique ativada.')}
                 </p>
+                <label className="pref-check" data-preference-keywords={fields.confirmPendingNoteCreation.keywords}>
+                  <input type="checkbox" checked={confirmPendingNoteCreation}
+                    onChange={event => setConfirmPendingNoteCreation(event.target.checked)} />
+                  {fields.confirmPendingNoteCreation.label}
+                </label>
                 <label className="pref-check" data-preference-keywords={fields.linkSuggestionsExplicit.keywords}>
                   <input type="checkbox" checked={linkSuggestionsExplicit}
                     onChange={event => setLinkSuggestionsExplicit(event.target.checked)} />
@@ -1066,7 +1077,7 @@ function WorkspaceFields({
               </fieldset>
               <OcrPreferences api={ocrApi} options={ocr} change={setOcr} saved={savedLanguages} previewPdf={documentPreviews.previewPdf} />
               <fieldset className="confirm-options">
-                <legend>{t('Imagens e vídeos')}</legend>
+                <legend>{t('Imagens, vídeos e áudios')}</legend>
                 <label className="pref-check pref-switch" data-preference-keywords={fields.showSelectedImageInfo.keywords}>
                   <input type="checkbox" role="switch" checked={showSelectedImageInfo} aria-describedby="selected-image-info-hint"
                     onChange={event => setShowSelectedImageInfo(event.target.checked)} />
@@ -1075,6 +1086,13 @@ function WorkspaceFields({
                 <p className="pref-note" id="selected-image-info-hint">
                   {t('Exibe o formato e as dimensões originais abaixo da imagem, por exemplo, PNG · 1920 × 1080 px.')}
                 </p>
+                {(['showImageOccurrences', 'showVideoOccurrences', 'showAudioOccurrences'] as const).map(key => (
+                  <label key={key} className="pref-check" data-preference-keywords={fields[key].keywords}>
+                    <input type="checkbox" checked={mediaOccurrences[key]} onChange={event =>
+                      setMediaOccurrences({ ...mediaOccurrences, [key]: event.target.checked })} />
+                    {fields[key].label}
+                  </label>
+                ))}
                 <label className="pref-check">
                   <input type="checkbox" checked={showOpenMediaInDefaultApp} aria-describedby="default-media-hint"
                     onChange={event => setShowOpenMediaInDefaultApp(event.target.checked)} />
@@ -1203,14 +1221,35 @@ function WorkspaceFields({
               </fieldset>
               <fieldset className="confirm-options">
                 <legend>{t('Documentos na nota')}</legend>
-                {(['previewPdf', 'previewMarkdown', 'previewText'] as const).map(key => (
+                {(['previewPdf', 'previewText', 'previewMarkdown'] as const).map(key => (
                   <label key={key} className="pref-check">
-                    <input type="checkbox" checked={documentPreviews[key]} aria-describedby="document-preview-hint" onChange={event =>
+                    <input type="checkbox" id={key === 'previewMarkdown' ? 'pref-preview-markdown' : undefined}
+                      checked={documentPreviews[key]} aria-describedby="document-preview-hint" onChange={event =>
                       setDocumentPreviews({ ...documentPreviews, [key]: event.target.checked })} />
                     {fields[key].label}
                   </label>
                 ))}
                 <p className="pref-note" id="document-preview-hint">{t('Clique no cartão para ler o documento. Se for um link, o conteúdo é carregado ao abrir a prévia.')}</p>
+                <div className="pref-markdown-editing" data-preference-parent="pref-preview-markdown">
+                  <label className="pref-check" data-preference-keywords={fields.markdownAutoEdit.keywords}>
+                    <input type="checkbox" disabled={!documentPreviews.previewMarkdown} checked={documentPreviews.markdownAutoEdit}
+                      aria-describedby="markdown-auto-edit-hint" onChange={event =>
+                        setDocumentPreviews({ ...documentPreviews, markdownAutoEdit: event.target.checked })} />
+                    {fields.markdownAutoEdit.label}
+                  </label>
+                  <p className="pref-note" id="markdown-auto-edit-hint">
+                    {t('Ao abrir um arquivo local no cartão, você já pode escrever. Desmarque para começar pela leitura e liberar a edição pelo menu ⋯.')}
+                  </p>
+                  <label className="pref-check" data-preference-keywords={fields.markdownAutoSaveLinked.keywords}>
+                    <input type="checkbox" disabled={!documentPreviews.previewMarkdown} checked={documentPreviews.markdownAutoSaveLinked}
+                      aria-describedby="markdown-auto-save-hint" onChange={event =>
+                        setDocumentPreviews({ ...documentPreviews, markdownAutoSaveLinked: event.target.checked })} />
+                    {fields.markdownAutoSaveLinked.label}
+                  </label>
+                  <p className="pref-note" id="markdown-auto-save-hint">
+                    {t('Vale apenas para os vínculos desta biblioteca. As alterações são gravadas diretamente no arquivo original.')}
+                  </p>
+                </div>
                 <label className="pref-check" data-preference-keywords={fields.previewAseprite.keywords}>
                   <input type="checkbox" checked={documentPreviews.previewAseprite} onChange={event =>
                     setDocumentPreviews({ ...documentPreviews, previewAseprite: event.target.checked })} />
@@ -1219,7 +1258,7 @@ function WorkspaceFields({
               </fieldset>
               <fieldset className="confirm-options">
                 <legend>{t('Leitor de PDF')}</legend>
-                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete', 'pdfSelectionLinks'] as const).map(key => (
+                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete', 'pdfSelectionLinks', 'showPdfOccurrences'] as const).map(key => (
                   <label key={key} className="pref-check" data-preference-keywords={fields[key].keywords}>
                     <input type="checkbox" checked={documentPreviews[key]} onChange={event =>
                       setDocumentPreviews({ ...documentPreviews, [key]: event.target.checked })} />

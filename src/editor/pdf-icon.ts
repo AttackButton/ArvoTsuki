@@ -6,6 +6,7 @@ import * as BookmarkCheck from 'lucide-react/icons/bookmark-check'
 import * as BookmarkPlus from 'lucide-react/icons/bookmark-plus'
 import * as BookmarkX from 'lucide-react/icons/bookmark-x'
 import * as Check from 'lucide-react/icons/check'
+import * as CircleCheck from 'lucide-react/icons/circle-check'
 import * as ChevronDown from 'lucide-react/icons/chevron-down'
 import * as ChevronLeft from 'lucide-react/icons/chevron-left'
 import * as ChevronRight from 'lucide-react/icons/chevron-right'
@@ -67,7 +68,7 @@ import * as ZoomOut from 'lucide-react/icons/zoom-out'
 // each PDF, annotation or context menu managed by the editor's node views.
 const icons = {
   AlignJustify, ArrowRightLeft, BookOpen, Bookmark, BookmarkCheck, BookmarkPlus, BookmarkX,
-  Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown,
+  Check, CircleCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown,
   Clipboard, ClipboardCopy, Copy, CopyCheck, Crop, Download, Ellipsis,
   ExternalLink, File, FileOutput, FilePlus, FileText, FolderInput, Fullscreen,
   GalleryVertical, GalleryVerticalEnd, Hand, Highlighter, Link2, List, ListFilter,

@@ -24,6 +24,46 @@ async function source(name: string) {
   return path
 }
 
+it('a escolha avulsa vale para o lote inteiro e preserva as regras e os arquivos de origem', async () => {
+  const rules = { txt: 'link', psd: 'ask', xls: 'copy' } as const
+  await lib.setPreferences({ fileAssociations: rules })
+  const paths = await Promise.all(['Anotação.txt', 'arte.psd', 'pasta.xls', 'novo.xcf'].map(source))
+  const choose = vi.fn()
+  const notify = vi.fn()
+  const linked = await importLocalFiles(lib, paths, choose, notify, undefined, 'link')
+  expect(await readdir(join(lib.root, 'assets'))).toEqual([])
+  const copied = await importLocalFiles(lib, paths, choose, notify, undefined, 'copy')
+  for (const [i, path] of paths.entries()) {
+    expect(linked[i].src).toMatch(externalProjectPath)
+    expect(await localFilePath(lib, linked[i].src)).toBe(path)
+    const copy = await localFilePath(lib, copied[i].src)
+    expect(copy).toBe(join(lib.root, 'assets', basename(copied[i].src)))
+    expect(await readFile(copy, 'utf8')).toBe(basename(path))
+    expect(await readFile(path, 'utf8')).toBe(basename(path))
+  }
+  expect(choose).not.toHaveBeenCalled()
+  expect(notify).not.toHaveBeenCalled()
+  expect((await lib.preferences()).fileAssociations).toEqual(rules)
+})
+
+it('vincular não grava lotes parciais nem transforma páginas ou dados sem origem em vínculos', async () => {
+  const original = await source('externo.txt')
+  const page = (await lib.list()).find(item => item.kind === 'page')!
+  const commit = vi.spyOn(lib, 'commitFileImport')
+  const ask = vi.fn()
+  const link = (file: Parameters<typeof importLocalFiles>[1][number], allowed?: Set<string>) =>
+    importLocalFiles(lib, [original, file], ask, undefined, allowed, 'link')
+  await expect(link(join(lib.root, 'pages', page.id + '.md'))).rejects.toThrow('vincular')
+  await expect(link({ name: 'olá.txt', bytes: Buffer.from('olá') })).rejects.toThrow('vincular')
+  await expect(link(join(lib.root, 'library.sqlite'))).rejects.toThrow()
+  await expect(link(await source('teste.exe'))).rejects.toThrow()
+  await expect(link(await source('fora.md'), new Set(['txt']))).rejects.toThrow('fora dos formatos')
+  await expect(link(join(dir, 'ausente.txt'))).rejects.toThrow()
+  expect(commit).not.toHaveBeenCalled()
+  expect(ask).not.toHaveBeenCalled()
+  expect(await readdir(join(lib.root, 'assets'))).toEqual([])
+})
+
 it('mantém a ordem de um lote misto e pergunta uma só vez pelos arquivos sem decisão automática', async () => {
   const files = await Promise.all(['texto.txt', 'mapa.PSD', 'contas.xls', 'A.tif', 'B.TIF'].map(source))
   const rules = { txt: 'copy', xls: 'link', psd: 'ask' } as const

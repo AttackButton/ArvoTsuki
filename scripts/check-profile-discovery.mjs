@@ -1,16 +1,14 @@
-// Linux packaged builds. Each pair is an executable and its expected profile
-// name. The first build must discover the profiles created by all the others.
+// Linux packaged builds. Check new and existing XDG profiles across releases.
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { _electron as electron, expect } from '@playwright/test'
 import identity from '../config/identity.json' with { type: 'json' }
-import compatibility from '../config/compatibility.json' with { type: 'json' }
 
 const args = process.argv.slice(2)
 if (process.platform !== 'linux' || !args.length || args.length % 2)
-  throw Error('Linux · node scripts/check-profile-discovery.mjs executável perfil [executável-antigo perfil-antigo ...]')
+  throw Error('Linux · node scripts/check-profile-discovery.mjs executável perfil [outro-executável perfil ...]')
 
 const current = resolve(args[0])
 const title = 'Teste de descoberta'
@@ -22,13 +20,13 @@ async function verify(seed, name) {
   // No inherited data directory, session or command-line profile override.
   const home = await mkdtemp(join(tmpdir(), 'folio-home-'))
   const env = { PATH: '/usr/bin:/bin', HOME: home, TMPDIR: home, LANG: 'C.UTF-8' }
-  for (const prefix of [identity.environmentPrefix, ...compatibility.environmentPrefixes])
-    env[prefix + '_LANGUAGE'] = 'pt-BR'
+  env[identity.environmentPrefix + '_LANGUAGE'] = 'pt-BR'
   const base = join(home, '.config')
   const profile = join(base, name)
-  const db = join(profile, 'library.sqlite')
+  const library = join(home, '.local', 'share', name, 'libraries', 'original')
+  const db = join(library, 'library.sqlite')
   let database, id
-  const markdown = () => readFile(join(profile, 'pages', id + '.md'), 'utf8')
+  const markdown = () => readFile(join(library, 'pages', id + '.md'), 'utf8')
 
   async function open(executablePath, check) {
     const app = await electron.launch({
@@ -66,13 +64,13 @@ async function verify(seed, name) {
     assert.equal(warning, undefined)
     assert.equal(entries.length, 1)
     assert.equal(currentId, 'original')
-    assert.equal(entries[0].path, profile)
+    assert.equal(entries[0].path, library)
     assert.equal(await page.evaluate(async () => (await window.desktop.preferences()).lastPageId), id)
     assert.equal(await page.evaluate(async id => (await window.desktop.readPage(id)).markdown, id), await markdown())
   }
 
   try {
-    await open(seed, async (page, editor) => {
+    await open(seed ?? current, async (page, editor) => {
       await page.getByRole('button', { name: 'Nova nota', exact: true }).click()
       const input = page.getByRole('textbox', { name: 'Nome da nova nota' })
       await input.fill(title)
@@ -80,11 +78,8 @@ async function verify(seed, name) {
       await expect(editor).toBeEmpty()
       await editor.fill(initial)
       await page.keyboard.press('Control+s')
-      // Older releases exposed their API under the lowercased product name.
-      id = await page.evaluate(async ({ title, key }) => {
-        const api = window.desktop ?? window[key]
-        return (await api.list()).find(item => item.name === title)?.id
-      }, { title, key: name.toLowerCase() })
+      id = await page.evaluate(async title =>
+        (await window.desktop.list()).find(item => item.name === title)?.id, title)
       assert.ok(id)
       await expect.poll(async () => (await markdown()).trim()).toBe(initial)
     })
@@ -104,4 +99,4 @@ async function verify(seed, name) {
   } finally { await rm(home, { recursive: true, force: true, maxRetries: 3 }) }
 }
 
-for (let i = 0; i < args.length; i += 2) await verify(resolve(args[i]), args[i + 1])
+for (let i = 0; i < args.length; i += 2) await verify(i ? resolve(args[i]) : undefined, args[i + 1])

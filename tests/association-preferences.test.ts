@@ -17,7 +17,7 @@ it('aceita extensões simples e identifica arquivos locais sem confundir pastas,
     expect(normalizeExtension(text)).toBeUndefined()
   }
   for (const name of ['.psd', 'sem extensão', '/pasta.psd/arquivo', 'a.exe', 'a.pdf.lnk', 'código.JS',
-    'arquivo.pdf ', 'file:///a%ZZ.pdf', 'file:///a.%6AnLp', 'https://site.com/a.pdf', 'folio-local://project/a.pdf']) {
+    'arquivo.pdf ', 'file:///a%ZZ.pdf', 'file:///a.%6AnLp', 'https://site.com/a.pdf', 'arvotsuki://project/a.pdf']) {
     expect(fileExtension(name)).toBeUndefined()
   }
 })

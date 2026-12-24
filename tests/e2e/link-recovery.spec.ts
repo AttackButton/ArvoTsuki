@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
+import { returnToSource } from './navigation'
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const link = (page: Page, name: string) => editor(page).getByRole('link', { name, exact: true })
@@ -53,7 +54,7 @@ test('o link de uma nota excluída com o caderno localiza o grupo na Lixeira e r
   expect(items).toContainEqual(data.sibling)
   expect(items.some(item => item.id === data.group.id)).toBe(true)
   expect(await read(page, data.source)).toEqual(data.before)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(reference).toHaveAttribute('href', data.href)
   await expect(reference.locator('[data-link-state]')).toHaveCount(0)
 })
@@ -97,7 +98,7 @@ test('criar e vincular sugere o rótulo e, por padrão, troca apenas a ocorrênc
   await expect(selected(page)).toHaveText('Resumo novo')
   const created = (await page.evaluate(() => window.desktop.list())).find(item => item.name === 'Resumo novo')!
   expect(created).toMatchObject({ kind: 'page', parentId: source.parentId, position: source.position + 1 })
-  const replacement = 'folio-local://note/' + created.id
+  const replacement = 'arvotsuki://note/' + created.id
   expect(replacement).not.toBe(href)
   expect((await read(page, source.id)).markdown.trim()).toBe('[Referência](' + href + ') e [Resumo](' + replacement + ').')
   expect(await read(page, other.id)).toEqual(before)
@@ -118,7 +119,7 @@ test('vincular em lote pelo menu troca os endereços e conserva os três rótulo
   await all.check()
   await picker.getByRole('button', { name: 'Vincular', exact: true }).click()
   await expect(selected(page)).toHaveText('ArcoVerde')
-  const href = 'folio-local://note/' + existing.id
+  const href = 'arvotsuki://note/' + existing.id
   expect((await read(page, source.id)).markdown.trim()).toBe('[Referência](' + href + ') e [Resumo](' + href + ').')
   expect((await read(page, other.id)).markdown.trim()).toBe('[Outra referência](' + href + ')')
 })

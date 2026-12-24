@@ -1,4 +1,5 @@
 import { expect, test } from './electronFixture'
+import { returnToSource } from './navigation'
 
 test('o link colado numa célula abre a tabela exata em outra nota e volta ao texto original', async ({ page, app }) => {
   const { source, dest } = await page.evaluate(async () => {
@@ -17,7 +18,7 @@ test('o link colado numa célula abre a tabela exata em outra nota e volta ao te
   await page.locator('.popup').getByRole('button', { name: 'Copiar link da tabela', exact: true }).click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('#table-')
   const href = await app.evaluate(({ clipboard }) => clipboard.readText())
-  expect(href.startsWith('folio-local://note/' + dest + '#table-')).toBe(true)
+  expect(href.startsWith('arvotsuki://note/' + dest + '#table-')).toBe(true)
   const anchor = href.split('#table-')[1]
   await expect(target).toHaveAttribute('data-table-id', anchor)
   expect(await page.evaluate(async id => (await window.desktop.readPage(id)).markdown, dest)).toContain('data-table-id="' + anchor + '"')
@@ -39,7 +40,7 @@ test('o link colado numa célula abre a tabela exata em outra nota e volta ao te
   await link.click({ modifiers: ['Control'] })
   await expect(target).toBeVisible()
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('table')?.dataset.tableId)).toBe(anchor)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(link).toBeVisible()
   await expect(content.locator('table')).toHaveCount(1)
 })

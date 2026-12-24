@@ -1,8 +1,36 @@
 # ArvoTsuki changes
 
+## 0.22.0-rc.3
+
+[Download RC3](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.3) for Linux and Windows x64. Both packages are unsigned.
+
+**Profile and link changes.** Back up your libraries and close RC2 before opening RC3. RC3 uses the XDG directories named `arvotsuki` on Linux and `%APPDATA%\ArvoTsuki\` on Windows. It leaves the `folio-local` profile in place and does not migrate it. New internal links use `arvotsuki://`. Old `folio-local://` links no longer open. A folder already at the new location can be reused. To try RC3 independently, [choose an empty test profile](docs/getting-started.md#use-a-test-library) with `ARVOTSUKI_DATA_DIR`.
+
+- From a PDF card, find other occurrences of that reading and jump to the right note and card. You can also find where the same image, audio or video appears. Independent copies keep their own counts.
+- In an embedded Markdown file, follow a section link with **Ctrl+click**, then return to the paragraph where you started. Right-click a heading and choose **Copy section link** to add it to a table of contents. This also works with accented headings.
+- Edit Markdown in full screen, or choose **Fill note area** to keep the sidebar, tabs and other notes visible. **Esc** closes a local search first and then returns you to the previous view.
+- Review time bookmarks in local media and return to a bookmarked frame in an animated image.
+- The **Text color** and **Highlighter** buttons and arrows are disabled when only objects are selected. With text and objects selected together, color and highlighting apply only to the text.
+- Right-click text in a note to find **Copy**, **Paste**, and **Paste options** together. Cells and objects keep their specialized commands. In read-only mode with no selection, **Copy** now uses the line or cell you right-clicked.
+- Switching notes with **Ctrl+Tab** or the curved arrow keeps the formatting and tab controls steady while the next note loads. The toolbar then reflects that note’s selection and reading mode.
+- You can use **Ctrl+Tab** or the curved arrow immediately after restarting when both of your last two notes reopen in the same library. **Back** and **Forward** still follow the current session.
+- Adding or deleting lines above a YouTube video now preserves playback, including the exact position of a paused video.
+- The curved arrow beside the tabs now switches between your last two notes, just like **Ctrl+Tab**. Hover over it to see the destination and your shortcut. To revisit the link or PDF citation that brought you to the current note, choose **Recently visited tabs → Return to source passage** or find the command in the command palette.
+- The white progress line in video players now ends at the center of the playback handle at any note zoom level. Buffered video appears in a dimmer shade of gray.
+- The **Trash** icon in the sidebar changes when it contains items. The number beside it counts all notes and notebooks, including nested items.
+- Pending links now have a larger icon with two separated chain links. Click it to review the note’s title and destination before creating it. To skip future prompts, select **Don’t ask again** and choose **Create and open**. You can turn confirmation back on in **Tools → Preferences → Links**.
+- Linked Markdown cards and the editor window show a green circled check when the text matches the original. A green message shows when ArvoTsuki last applied an external edit. In the card, click the underlined message to jump to the first visible change and briefly highlight the line.
+- **Current note** also finds text in open Markdown and PDF cards. Use the card’s magnifying glass or press **Ctrl+F** inside it to search just that file. **Esc** resumes the note search where you left off. The Markdown editor also supports search in **Visual**, **Source** and **Side by side** modes.
+- Open Markdown cards and the editor window follow changes saved to linked files by other apps. If you also have edits, ArvoTsuki protects your text and checks again when the file changes or the app regains focus.
+- Press **Alt+↑** or **Alt+↓** in a Markdown file to move the current line or a selection of lines. In the visual editor, list items move with their children. The note keeps its own shortcuts and undo history.
+- Edit Markdown directly in the card with its own toolbar, selection and undo history. Library copies save automatically. Linked files keep a local draft until you choose **Save original** or press **Ctrl+S**. In **Documents in notes**, you can turn on autosaving to linked originals or start cards in reading mode.
+- Choose **Edit** for a separate window with **Visual**, **Source** and **Side by side** modes and an explicit **Save** action. **Convert to note** opens the current text, including unsaved edits, in an independent note below the current one. **Show in folder** is also available on linked file properties and in the linked Markdown editor.
+- **Insert files…** starts with **Copy to library** each time. Choose **Link to original** to keep this batch outside the library, or **Use rules by extension** to apply your saved preferences. The dialog warns when only the link will be backed up.
+- Only headings can collapse, including headings with list markers. When you open older notes, ordinary list items and paragraphs stay visible. Existing paragraph group identifiers are preserved.
+
 ## 0.22.0-rc.2
 
-[Download and verify the pre-release](README.md#install-and-update) for Linux and Windows x64. Both packages are unsigned.
+[Download and verify the pre-release](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.2) for Linux and Windows x64. Both packages are unsigned.
 
 **Known issues on Windows.** With the same YouTube video open in two tabs, **Resume in note** can return to the saved position but leave the video loading without sound. Minimizing the window with automatic resume off can collapse the floating player.
 

@@ -93,7 +93,7 @@ it('avisa sobre nomes ambíguos, anexos inválidos, arquivos ausentes e caminhos
   const entries = await plan.commit(library, collect)
   const text = entries.find(e => e.item.name === 'Início')!.markdown
   expect(text).toContain('[[Nota]]')
-  expect(text).not.toMatch(/(?:folio-local|arvotsuki|notarium):\/\/note|\.\.\/assets/)
+  expect(text).not.toMatch(/arvotsuki:\/\/note|\.\.\/assets/)
   expect(await assets()).toEqual([])
 })
 

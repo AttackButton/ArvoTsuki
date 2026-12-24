@@ -1,6 +1,6 @@
 import { getLanguage, t } from '../i18n'
 import { surfaceRef } from './motion'
-import { focusSelection } from '../editor/selection-focus'
+import { focusPaneSelection } from '../editor/selection-focus'
 import { onOcrCleared, onOcrRescan } from '../editor/ocr-events'
 import { resultOcrFiles, type ClearScope } from './ocr-management'
 import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react'
@@ -23,13 +23,15 @@ import { TagFilters, noTagFilter } from './TagFilters'
 import { tagPath, type Tag } from '../shared/tags'
 import { trail } from './Library'
 import { positionSearchResult } from './reading-position'
+import { revealHeadingPosition } from '../editor/heading-fold'
+import { useDocumentMatches, type LocalMatch } from './document-matches'
 import './find-bar.css'
 
 type Scope = PageSearchQuery['scope']['kind']
 type Period = PageSearchQuery['period']
 type SearchField = Exclude<PageSearchQuery['field'], 'images' | 'pdfs'> | 'header'
 export interface SearchTarget { term: string; imageSrc?: string; pdfSrc?: string; pdfPage?: number; kinds?: SearchKind[]; occurrence?: number; property?: string }
-export interface FindBarHandle { collapsed: boolean; expand(): void }
+export interface FindBarHandle { collapsed: boolean; paused: boolean; expand(): void }
 interface Props {
   ref?: Ref<FindBarHandle>
   editor: Editor | null
@@ -154,6 +156,12 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
   const byType = kinds.length > 0
   const local = storage !== 'missing' && scope === 'page' && !!editor && !headerOnly && field !== 'name' &&
     !headerKey && !tagFilter.ids.length && period === 'all'
+  const { paused, waiting: waitingForCards, results: documents } = useDocumentMatches(editor, doc, local, text, kinds, storage, retry)
+  const wasPaused = useRef(false)
+  useEffect(() => {
+    if (wasPaused.current && !paused) input.current?.focus({ preventScroll: true })
+    wasPaused.current = paused
+  }, [paused])
   const textHits = useMemo(() => local && doc && (text || byType) ? editorMatches(doc, text, kinds, undefined, storage) : [],
     [local, doc, text, kinds, byType, storage])
   const allowOCR = enableImageOCR && (!storage || storage === 'library')
@@ -194,8 +202,8 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
     if (!availablePage && scope === 'page') setScope('library')
   }, [availablePage, scope])
   useEffect(() => {
-    if (local && editor) return () => { if (!editor.isDestroyed) clearSearchMatches(editor) }
-  }, [local, editor])
+    if (local && !paused && editor) return () => { if (!editor.isDestroyed) clearSearchMatches(editor) }
+  }, [local, paused, editor])
 
   const folder = useMemo(() => trail(items, folderId ?? null), [items, folderId])
   const folderPath = '/' + folder.map(node => node.name).join('/')
@@ -325,13 +333,13 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
   const localProperties = local && pageId ? properties?.get(pageId) : undefined
   const hasPanel = !local || advanced || !!localProperties?.length
   useImperativeHandle(ref, () => ({
-    collapsed,
+    collapsed, paused,
     expand() {
       setCollapsed(false)
       input.current?.focus()
       input.current?.select()
     },
-  }), [collapsed])
+  }), [collapsed, paused])
   useEffect(() => {
     const bar = input.current?.closest('.note-search')
     if (!bar || !hasPanel || collapsed) return
@@ -342,26 +350,38 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
     document.addEventListener('click', outside, true)
     return () => document.removeEventListener('click', outside, true)
   }, [hasPanel, collapsed])
-  const hits = useMemo<SearchMatch[]>(() => {
+  const outerHits = useMemo<SearchMatch[]>(() => {
     if (!local || !imageData?.results.length) return textHits
     const excerpts = new Map(imageData.results.map(item => [item.imageSrc, item.snippet]))
     const positions = new Set(textHits.map(hit => hit.from))
     return [...textHits, ...images.filter(img => !positions.has(img.from) && excerpts.has(img.imageSrc))
       .map(img => ({ ...img, snippet: excerpts.get(img.imageSrc) }))].sort((a, b) => a.from - b.from)
   }, [textHits, imageData, images, local])
+  const hits = useMemo<LocalMatch[]>(() => documents?.hits.length
+    ? [...outerHits, ...documents.hits].sort((a, b) => a.from - b.from) : outerHits, [outerHits, documents])
   const current = Math.min(index, Math.max(0, hits.length - 1))
   const stopAlignment = useRef<(() => void) | undefined>(undefined)
   function showLocalMatch(index: number, select: boolean) {
-    if (!editor || editor.isDestroyed) return
+    if (!editor || editor.isDestroyed || paused) return
     stopAlignment.current?.()
-    showSearchMatches(editor, hits, index, select)
-    if (select && hits[index]) stopAlignment.current = positionSearchResult(editor.view)
+    const hit = hits[index]
+    const inner = hit?.inner
+    showSearchMatches(editor, outerHits, outerHits === hits ? index : outerHits.indexOf(hit), select)
+    if (inner) {
+      if (select) revealHeadingPosition(editor.view, hit.from)
+      inner.occurrence.show(select)
+    }
+    if (select && hit) stopAlignment.current = positionSearchResult(editor.view, inner?.card.root)
   }
   useEffect(() => {
-    if (!local || !editor) return
-    showLocalMatch(current, !editor.isFocused)
-    return () => stopAlignment.current?.()
-  }, [editor, local, hits, current])
+    if (!local || !editor || paused) return
+    const target = hits[current]?.inner?.card.target
+    showLocalMatch(current, !editor.isFocused && !editor.view.dom.contains(document.activeElement))
+    return () => {
+      stopAlignment.current?.()
+      target?.clearActive()
+    }
+  }, [editor, local, paused, hits, current])
   const validation = scope === 'custom' && !selected.length ? t('Selecione os locais onde deseja buscar.')
     : period !== 'all' && !periodFilter ? (period === 'between' && date && end && date > end
       ? t('A data final deve ser igual ou posterior à inicial.') : t('Preencha o período da busca.')) : ''
@@ -373,7 +393,7 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
   }
   function dismiss() {
     close()
-    if (editor && !editor.isDestroyed) focusSelection(editor.view)
+    if (editor && !editor.isDestroyed) focusPaneSelection(editor.view)
   }
   function open(hit: ResultTarget) {
     setLastOpened(resultKey(hit))
@@ -398,7 +418,9 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
   const searchingImages = completed?.searchingImages || (query?.field === 'images' && !completed)
   const notes = new Set(results.map(hit => hit.id)).size
   const ocrFiles = useMemo(() => resultOcrFiles(results), [results])
-  const empty = searchingImages ? t('Pesquisando nas imagens…') : completed?.searchingPdfs ? t('Pesquisando nos PDFs…') : t('Sem resultados')
+  const searchingPdfs = documents?.pending || completed?.searchingPdfs
+  const empty = searchingImages ? t('Pesquisando nas imagens…') : searchingPdfs ? t('Pesquisando nos PDFs…')
+    : waitingForCards ? t('Pesquisando…') : t('Sem resultados')
   const noteCount = notes === 1 ? t('1 nota') : t('{0} notas', notes)
   const count = local ? (text || byType ? (hits.length ? t('{0} de {1}', current + 1, hits.length) : localProperties?.length ? t('Cabeçalho') : empty) : '') :
     data ? (notes === 0 ? empty : byType && results.length > notes ? t('{0} resultados · {1}', results.length, noteCount) : noteCount) :
@@ -454,7 +476,7 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
     setIndex(0)
     input.current?.focus()
   }
-  return <section ref={surfaceRef} className="note-search" role="search" aria-label={t('Busca')} data-collapsed={collapsed || undefined}
+  return <section ref={surfaceRef} hidden={paused} className="note-search" role="search" aria-label={t('Busca')} data-collapsed={collapsed || undefined}
     onKeyDown={event => {
       if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); dismiss() }
     }}>
@@ -524,8 +546,8 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
     {local && hits[current]?.snippet && <p className="search-message search-image-status">
       {hits[current].imageSrc && t('Texto da imagem ·') + ' '}<Highlight text={hits[current].snippet ?? ''} term={text} /></p>}
     {!!(searchingImages && (local ? hits.length : notes)) && <p className="search-message search-image-status" role="status">{t('Pesquisando nas imagens…')}</p>}
-    {!!(completed?.searchingPdfs && !searchingImages && notes) && <p className="search-message" role="status">{t('Pesquisando nos PDFs…')}</p>}
-    {completed?.partialPdfs && <p className="search-message" role="status">{t('Resultados parciais nos PDFs.')}
+    {!!(searchingPdfs && !searchingImages && (local ? hits.length : notes)) && <p className="search-message" role="status">{t('Pesquisando nos PDFs…')}</p>}
+    {(documents?.partial || completed?.partialPdfs) && <p className="search-message" role="status">{t('Resultados parciais nos PDFs.')}
       {' '}<button type="button" className="search-show-more" onClick={() => setRetry(n => n + 1)}>{t('Tentar novamente')}</button></p>}
     {imageData?.imageWarning && <p className="search-message search-image-status" role="status">{imageData.imageWarning}
       {' '}<button type="button" className="search-show-more" onClick={() => setRetry(n => n + 1)}>{t('Tentar novamente')}</button></p>}

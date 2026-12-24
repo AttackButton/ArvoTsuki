@@ -1,5 +1,5 @@
 import { t } from '../src/i18n'
-import compatibility from '../config/compatibility.json' with { type: 'json' }
+import identity from '../config/identity.json' with { type: 'json' }
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
@@ -17,7 +17,8 @@ const packageLimit = 768 * 1024 // JSON escaping can increase the size of main.j
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 function filename(id: string) {
-  if (!isPluginId(id) || compatibility.protocols.some(prefix => id.startsWith(prefix + '-'))) throw Error(t('Identificador de plugin inválido ou reservado.'))
+  if (!isPluginId(id) || id.startsWith(identity.protocol + '-') || id.startsWith('notarium-'))
+    throw Error(t('Identificador de plugin inválido ou reservado.'))
   // A prefix also keeps valid IDs like "con" clear of Windows device names.
   return 'plugin-' + id + '.json'
 }

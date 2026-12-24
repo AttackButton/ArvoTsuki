@@ -1,6 +1,38 @@
 import { expect, test } from 'vitest'
 import { PageHistory } from '../src/ui/PageHistory'
 
+test('a dupla restaurada termina na primeira troca e não cria visitas artificiais', () => {
+  const history = new PageHistory()
+  history.visit('B')
+  history.syncTabs(new Set(['B', 'C', 'A']))
+  history.restorePair('B', 'A')
+  history.visit('B')
+  expect(history.snapshot()).toEqual({ entries: ['B'], index: 0, recent: [0], previousAccessId: 'A' })
+  expect(history.destination('navigateBack')).toBeUndefined()
+  expect(history.destination('navigateForward')).toBeUndefined()
+  expect(history.destination('toggleRecentTab')?.id).toBe('A')
+  history.visit('C')
+  expect(history.destination('toggleRecentTab')?.id).toBe('B')
+  expect(history.snapshot().entries).toEqual(['B', 'C'])
+})
+
+test('a dupla exige as duas abas originais e é descartada ao fechar ou excluir uma delas', () => {
+  const history = new PageHistory()
+  history.visit('B')
+  history.syncTabs(new Set(['B', 'C']))
+  for (const [last, previous] of [['B', 'A'], ['B', 'B'], ['A', 'C']]) {
+    history.restorePair(last, previous)
+    expect(history.destination('toggleRecentTab')).toBeUndefined()
+  }
+  history.restorePair('B', 'C')
+  history.syncTabs(new Set(['B']))
+  history.syncTabs(new Set(['B', 'C']))
+  expect(history.snapshot().previousAccessId).toBeUndefined()
+  history.restorePair('B', 'C')
+  expect(history.removeMissing(new Set(['B']))).toBe(true)
+  expect(history.destination('toggleRecentTab')).toBeUndefined()
+})
+
 test('alternar usa o último acesso a outra nota, preserva o avanço e ignora abas abertas em segundo plano', () => {
   const history = new PageHistory()
   history.visit('A')
@@ -14,6 +46,7 @@ test('alternar usa o último acesso a outra nota, preserva o avanço e ignora ab
   expect(history.destination('navigateBack')?.id).toBe('A')
   expect(history.destination('navigateForward')?.id).toBe('C')
   expect(history.destination('toggleRecentTab')?.id).toBe('D')
+  expect(history.snapshot().previousAccessId).toBe('D')
   history.visit('D', undefined, 4)
   expect(history.destination('toggleRecentTab')?.index).toBe(1)
   history.visit('B', undefined, 1)
@@ -38,9 +71,9 @@ test('o salto pelo histórico encontra a aba original mesmo depois de reordenar 
   history.visit('C', 'D', 2)
   expect(history.destination(1)?.occupant).toBe('A')
   history.visit('C')
-  expect(history.snapshot()).toEqual({ entries: ['A', 'B', 'C', 'D'], index: 2, recent: [2, 1, 0, 3] })
+  expect(history.snapshot()).toEqual({ entries: ['A', 'B', 'C', 'D'], index: 2, recent: [2, 1, 0, 3], previousAccessId: 'A' })
   history.visit('A')
-  expect(history.snapshot()).toEqual({ entries: ['A', 'B', 'C', 'A'], index: 3, recent: [3, 2, 1] })
+  expect(history.snapshot()).toEqual({ entries: ['A', 'B', 'C', 'A'], index: 3, recent: [3, 2, 1], previousAccessId: 'C' })
 })
 
 test('o menu prioriza o destino exato de Voltar e usa o último acesso para as demais notas', () => {
@@ -84,12 +117,12 @@ test('remover notas intercalares une visitas adjacentes e conserva o cursor e o 
   for (const id of ['A', 'B', 'A', 'C', 'D']) history.visit(id)
   history.visit('A', undefined, 2)
   history.removeMissing(new Set(['A', 'D']))
-  expect(history.snapshot()).toEqual({ entries: ['A', 'D'], index: 0, recent: [0, 1] })
+  expect(history.snapshot()).toEqual({ entries: ['A', 'D'], index: 0, recent: [0, 1], previousAccessId: 'D' })
   history.visit('D', undefined, 1)
   history.visit(null)
   history.syncTabs(new Set())
   expect(history.snapshot().recent).toEqual([1, 0])
   expect(history.destination(1)).toEqual({ id: 'D', index: 1, occupant: undefined })
   history.removeMissing(new Set())
-  expect(history.snapshot()).toEqual({ entries: [], index: 0, recent: [] })
+  expect(history.snapshot()).toEqual({ entries: [], index: 0, recent: [], previousAccessId: undefined })
 })

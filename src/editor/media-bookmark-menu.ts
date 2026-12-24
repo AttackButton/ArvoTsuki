@@ -1,8 +1,8 @@
 import { t } from '../i18n'
 import { formatMediaTime } from '../shared/web-media'
 
-export function markInstantLabel(seconds: number) {
-  return t('Marcar este instante ({0})', formatMediaTime(seconds))
+export function markInstantLabel(seconds: number, frame?: number) {
+  return t('Marcar este instante ({0})', frame != null ? t('Quadro {0}', frame) : formatMediaTime(seconds))
 }
 
 export function mediaBookmarksButton(dom: HTMLElement, open?: (x: number, y: number) => boolean) {

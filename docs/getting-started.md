@@ -4,6 +4,8 @@
 
 Let’s save a question for your book club and find it again after you close the app.
 
+**Already using RC2?** RC3 leaves older profiles in place without searching for them or migrating them. Links starting with `folio-local://` won’t open. [Keep the originals and make a backup](your-files.md#before-you-open-rc3). Start with a [separate test profile](#use-a-test-library).
+
 When you first open ArvoTsuki with a new profile, it uses your system language if available. To change it, go to **Tools → Preferences → Interface language**, save and reopen the app.
 
 On that first launch, ArvoTsuki asks where to [save backups](your-files.md#back-up-your-library). Click **Choose folder…**, pick a folder on another drive and click **Done**. To go straight to the editor, choose **Set up later**.
@@ -36,9 +38,28 @@ Next, try [restoring the note from Trash](your-files.md#restore-a-deleted-note) 
 
 ## Use a test library
 
-For a blank library, click the library name at the bottom of **Notebooks** and choose **New library…**. To switch back, open the same menu and choose your original library. Each library has its own [backup settings](your-files.md#back-up-your-library).
+Close ArvoTsuki. By default, `npm run dev` and `npm start` use the same profile as the installed app. To try the app without opening your own notes, set `ARVOTSUKI_DATA_DIR` to a separate folder. On the first run, choose an empty folder or one that doesn’t exist yet. If you’ve used `ArvoTsuki-rc3-test` before, change the name in the commands.
 
-To try the first launch and examples, use a separate profile. Close ArvoTsuki first. The commands below create or reopen the `ArvoTsuki-test` folder in your home directory. This profile keeps its own [list of libraries](your-files.md#manage-libraries).
+### Linux and Windows downloads
+
+[Check the download](../README.md#install-and-update). To use a separate profile, launch the app from a terminal with the command for your system.
+
+**Linux.** Allow the AppImage to run as a program and open a terminal in its folder.
+
+```sh
+ARVOTSUKI_DATA_DIR="$HOME/ArvoTsuki-rc3-test" ./ArvoTsuki-0.22.0-rc.3.AppImage
+```
+
+**Windows.** Extract the whole ZIP and open PowerShell in the folder containing `ArvoTsuki.exe`.
+
+```powershell
+$env:ARVOTSUKI_DATA_DIR = Join-Path $HOME 'ArvoTsuki-rc3-test'
+.\ArvoTsuki.exe
+```
+
+Repeat these commands to reopen your test profile. On Linux the setting applies to this launch only. On Windows close PowerShell when you’re done.
+
+Your test profile keeps its own [list of libraries](your-files.md#manage-libraries). To start without the sample notes, click the library name at the bottom of **Notebooks** and choose **New library…**. Each library has its own [backup settings](your-files.md#back-up-your-library).
 
 ### Running from source
 
@@ -47,7 +68,7 @@ Follow the [build requirements](../README.md#build-and-run). In the project fold
 **Linux**
 
 ```sh
-FOLIO_LOCAL_DATA_DIR="$HOME/ArvoTsuki-test" npm start
+ARVOTSUKI_DATA_DIR="$HOME/ArvoTsuki-rc3-test" npm start
 ```
 
 On Linux the folder setting applies to this launch only. Repeat the whole command to reopen the test profile. Running `npm start` by itself normally opens the last library in your usual profile.
@@ -55,7 +76,7 @@ On Linux the folder setting applies to this launch only. Repeat the whole comman
 **Windows (PowerShell)**
 
 ```powershell
-$env:FOLIO_LOCAL_DATA_DIR = Join-Path $HOME 'ArvoTsuki-test'
+$env:ARVOTSUKI_DATA_DIR = Join-Path $HOME 'ArvoTsuki-rc3-test'
 npm start
 ```
 

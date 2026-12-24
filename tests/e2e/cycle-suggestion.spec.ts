@@ -114,7 +114,7 @@ test('os botões alternam prefixos vazios e permitem concluir um link sem criar 
   await expect(line).toHaveText('[[ArcoVerde')
   await expect(editor.getByRole('link')).toHaveCount(0)
   await page.keyboard.press('Enter')
-  await expect(line.getByRole('link', { name: 'ArcoVerde' })).toHaveAttribute('href', /^folio-local:\/\/note\//)
+  await expect(line.getByRole('link', { name: 'ArcoVerde' })).toHaveAttribute('href', /^arvotsuki:\/\/note\//)
   expect(await library(page)).toEqual(before)
 })
 

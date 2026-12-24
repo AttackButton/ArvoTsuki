@@ -30,6 +30,138 @@ async function init(path: string) {
   await lib.close()
 }
 
+const separate = { separateOriginal: true }
+
+it('vincula os agendamentos locais à pasta gerenciada e não só ao seu nome', async () => {
+  expect(list.localBackupKey).toBeUndefined()
+  list = await LibraryCatalog.open(base, separate)
+  const original = list.current
+  await init(original.path)
+  const key = list.localBackupKey
+  expect(key).toMatch(/^[a-f0-9]{64}$/)
+  await list.rename(original.id, 'Pessoal')
+  expect((await LibraryCatalog.open(base, separate)).localBackupKey).toBe(key)
+  const sibling = await list.create('Trabalho')
+  await list.activate(sibling.id)
+  expect(list.localBackupKey).toBeDefined()
+  expect(list.localBackupKey).not.toBe(key)
+  const external = await list.create('Externa', root)
+  await list.activate(external.id)
+  expect(list.localBackupKey).toBeUndefined()
+  await list.activate(original.id)
+  await rename(original.path, join(root, 'anterior'))
+  expect((await LibraryCatalog.open(base, separate)).localBackupKey).not.toBe(key)
+})
+
+it('cria a original e as demais bibliotecas lado a lado, mantendo o catálogo no perfil', async () => {
+  list = await LibraryCatalog.open(base, separate)
+  const original = list.current
+  const managed = join(base, 'libraries')
+  expect(original).toMatchObject({ id: 'original', original: true, path: join(managed, 'original') })
+  // The library lock needs this folder before opening the database.
+  expect(await readdir(original.path)).toEqual([])
+  expect(await list.resolve(original.id)).toEqual(original)
+  await init(original.path)
+  expect(await list.register(original.path)).toEqual(original)
+  const other = await list.create('Trabalho')
+  expect(other.path).toBe(join(managed, 'Trabalho'))
+  await list.activate(other.id)
+  expect((await readdir(base)).sort()).toEqual(['libraries', 'library-catalog.json'])
+  list = await LibraryCatalog.open(base, separate)
+  expect(list.current).toEqual(other)
+  await list.activate(original.id)
+  expect(list.current).toEqual(original)
+  await list.forget(other.id)
+  expect((await list.register(other.path)).path).toBe(other.path)
+  const external = await list.create('Estudos', root)
+  expect(external.path).toBe(join(root, 'Estudos'))
+  expect((await LibraryCatalog.open(base, separate)).current).toEqual(original)
+})
+
+it('recusa separar uma biblioteca já existente no perfil ou criar a original dentro de outra', async () => {
+  await init(base)
+  const before = await readdir(base)
+  await expect(LibraryCatalog.open(base, separate)).rejects.toThrow(/segurança/)
+  expect(await readdir(base)).toEqual(before)
+  expect((await LibraryCatalog.open(base)).current.path).toBe(base)
+  const managed = join(root, 'outro', 'libraries')
+  await init(managed)
+  await expect(LibraryCatalog.open(join(root, 'outro'), separate)).rejects.toThrow(/segurança/)
+  expect(await readdir(managed)).not.toContain('original')
+  await expect(LibraryCatalog.open(join(base, 'assets'), separate)).rejects.toThrow(/segurança/)
+  expect(await readdir(join(base, 'assets'))).not.toContain('libraries')
+})
+
+it('preserva a recuperação de um perfil antigo mesmo se o banco estiver ausente', async () => {
+  const recovery = join(base, 'pages', '.recovery')
+  await mkdir(recovery, { recursive: true })
+  await writeFile(join(recovery, 'nota.pending'), 'rascunho')
+  await expect(LibraryCatalog.open(base, separate)).rejects.toThrow()
+  expect(await readdir(base)).toEqual(['pages'])
+  expect(await readFile(join(recovery, 'nota.pending'), 'utf8')).toBe('rascunho')
+})
+
+it('reserva a raiz do perfil separado e impede sobreposição com qualquer biblioteca', async () => {
+  list = await LibraryCatalog.open(base, separate)
+  const original = list.current
+  await init(original.path)
+  const privateFolder = join(base, 'markdown-drafts')
+  await init(privateFolder)
+  await expect(list.register(privateFolder)).rejects.toThrow(/segurança/)
+  await expect(list.register(root)).rejects.toThrow(/segurança/)
+  await expect(list.create('original')).rejects.toThrow(/segurança/)
+  for (const parent of [base, privateFolder, original.path, join(original.path, 'assets')])
+    await expect(list.create('Nova', parent)).rejects.toThrow(/segurança/)
+  expect(list.state().entries).toEqual([original])
+})
+
+it('rejeita uma pasta privada indicada pela seleção gravada no catálogo', async () => {
+  list = await LibraryCatalog.open(base, separate)
+  await init(list.current.path)
+  const other = await list.create('Pessoal', root)
+  await list.activate(other.id)
+  const destination = join(base, 'markdown-recovery')
+  await rename(other.path, destination)
+  const catalog = JSON.parse(await readFile(file, 'utf8'))
+  catalog.folders[0].path = destination
+  await writeFile(file, JSON.stringify(catalog))
+  list = await LibraryCatalog.open(base, separate)
+  expect(list.current.original).toBe(true)
+  expect(list.state().warning).toContain('Pessoal')
+  await expect(list.resolve(other.id)).rejects.toThrow()
+})
+
+it.skipIf(process.platform === 'win32')('bloqueia links no perfil separado, na original e em seus arquivos', async () => {
+  const target = join(root, 'destino')
+  const alias = join(root, 'atalho')
+  const managed = join(base, 'libraries')
+  const original = join(managed, 'original')
+  await mkdir(target)
+  await symlink(target, alias)
+  await expect(LibraryCatalog.open(alias, separate)).rejects.toThrow()
+  await symlink(target, managed)
+  await expect(LibraryCatalog.open(base, separate)).rejects.toThrow()
+  await rm(managed)
+  await mkdir(managed)
+  await symlink(target, original)
+  await expect(LibraryCatalog.open(base, separate)).rejects.toThrow()
+  expect(await readdir(target)).toEqual([])
+  await rm(original)
+  list = await LibraryCatalog.open(base, separate)
+  await init(target)
+  const redirected = join(managed, 'Externa')
+  await symlink(target, redirected)
+  await expect(list.create('Nova', redirected)).rejects.toThrow()
+  await expect(list.register(redirected)).rejects.toThrow()
+  for (const name of ['pages', 'assets', 'trash', 'library.sqlite', 'library.sqlite-wal']) {
+    const path = join(original, name)
+    await symlink(join(target, name), path)
+    await expect(LibraryCatalog.open(base, separate)).rejects.toThrow()
+    await expect(list.resolve('original')).rejects.toThrow()
+    await rm(path)
+  }
+})
+
 it('usa o perfil original sem exigir um catálogo anterior nem gravar o nome padrão traduzido', async () => {
   const entry = list.current
   expect(entry).toMatchObject({ path: base, original: true, name: 'Minha biblioteca' })

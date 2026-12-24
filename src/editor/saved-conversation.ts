@@ -1,12 +1,11 @@
 import { t } from '../i18n'
-import compatibility from '../../config/compatibility.json' with { type: 'json' }
 import identity from '../../config/identity.json' with { type: 'json' }
 import { htmlMediaInput, type ImportRelativeImage } from './html-media-paste'
 import type { MediaInputOptions, ReadSlice } from './media-input'
 import { webAddress } from './pasted-image-source'
 import { youtubeId } from './schema'
 
-const localSources = ['../assets/', ...[identity.internalName, ...compatibility.protocols].map(name => name + '-asset:')]
+const localSources = ['../assets/', identity.internalName + '-asset:', identity.protocol + '-asset:']
 const authorAttributes = ['data-message-author-role', 'data-author-role', 'data-turn']
 const author = authorAttributes.flatMap(attr => ['user', 'assistant'].map(role => `[${attr}="${role}"]`)).join(',')
 const turnsAndMessages = '[data-turn-id],[data-testid^="conversation-turn-"],' + author

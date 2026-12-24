@@ -10,7 +10,7 @@ import type { Tag } from '../src/shared/tags'
 
 const id = '1648bcfe-0252-45d7-ad8a-ff3856b469b4'
 const path = 'Estudos/Direito Civil'
-const url = 'folio-local://tag/' + id
+const url = 'arvotsuki://tag/' + id
 const link = '[#' + path + '](' + url + ')'
 const html = '<span data-notarium-tag="' + id + '">#' + path + '</span>'
 const tag = { type: 'inlineTag', attrs: { id, path } }

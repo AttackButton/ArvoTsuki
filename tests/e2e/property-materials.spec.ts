@@ -4,6 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
 import { headerControls } from './header'
 import { treeRow } from './tree'
+import { returnToSource } from './navigation'
 
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true })
 const reader = (page: Page) => page.getByRole('complementary', { name: 'Leitor lateral' })
@@ -159,7 +160,7 @@ test('o quadro TeX e os vínculos para outras notas sobrevivem à edição textu
   await expect(button(page, 'Abrir Identidade').locator('.katex')).toBeVisible()
   await button(page, 'Abrir Projeto').click()
   await expect(page.getByRole('textbox', { name: 'Conteúdo da nota' })).toContainText('Ideias')
-  await button(page, 'Voltar à nota de origem').click()
+  await returnToSource(page)
   await expect(button(page, 'Abrir Projeto')).toBeVisible()
 })
 

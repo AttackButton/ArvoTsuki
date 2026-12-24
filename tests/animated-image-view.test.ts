@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core'
 import { liveMedia } from '../src/editor/live-media'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { editorExtensions } from '../src/editor/schema'
-import { refreshAnimationPlayback, refreshAnimationViews, type AnimationOptions } from '../src/editor/animated-image-view'
+import { isLocalAnimation, refreshAnimationPlayback, refreshAnimationViews, type AnimationOptions } from '../src/editor/animated-image-view'
 import { precisionAt } from '../src/editor/precision'
 import { setSelectedImageInfo } from '../src/editor/image-properties'
 import { serializeMarkdown } from '../src/editor/codec'
@@ -34,7 +34,7 @@ afterEach(() => {
 function setup(src: string, animated = true, detached = false, keepCopy?: AnimationOptions['keepCopy']) {
   const prefs = { localAnimationMode: 'auto' as AnimationMode, webAnimationMode: 'click' as AnimationMode,
     playAnimationsOnOpen: false, keepAnimationPlaying: true }
-  const read = vi.fn<DesktopAPI['readAnimation']>().mockResolvedValue({ bytes, mime: 'image/gif', animated, ...original })
+  const read = vi.fn<DesktopAPI['readAnimation']>().mockResolvedValue({ bytes, mime: 'image/gif', animated, frameCount: animated ? 3 : 1, ...original })
   let background = false
   const options: AnimationOptions = { preferences: () => prefs, inBackground: () => background,
     read, openLink: vi.fn(), openFile: vi.fn(), keepCopy }
@@ -61,7 +61,8 @@ function supportAnimationFrames() {
   vi.stubGlobal('ImageDecoder', class {
     tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 3, repetitionCount: Infinity } }
     async decode({ frameIndex }: { frameIndex: number }) {
-      return { image: { displayWidth: 32, displayHeight: 32, duration: [1001000, 150000, 40000][frameIndex], close() {} } }
+      return { image: { displayWidth: 32, displayHeight: 32, timestamp: [0, 1001000, 1151000][frameIndex],
+        duration: [1001000, 150000, 40000][frameIndex], close() {} } }
     }
     close() {}
   })
@@ -71,6 +72,26 @@ function supportAnimationFrames() {
     disconnect() {}
   })
 }
+
+it('consultar o quadro não baixa um GIF remoto nem muda o quadro exibido depois de aberto', async () => {
+  supportAnimationFrames()
+  const { read, card } = setup(web)
+  const player = precisionAt(card)!
+  const control = player.controller
+  expect(await control.frameTrack!()).toBeUndefined()
+  player.actions().find(item => item.icon === 'position')!.run({ x: 0, y: 0 })
+  expect(read).not.toHaveBeenCalled()
+  control.seekFrame!(1)
+  const label = card.querySelector('.media-position')!
+  await vi.waitFor(() => expect(label.textContent).toBe('Quadro 1 de 3'))
+  const track = (await control.frameTrack!())!
+  expect(await track.timeAt(3)).toBe(1.151)
+  for (const frame of [0, 4, 1.2]) await expect(track.timeAt(frame)).rejects.toThrow('entre 1 e 3')
+  expect(control.state()).toMatchObject({ frame: 1, seconds: 0, paused: true })
+  control.seekFrame!(3)
+  await vi.waitFor(() => expect(label.textContent).toBe('Quadro 3 de 3'))
+  expect(read).toHaveBeenCalledOnce()
+})
 
 it('um passo abre a animação remota em pausa e mantém o quadro, o foco e a nota ao navegar', async () => {
   supportAnimationFrames()
@@ -227,6 +248,26 @@ it('mostra a prévia local em modo manual e exporta o original no modo arquivo',
   expect(button.getAttribute('aria-label')).toContain('Ensaio.webp')
   expect(options.openFile).toHaveBeenCalledWith(local, 'Ensaio.webp')
   expect(read).toHaveBeenCalledTimes(1)
+})
+
+it.each([true, false])('a cópia verifica a faixa local no modo arquivo sem reproduzir (animada: %s)', async animated => {
+  const { card, img, read } = setup(local, animated)
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(1, 'playbackMode', 'file'))
+  expect(read).not.toHaveBeenCalled()
+  expect(await isLocalAnimation(card)).toBe(animated)
+  expect(read).toHaveBeenCalledOnce()
+  expect(img.hidden).toBe(true)
+  expect(liveMedia(editor.view)).toHaveLength(0)
+})
+
+it('a verificação para cópia reaproveita a leitura local e não carrega imagens da web', async () => {
+  const { card, read, img } = setup(local)
+  await vi.waitFor(() => expect(img.hidden).toBe(false))
+  expect(await isLocalAnimation(card)).toBe(true)
+  expect(read).toHaveBeenCalledOnce()
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(1, 'src', web))
+  expect(await isLocalAnimation(editor.view.nodeDOM(1))).toBe(false)
+  expect(read).toHaveBeenCalledOnce()
 })
 
 it('preserva a exibição de WebP estático ao mudar para arquivos', async () => {

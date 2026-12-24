@@ -4,6 +4,8 @@
 
 Vamos anotar uma pergunta para o clube do livro e encontrá-la de novo depois de fechar o aplicativo.
 
+**Já usa a RC2?** A RC3 deixa os perfis anteriores no lugar, sem procurá-los nem migrá-los. Links com `folio-local://` não abrem. [Guarde os originais e faça um backup](your-files.pt-BR.md#antes-de-abrir-a-rc3). Comece com um [perfil de teste separado](#usar-uma-biblioteca-de-teste).
+
 Na primeira abertura com um perfil novo, o ArvoTsuki usa o idioma do sistema quando há tradução disponível. Para mudar, abra **Ferramentas → Preferências → Idioma da interface**, salve a escolha e reabra o aplicativo.
 
 Nessa primeira abertura, o ArvoTsuki pergunta onde guardar os [backups](your-files.pt-BR.md#fazer-backup-da-biblioteca). Clique em **Escolher pasta…**, selecione uma pasta em outro disco e clique em **Concluir**. Para ir direto ao editor, escolha **Configurar depois**.
@@ -36,9 +38,28 @@ Agora você pode [restaurar a nota da Lixeira](your-files.pt-BR.md#restaurar-uma
 
 ## Usar uma biblioteca de teste
 
-Para começar com uma biblioteca vazia, clique no nome da biblioteca na parte inferior do painel **Cadernos** e escolha **Nova biblioteca…**. Para voltar, abra o mesmo menu e escolha a biblioteca original. Cada biblioteca tem suas próprias [configurações de backup](your-files.pt-BR.md#fazer-backup-da-biblioteca).
+Feche o ArvoTsuki. Por padrão, `npm run dev` e `npm start` usam o mesmo perfil da versão instalada. Para experimentar sem abrir suas notas, use `ARVOTSUKI_DATA_DIR` com uma pasta separada. Na primeira vez, escolha uma pasta vazia ou que ainda não exista. Se já usou `ArvoTsuki-rc3-test`, troque esse nome nos comandos.
 
-Para testar a primeira abertura com os exemplos, use um perfil separado. Feche o ArvoTsuki antes de começar. Os comandos abaixo criam ou reabrem a pasta `ArvoTsuki-test` na sua pasta pessoal. Esse perfil tem sua própria [lista de bibliotecas](your-files.pt-BR.md#gerenciar-bibliotecas).
+### Pacotes para Linux e Windows
+
+[Confira o download](../README.pt-BR.md#instalar-e-atualizar). Para testar em um perfil separado, inicie o aplicativo pelo terminal com o comando do seu sistema.
+
+**Linux.** Permita a execução do AppImage e abra o terminal na pasta dele.
+
+```sh
+ARVOTSUKI_DATA_DIR="$HOME/ArvoTsuki-rc3-test" ./ArvoTsuki-0.22.0-rc.3.AppImage
+```
+
+**Windows.** Extraia todo o ZIP e abra o PowerShell na pasta de `ArvoTsuki.exe`.
+
+```powershell
+$env:ARVOTSUKI_DATA_DIR = Join-Path $HOME 'ArvoTsuki-rc3-test'
+.\ArvoTsuki.exe
+```
+
+Repita os comandos para reabrir o perfil de teste. No Linux, a escolha vale só para essa execução. No Windows, feche o PowerShell ao terminar.
+
+O perfil de teste tem sua própria [lista de bibliotecas](your-files.pt-BR.md#gerenciar-bibliotecas). Para começar sem as notas de exemplo, clique no nome da biblioteca na parte inferior de **Cadernos** e escolha **Nova biblioteca…**. Cada biblioteca tem suas próprias [configurações de backup](your-files.pt-BR.md#fazer-backup-da-biblioteca).
 
 ### Execução pelo código-fonte
 
@@ -47,7 +68,7 @@ Confira os [requisitos de compilação](../README.pt-BR.md#como-compilar). Na pa
 **Linux**
 
 ```sh
-FOLIO_LOCAL_DATA_DIR="$HOME/ArvoTsuki-test" npm start
+ARVOTSUKI_DATA_DIR="$HOME/ArvoTsuki-rc3-test" npm start
 ```
 
 No Linux, a pasta indicada vale só para essa execução. Repita o comando inteiro para reabrir o perfil de teste. Executar `npm start` sozinho normalmente abre a última biblioteca do perfil habitual.
@@ -55,7 +76,7 @@ No Linux, a pasta indicada vale só para essa execução. Repita o comando intei
 **Windows (PowerShell)**
 
 ```powershell
-$env:FOLIO_LOCAL_DATA_DIR = Join-Path $HOME 'ArvoTsuki-test'
+$env:ARVOTSUKI_DATA_DIR = Join-Path $HOME 'ArvoTsuki-rc3-test'
 npm start
 ```
 

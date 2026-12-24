@@ -28,7 +28,7 @@ test('o aviso e a Lixeira reúnem as citações externas ao caderno e abrem a oc
   await trashViaContextMenu(page, 'Projetos')
   await warning.getByRole('button', { name: 'Enviar para a lixeira', exact: true }).click()
   await expect(treeRow(page, 'Projetos')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 3 itens', exact: true }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   const group = trash.getByRole('listitem', { name: 'Projetos', exact: true })
   await expect(group.getByRole('button', { name: toggle })).toBeVisible()

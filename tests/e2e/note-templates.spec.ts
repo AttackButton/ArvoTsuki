@@ -188,6 +188,7 @@ test('o link pendente usa o padrão do caderno de destino sem alterar a origem',
   })
   await page.reload()
   await editor(page).getByRole('link', { name: 'Próxima aula', exact: true }).click({ modifiers: ['Control'] })
+  await page.getByRole('dialog', { name: 'Criar nota?' }).getByRole('button', { name: 'Criar e abrir', exact: true }).click()
   await expect(editor(page).locator('strong')).toHaveText('Projetos')
   await expect(editor(page)).toContainText('Conceitos principais')
   expect(await page.evaluate(id => window.desktop.readPage(id), source.id)).toEqual(source.snapshot)

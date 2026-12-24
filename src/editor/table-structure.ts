@@ -23,7 +23,7 @@ export function removeTableAt(tr: Transaction, pos: number) {
   return true
 }
 
-export function tableReference(state: EditorState): TableReference | undefined {
+export function tableReference(state: Pick<EditorState, 'selection'>): TableReference | undefined {
   const { selection } = state
   const cell = selection instanceof CellSelection ? selection.$headCell : cellAround(selection.$head)
   if (!cell) return

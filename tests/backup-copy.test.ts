@@ -55,7 +55,7 @@ it('publica uma pasta independente com subpastas vazias, arquivos ocultos, datas
   await writeFile(join(source, 'aula.mp4'), media)
   const first = await copy()
   expect(dirname(first)).toBe(await realpath(destination))
-  expect(basename(first)).toMatch(/^folio-local-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d-[a-f0-9-]+$/)
+  expect(basename(first)).toMatch(/^arvotsuki-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d-[a-f0-9-]+$/)
   expect(await readdir(join(first, 'trash'))).toEqual([])
   expect((await stat(join(first, 'pages', '.recovery', 'cópia'))).mtime).toEqual(old)
   expect((await readFile(join(first, 'aula.mp4'))).equals(media)).toBe(true)
@@ -72,7 +72,7 @@ it('publica uma pasta independente com subpastas vazias, arquivos ocultos, datas
   expect((await readdir(destination)).sort()).toEqual(['anterior', basename(first), basename(second)].sort())
 })
 
-it.each(['Notarium', 'ArvoTsuki'])('clona anexos de %s, confere os bytes e mantém as cópias independentes', async prefix => {
+it('clona anexos do backup anterior, confere os bytes e mantém as cópias independentes', async () => {
   const assets = join(source, 'assets')
   await mkdir(assets)
   const book = join('assets', 'livro.pdf')
@@ -80,9 +80,7 @@ it.each(['Notarium', 'ArvoTsuki'])('clona anexos de %s, confere os bytes e mant�
   const data = Buffer.alloc(1_100_003, 17)
   await writeFile(join(source, book), 'Livro')
   await writeFile(join(source, movie), data)
-  const initial = await copy()
-  const first = join(destination, basename(initial).replace(/^folio-local-/, prefix + '-'))
-  await fs.rename(initial, first)
+  const first = await copy()
   // Simulate a filesystem with FICLONE support even on tmpfs in CI.
   vi.mocked(copyFile).mockImplementation((from, to) => fs.copyFile(from, to, constants.COPYFILE_EXCL))
   await writeFile(join(first, book), 'Outro')
@@ -100,6 +98,18 @@ it.each(['Notarium', 'ArvoTsuki'])('clona anexos de %s, confere os bytes e mant�
   await writeFile(join(first, movie), 'Arquivo alterado')
   await rm(first, { recursive: true })
   expect((await readFile(join(second, movie))).equals(data)).toBe(true)
+})
+
+it('ignora anexos de uma pasta com outro prefixo de backup', async () => {
+  const book = join('assets', 'livro.pdf')
+  await mkdir(join(source, 'assets'))
+  await writeFile(join(source, book), 'Livro')
+  const first = await copy()
+  const foreign = join(destination, basename(first).replace(/^arvotsuki-/, 'outro-'))
+  await fs.rename(first, foreign)
+  const second = await copy(foreign)
+  expect(copyFile).not.toHaveBeenCalled()
+  expect(await readFile(join(second, book), 'utf8')).toBe('Livro')
 })
 
 it('reavalia o espaço para a cópia integral se o disco não aceita clonagem', async () => {
@@ -162,7 +172,7 @@ it('permite um destino sem suporte à consulta de espaço e ainda verifica os da
 
 it('cancela no meio da transferência e limpa apenas a pasta temporária criada por esta execução', async () => {
   await writeFile(original, Buffer.alloc(1_100_000))
-  await mkdir(join(destination, '.folio-local-partial-outro'))
+  await mkdir(join(destination, '.arvotsuki-partial-outro'))
   let chunks = 0
   onOutput(file => {
     const write = file.writeFile.bind(file)
@@ -174,7 +184,7 @@ it('cancela no meio da transferência e limpa apenas a pasta temporária criada 
   })
   await expect(copy()).rejects.toMatchObject({ name: 'AbortError' })
   expect(chunks).toBe(1)
-  expect((await readdir(destination)).sort()).toEqual(['.folio-local-partial-outro', 'anterior'])
+  expect((await readdir(destination)).sort()).toEqual(['.arvotsuki-partial-outro', 'anterior'])
   expect(rename).not.toHaveBeenCalled()
 })
 

@@ -4,7 +4,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import { t } from '../src/i18n'
 import type { Preferences } from '../src/shared/api'
 import { portableSettings, type SettingsImport } from '../src/shared/settings-file'
-import { validatePrefs } from './preferences'
+import { removeLegacyListFoldControl, validatePrefs } from './preferences'
 
 export { settingsFileName } from '../src/shared/settings-file'
 
@@ -48,6 +48,7 @@ export function parseSettings(text: string, installed: string[]): SettingsImport
     const data = JSON.parse(text)
     if (data?.format !== format || data.version !== 1 || Object.keys(data).length !== 3) throw Error()
     const values: Partial<Preferences> = data.settings
+    removeLegacyListFoldControl(values)
     validatePrefs(values)
     const settings = portableSettings(values)
     // Reject unexpected state rather than trusting the file's claim to be portable.
