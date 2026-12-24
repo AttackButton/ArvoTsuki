@@ -7,6 +7,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { Preferences } from '../shared/api'
 import { firstBlankOutlineLine, isList } from './list-depth'
 import { extendAcrossFold, foldPointerSelection } from './fold-navigation'
+import { restoreExpandedCard } from './selection-focus'
 import { anchorFoldButton } from './fold-scroll'
 import { bounded, foldTextStart, headingLimits, insertBesideHeading, isHeadingSeparator, mapLimits,
   type HeadingEnds, type Section } from './heading-boundary'
@@ -272,6 +273,9 @@ function changeFolds(view: EditorView, current: Folds, closed: number[], control
     }
   }
   view.dispatch(tr)
+  // A folded card can no longer expose its own Restore size button.
+  if (closed.length && view.dom.querySelector('[data-preview-expanded]')?.closest('.heading-fold-hidden'))
+    restoreExpandedCard(view)
 }
 
 export function setHeadingFoldingEnabled(view: EditorView, preferences: FoldPreferences | boolean) {
@@ -294,6 +298,7 @@ export function restoreHeadingFolds(view: EditorView, positions: readonly number
 }
 
 export function revealHeadingPosition(view: EditorView, pos: number) {
+  restoreExpandedCard(view, pos)
   const current = folds.getState(view.state)
   if (current?.closed.length && hiddenHeadingSections(view.state).some(section => containsBody(section, pos))) {
     const closed = current.closed.filter(head => {

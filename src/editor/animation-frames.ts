@@ -1,3 +1,16 @@
+// Ask for one source timestamp when a bookmark is ahead of playback. Reading
+// the frame separately leaves the live decoder, speed and current canvas alone.
+export async function animationFrameTime(blob: Blob, frame: number) {
+  const data = await blob.arrayBuffer()
+  const decoder = new ImageDecoder({ data, type: blob.type, preferAnimation: true, transfer: [data] })
+  try {
+    await decoder.tracks.ready
+    const { image } = await decoder.decode({ frameIndex: frame - 1 })
+    try { return image.timestamp / 1_000_000 }
+    finally { image.close() }
+  } finally { decoder.close() }
+}
+
 // An animated <img> doesn't expose its current frame or a pause operation.
 // Keep it as the editor's sizing / selection target and paint the decoded
 // frame over its exact bounds. No decoded images are retained between draws.
@@ -30,6 +43,8 @@ export function animationFrames(img: HTMLImageElement, blob: Blob, failed: () =>
   const moving = () => requested !== undefined || seekTime !== undefined || steps.length > 0
 
   function target() {
+    // A web source can have been replaced with a shorter animation.
+    if (requested !== undefined) requested = Math.min(requested, total - 1)
     if (seekTime !== undefined) {
       const known = offsets.length - 1
       // Only decode as far as needed to locate this time in a variable-rate GIF/WebP.
@@ -133,7 +148,7 @@ export function animationFrames(img: HTMLImageElement, blob: Blob, failed: () =>
           ? offsets[index + 1] - seekTime : Math.max(0, duration - elapsed)
         requested = seekTime = undefined
         frame = index
-        if (latest !== undefined || initial) changed()
+        changed()
       } finally { image.close() }
     } catch {
       if (!disposed) {
@@ -160,6 +175,10 @@ export function animationFrames(img: HTMLImageElement, blob: Blob, failed: () =>
       return { frame: frame === -1 ? undefined : frame + 1, total: total || undefined,
         seconds: (offsets[frame] ?? 0) / 1000, pending: frame === -1 || moving() }
     },
+    secondsAt(number: number) {
+      const offset = offsets[number - 1]
+      if (offset !== undefined) return offset / 1000
+    },
     setPaused(value: boolean) {
       if (value === paused) return
       paused = value
@@ -183,8 +202,18 @@ export function animationFrames(img: HTMLImageElement, blob: Blob, failed: () =>
       stopClock()
       paused = true
       steps.length = 0
+      requested = undefined
       // A displayed millisecond boundary (e.g. 1.001) must round-trip via seconds.
       seekTime = Math.round(seconds * 1_000_000) / 1000
+      schedule()
+    },
+    seekFrame(number: number) {
+      if (!Number.isSafeInteger(number) || number < 1) return
+      stopClock()
+      paused = true
+      steps.length = 0
+      seekTime = undefined
+      requested = number - 1
       schedule()
     },
     destroy() {

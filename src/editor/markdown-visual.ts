@@ -1,15 +1,19 @@
-import { Editor, type JSONContent, type MarkConfig, type NodeConfig } from '@tiptap/core'
+import { Editor, Extension, type JSONContent, type MarkConfig, type NodeConfig } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
-import { AllSelection, EditorState, NodeSelection, Selection, TextSelection } from '@tiptap/pm/state'
-import type { Node as PMNode, Schema } from '@tiptap/pm/model'
+import { AllSelection, EditorState, NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { ReplaceStep } from '@tiptap/pm/transform'
+import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
 import type { ListItem, Nodes, RootContent } from 'mdast'
 import { toMarkdown } from 'mdast-util-to-markdown'
 import { t } from '../i18n'
 import { frontMatterEnd } from '../shared/markdown-frontmatter'
+import { webAddress } from '../shared/web-links'
 import { documentFromMarkdownBlocks, markdownBlocks, serializeMarkdown } from './codec'
 import { editorExtensions } from './schema'
 import { SearchHighlights } from './search'
+import { followMarkdownAnchor, MarkdownSections, markdownReturn, pastedSectionLink } from './markdown-anchors'
 
 export function markdownAddress(value: string, image = false): boolean {
   if (!value || value !== value.trim() || /[\x00-\x1f\x7f<>\\]/.test(value) || value.startsWith('//')) return false
@@ -19,7 +23,7 @@ export function markdownAddress(value: string, image = false): boolean {
 }
 
 // Keep the familiar formatting commands but exclude note views, heading IDs,
-// folding, attachment handling and navigation. No source URL enters the DOM
+// folding, attachment handling and library navigation. No source URL enters the DOM
 // as a resource to load, even in clipboard HTML.
 const formatting = new Set([
   'listItem', 'taskList', 'taskItem', 'highlight', 'rawMarkdown',
@@ -47,6 +51,51 @@ const visualImage = Image.extend({
   renderHTML: ({ node }) => ['span', { class: 'markdown-image', role: 'img', title: node.attrs.src },
     node.attrs.alt || t('Imagem')],
 }).configure({ inline: true })
+
+// Widgets are excluded from the document, clipboard and undo stack.
+function sectionDecorations(doc: PMNode) {
+  const sections = new MarkdownSections<number>()
+  const decorations: Decoration[] = []
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'heading') {
+      const name = sections.heading(node.textContent, pos + node.nodeSize - 1)
+      if (name) decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'data-markdown-section': name }))
+    }
+    for (const mark of node.marks) if (mark.type.name === 'link') sections.link(mark.attrs.href)
+  })
+  for (const [name, pos] of sections.destinations()) {
+    decorations.push(Decoration.widget(pos, view => markdownReturn(view.dom, name), {
+      key: 'markdown-return-' + name, side: 1, marks: [], ignoreSelection: true, stopEvent: () => true,
+    }))
+  }
+  return DecorationSet.create(doc, decorations)
+}
+
+const MarkdownAnchors = Extension.create({
+  name: 'markdownAnchors',
+  addProseMirrorPlugins() {
+    return [new Plugin<DecorationSet>({
+      state: {
+        init: (_, state) => sectionDecorations(state.doc),
+        apply(tr, old) {
+          if (!tr.docChanged) return old
+          // Ordinary typing away from a heading or link only shifts the buttons.
+          const step = tr.steps[0]
+          if (tr.steps.length === 1 && step instanceof ReplaceStep) {
+            const start = tr.before.resolve(step.from)
+            const content = step.slice.content
+            if (start.parent.type.name === 'paragraph' && start.sameParent(tr.before.resolve(step.to)) &&
+              (!content.size || content.childCount === 1 && content.firstChild!.isText && !content.firstChild!.marks.length) &&
+              !tr.before.rangeHasMark(step.from, step.to, tr.before.type.schema.marks.link))
+              return old.map(tr.mapping, tr.doc)
+          }
+          return sectionDecorations(tr.doc)
+        },
+      },
+      props: { decorations(state) { return this.getState(state) } },
+    })]
+  },
+})
 
 function conversionError() {
   return new Error(t('Não foi possível preservar o Markdown. Use o modo fonte para editar este trecho.'))
@@ -191,7 +240,57 @@ function isolateInput(editor: Editor) {
   })
 }
 
-export function createMarkdownVisual(element: HTMLElement, source: string): Editor {
+type WebLinks = { base?: string; openLink(url: string): void }
+
+function markdownDestination(event: MouseEvent, web?: WebLinks) {
+  const link = event.target instanceof Element && event.target.closest<HTMLElement>('.markdown-link')
+  if (!link || !link.title) return
+  if (link.title.startsWith('#')) return link.title
+  if (!web) return
+  try { return webAddress(new URL(link.title, web.base || undefined).href)?.href }
+  catch { /* Local paths are labels only. */ }
+}
+
+function followsLink(event: MouseEvent | KeyboardEvent, readOnly = false) {
+  return !event.shiftKey && !event.altKey && (readOnly || event.ctrlKey || event.metaKey)
+}
+
+function bindMarkdownLinks(editor: Editor, web?: WebLinks) {
+  const root = editor.view.dom
+  const win = root.ownerDocument.defaultView!
+  // Focus may still be in the outer note. Listen for modifiers only while
+  // the pointer is over a link, including entry with Ctrl already held.
+  function cursor(event: MouseEvent | KeyboardEvent) {
+    root.classList.toggle('follow-markdown-link', followsLink(event))
+  }
+  function reset() {
+    root.classList.remove('follow-markdown-link')
+  }
+  function leave() {
+    reset()
+    root.onpointerout = null
+    win.removeEventListener('keydown', cursor, true)
+    win.removeEventListener('keyup', cursor, true)
+    win.removeEventListener('blur', reset)
+  }
+  root.onpointerover = event => {
+    if (!markdownDestination(event, web)) return
+    cursor(event)
+    root.onpointerout = leave
+    win.addEventListener('keydown', cursor, true)
+    win.addEventListener('keyup', cursor, true)
+    win.addEventListener('blur', reset)
+  }
+  editor.on('destroy', leave)
+  root.onclick = event => {
+    if (!followsLink(event, !editor.isEditable)) return
+    const href = markdownDestination(event, web)
+    if (href?.startsWith('#')) followMarkdownAnchor(event)
+    else if (href) web?.openLink(href)
+  }
+}
+
+export function createMarkdownVisual(element: HTMLElement, source: string, web?: WebLinks): Editor {
   const extensions = editorExtensions().filter(ext => formatting.has(ext.name))
     .map(ext => ext.name === 'table'
       // GFM tables have no library IDs, resize controls or stored dimensions.
@@ -199,11 +298,17 @@ export function createMarkdownVisual(element: HTMLElement, source: string): Edit
       : ext)
   const editor = new Editor({
     element, injectCSS: false,
-    extensions: [visualKit, visualImage, SearchHighlights, ...extensions],
+    extensions: [visualKit, visualImage, SearchHighlights, MarkdownAnchors, ...extensions],
     enablePasteRules: false,
     editorProps: {
       attributes: { 'data-markdown-visual': 'true' },
       handleDOMEvents: {
+        mousedown(_view, event) {
+          // Intercept before ProseMirror turns Ctrl+click into a node selection.
+          if (event.button !== 0 || !followsLink(event) || !markdownDestination(event, web)) return false
+          event.preventDefault()
+          return true
+        },
         paste(view, event) {
           const data = event.clipboardData
           if (!data?.types.includes('text/html')) return false
@@ -218,6 +323,22 @@ export function createMarkdownVisual(element: HTMLElement, source: string): Edit
           return true
         },
       },
+      transformPasted(slice, view, plain) {
+        // Respect paste-as-text (Ctrl+Shift+V), code and multi-line pastes.
+        const { state } = view
+        const { $from, $to } = state.selection
+        const line = slice.content.firstChild
+        if (plain || view.dragging || !view.editable || !(state.selection instanceof TextSelection) ||
+          !$from.sameParent($to) || !$from.parent.type.allowsMarkType(state.schema.marks.link) ||
+          (state.storedMarks ?? $from.marks()).some(mark => mark.type.spec.code) ||
+          slice.content.childCount !== 1 || line?.type.name !== 'paragraph' ||
+          line.childCount !== 1 || !line.firstChild?.isText) return slice
+        const link = pastedSectionLink(view.dom, line.textContent)
+        if (!link) return slice
+        const marks = [state.schema.marks.link.create({ href: link.url })]
+        if (link.code) marks.push(state.schema.marks.code.create())
+        return new Slice(Fragment.from(state.schema.text(link.label, marks)), 0, 0)
+      },
       transformPastedHTML: () => '',
     },
   })
@@ -228,6 +349,7 @@ export function createMarkdownVisual(element: HTMLElement, source: string): Edit
     editor.view.dispatch(tr.setSelection(start).setMeta('addToHistory', false))
     originals.set(editor, { ...original, doc: editor.state.doc })
     isolateInput(editor)
+    bindMarkdownLinks(editor, web)
     return editor
   } catch {
     editor.destroy()

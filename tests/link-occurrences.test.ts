@@ -2,9 +2,9 @@ import { expect, it, vi } from 'vitest'
 import { Editor } from '@tiptap/core'
 import { indexPage } from '../src/ui/use-link-index'
 import { parseDocument } from '../src/editor/codec'
-import { documentLinks, LinkCountBadges, linkCountEvent, setLinkCount } from '../src/editor/link-occurrences'
+import { documentLinks, documentReferences, LinkCountBadges, linkCountEvent, setLinkCount } from '../src/editor/link-occurrences'
 import { editorExtensions } from '../src/editor/schema'
-import { type LibraryOccurrence, resolveOccurrence } from '../src/shared/link-occurrences'
+import { type LibraryOccurrence, CARD_HEADING_LIMIT, resolveOccurrence } from '../src/shared/link-occurrences'
 
 const href = 'https://example.org/termo'
 it('conta uma ocorrência por trecho mesmo com marcas de fonte e preserva a ordem dentro de células e listas', () => {
@@ -76,6 +76,80 @@ it('indexa o destino dos cartões de arquivo remoto e preserva a origem de anexo
   expect(documentLinks(doc).map(link => [link.label, link.href])).toEqual([
     ['Aula', 'https://example.org/aula.mp4'], ['Roteiro', 'https://example.org/roteiro.pdf'],
   ])
+})
+
+it('preserva o instante de início dos cartões do YouTube no destino e os exclui das mídias locais', () => {
+  const url = 'https://www.youtube.com/watch?v=jQZ12jmwx7w'
+  const card = (href: string) => '[![Aula](https://i.ytimg.com/vi/jQZ12jmwx7w/hqdefault.jpg)](' + href + ')'
+  const doc = parseDocument([url, url + '&t=191s', 'https://youtu.be/jQZ12jmwx7w?t=3m11s', url + '&t=192s'].map(card).join('\n\n'))
+  const { links, mediaCards } = documentReferences(doc)
+  expect(links.map(link => link.href)).toEqual([url, url + '&t=191s', url + '&t=191s', url + '&t=192s'])
+  expect(mediaCards).toEqual([])
+})
+
+it('localiza imagens no texto, vídeos e áudios locais sem contar arquivos da web', async () => {
+  const image = '11111111-1111-1111-1111-111111111111', video = '22222222-2222-2222-2222-222222222222'
+  const copy = '33333333-3333-3333-3333-333333333333', animation = '44444444-4444-4444-4444-444444444444'
+  const gif = '../assets/' + animation + '.gif'
+  const audio = '55555555-5555-5555-5555-555555555555', recording = '66666666-6666-6666-6666-666666666666'
+  const sound = '<figure data-notarium="media"><a href="../assets/' + audio + '.m4a">Áudio</a></figure>'
+  const movie = '<figure data-notarium="media"><a href="../assets/' + video + '.webm">Filme</a></figure>'
+  const markdown = [
+    movie, '# Gráficos', 'Antes [![Mapa](../assets/' + image + '.png)](' + href + ') e ![Fluxo](' + gif + ') depois',
+    '<table><tr><td><h3>Detalhe</h3><p><img src="' + gif + '" data-document-id="' + copy + '" alt="Fluxo"></p></td></tr></table>',
+    movie, movie.replace('<figure ', '<figure data-document-id="' + copy + '" '),
+    sound, sound.replace('<figure ', '<figure data-document-id="' + copy + '" '),
+    '<figure data-notarium="media"><a href="../assets/' + recording + '.mp3">Gravação</a></figure>',
+    '<figure data-notarium="media"><a href="https://example.org/midia.mp3">Remoto</a></figure>',
+    '<figure data-notarium="media"><a href="https://example.org/filme.mp4">Remoto</a></figure>',
+    '![Imagem web](https://example.org/fluxo.gif)',
+  ].join('\n\n')
+  const doc = parseDocument(markdown)
+  const { links, mediaCards, pdfCards } = documentReferences(doc)
+  expect(pdfCards).toEqual([])
+  expect(links.map(link => link.href)).toEqual([href, 'https://example.org/midia.mp3', 'https://example.org/filme.mp4'])
+  expect(mediaCards.map(({ file, reading, kind, heading }) => [file, reading, kind, heading])).toEqual([
+    [video, video, 'video', ''], [image, image, 'image', 'Gráficos'], [animation, animation, 'image', 'Gráficos'],
+    [animation, copy, 'image', 'Detalhe'], [video, video, 'video', 'Gráficos'], [video, copy, 'video', 'Gráficos'],
+    [audio, audio, 'audio', 'Gráficos'], [audio, copy, 'audio', 'Gráficos'], [recording, recording, 'audio', 'Gráficos'],
+  ])
+  expect(mediaCards[0].pos).toBe(0)
+  expect(mediaCards[1].pos).toBe(links[0].from)
+  for (const card of mediaCards) {
+    expect(doc.nodeAt(card.pos)?.type.name).toBe(card.kind === 'image' ? 'image' : 'mediaFile')
+  }
+  const before = doc.type.schema.nodes.paragraph.create()
+  const shifted = doc.copy(doc.content.addToStart(before))
+  expect(documentReferences(shifted).mediaCards).toEqual(mediaCards.map(card => ({ ...card, pos: card.pos + before.nodeSize })))
+  const readPage = vi.fn().mockResolvedValue({ markdown, revision: 'r' })
+  expect((await indexPage({ readPage }, { id: 'teste', stamp: '1' })).page?.mediaCards).toEqual(mediaCards)
+})
+
+it('localiza cada cartão de PDF e sua seção tanto no editor quanto na nota fechada', async () => {
+  const file = '11111111-1111-1111-1111-111111111111', copy = '22222222-2222-2222-2222-222222222222'
+  const card = '<figure data-notarium="document"><a href="../assets/' + file + '.pdf">Aula</a></figure>'
+  const markdown = [
+    card, '## Transporte **ativo**', card,
+    '<table><tr><td><h3>Na célula</h3>' + card + '</td></tr></table>', card,
+    '# ' + 'x'.repeat(CARD_HEADING_LIMIT - 2) + '🔖 Aula', card.replace('<figure ', '<figure data-document-id="' + copy + '" '),
+  ].join('\n\n')
+  const doc = parseDocument(markdown)
+  const { links, pdfCards, mediaCards } = documentReferences(doc)
+  expect(links).toEqual([])
+  expect(mediaCards).toEqual([])
+  expect(pdfCards.map(card => card.heading)).toEqual([
+    '', 'Transporte ativo', 'Na célula', 'Transporte ativo', 'x'.repeat(CARD_HEADING_LIMIT - 2) + '…',
+  ])
+  expect(pdfCards.map(card => card.reading)).toEqual([file, file, file, file, copy])
+  expect(pdfCards[0].pos).toBe(0)
+  for (const [i, card] of pdfCards.entries()) {
+    expect(card.file).toBe(file)
+    expect(doc.nodeAt(card.pos)?.type.name).toBe('documentFile')
+    if (i) expect(card.pos).toBeGreaterThan(pdfCards[i - 1].pos)
+  }
+  const readPage = vi.fn().mockResolvedValue({ markdown, revision: 'r' })
+  const result = await indexPage({ readPage }, { id: 'teste', stamp: '1' })
+  expect(result.page?.pdfCards).toEqual(pdfCards)
 })
 
 it('indexa uma nota legível maior que o limite da busca avançada', async () => {

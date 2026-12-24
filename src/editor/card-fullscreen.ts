@@ -14,7 +14,7 @@ export type PreviewAction = [label: string, run: () => void, tooltip?: string]
 // position inside the website or reader.
 export function rememberCardPosition(card: HTMLElement, view: EditorView) {
   const pane = card.closest<HTMLElement>('.paper-scroll')
-  if (!pane || card.hasAttribute('data-pdf-expanded')) return
+  if (!pane || card.hasAttribute('data-preview-expanded')) return
   const offset = card.getBoundingClientRect().top - pane.getBoundingClientRect().top
   const left = view.dom.scrollLeft
   const paneLeft = pane.scrollLeft
@@ -22,7 +22,7 @@ export function rememberCardPosition(card: HTMLElement, view: EditorView) {
   const originalSize = () => window.innerWidth === width && window.innerHeight === height
   const align = () => {
     if (view.isDestroyed || !pane.clientHeight || card.closest('.paper-scroll') !== pane ||
-        card.hasAttribute('data-pdf-expanded')) return
+        card.hasAttribute('data-preview-expanded')) return
     const bounds = card.getBoundingClientRect()
     if (!bounds.height) return
     const inset = parseFloat(getComputedStyle(pane).scrollPaddingTop) || 0

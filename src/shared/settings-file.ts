@@ -29,9 +29,11 @@ export const settingsGroups = {
   ],
   shortcuts: ['shortcuts'],
   media: [
-    'enableConversationImport', 'includeImageSourceLink', 'showSelectedImageInfo', 'localAnimationMode',
-    'localMediaMode', 'rememberMediaSpeed', 'mediaFrameKeys', 'mediaFrameWheel', 'showLocalVideoThumbnails',
-    'showOpenMediaInDefaultApp', 'previewPdf', 'pdfColors', 'pdfResume', 'pdfExpand', 'pdfSelectionLinks', 'previewMarkdown',
+    'enableConversationImport', 'includeImageSourceLink', 'showSelectedImageInfo',
+    'showImageOccurrences', 'showVideoOccurrences', 'showAudioOccurrences',
+    'localAnimationMode', 'localMediaMode', 'rememberMediaSpeed', 'mediaFrameKeys', 'mediaFrameWheel', 'showLocalVideoThumbnails',
+    'showOpenMediaInDefaultApp', 'previewPdf', 'pdfColors', 'pdfResume', 'pdfExpand', 'pdfSelectionLinks',
+    'showPdfOccurrences', 'previewMarkdown',
     // Permission to auto-save linked originals stays in its library.
     'markdownAutoEdit', 'previewText', 'previewAseprite', 'projectImport', 'fileAssociations', 'storageIndicators', 'pastePdfCards',
     'includeYoutubeSourceLink', 'keepPdfOpen', 'keepVideoPlaying', 'keepAnimationPlaying',

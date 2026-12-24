@@ -1,4 +1,21 @@
 import type { EditorView } from '@tiptap/pm/view'
+import { focusMarkdownPreview } from './markdown-session'
+
+// A navigation target outside the enlarged document must be visible again.
+// Each split has its own editor view, even for two copies of the same note.
+export function restoreExpandedCard(view: EditorView, target?: number) {
+  const card = view.dom.querySelector('[data-preview-expanded]')
+  if (card && (target === undefined || !card.contains(view.nodeDOM(target))))
+    card.dispatchEvent(new Event('preview-restore'))
+}
+
+// Returning to a tab or split should put the caret in the visible document.
+export function focusPaneSelection(view: EditorView) {
+  if (view.isDestroyed) return
+  const preview = view.dom.querySelector<HTMLElement>('.markdown-card[data-preview-expanded] > .document-preview')
+  if (!preview) return focusSelection(view)
+  focusMarkdownPreview(preview)
+}
 
 // A note can also be temporarily non-editable while a tab is being saved.
 // Only the explicit reading mode keeps selection gestures active.

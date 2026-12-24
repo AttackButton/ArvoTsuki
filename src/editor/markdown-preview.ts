@@ -4,10 +4,18 @@ import { frontMatterEnd } from '../shared/markdown-frontmatter'
 import { webAddress } from '../shared/web-links'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { markdownSyntax } from '../shared/math-markdown-syntax'
+import { followMarkdownAnchor, markdownAnchorMenu, MarkdownSections, markdownReturn } from './markdown-anchors'
 
 // The document card is part of the editor schema. Do not import the note
 // codec from here, as that would instantiate the schema before it is ready.
 const syntax = markdownSyntax()
+
+// Match the editor's heading text. In particular an image description
+// can be visible in the preview without being part of the section name.
+function headingText(node: Nodes): string {
+  if (node.type === 'text' || node.type === 'inlineCode') return node.value
+  return 'children' in node ? node.children.map(headingText).join('') : ''
+}
 
 // Never interpret raw HTML. Only the editor's paired highlight delimiters
 // become a newly created mark element, without copying any attributes.
@@ -24,6 +32,7 @@ export function renderMarkdownPreview(root: HTMLElement, source: string, base: s
   blocks.forEach(collect)
 
   const doc = root.ownerDocument
+  const sections = new MarkdownSections<HTMLElement>()
   function children(node: Nodes, element: HTMLElement) {
     if (!('children' in node)) return element
     let highlight: HTMLElement | undefined
@@ -42,7 +51,12 @@ export function renderMarkdownPreview(root: HTMLElement, source: string, base: s
     switch (node.type) {
       case 'text': case 'html': return doc.createTextNode(node.value)
       case 'paragraph': return children(node, doc.createElement('p'))
-      case 'heading': return children(node, doc.createElement('h' + node.depth))
+      case 'heading': {
+        const heading = children(node, doc.createElement('h' + node.depth))
+        const name = sections.heading(headingText(node), heading)
+        if (name) heading.dataset.markdownSection = name
+        return heading
+      }
       case 'blockquote': return children(node, doc.createElement('blockquote'))
       case 'strong': return children(node, doc.createElement('strong'))
       case 'emphasis': return children(node, doc.createElement('em'))
@@ -81,6 +95,14 @@ export function renderMarkdownPreview(root: HTMLElement, source: string, base: s
       }
       case 'link': case 'linkReference': {
         const href = node.type === 'link' ? node.url : definitions.get(node.identifier)
+        if (href?.startsWith('#')) {
+          sections.link(href)
+          const link = doc.createElement('a')
+          link.className = 'markdown-link'
+          link.href = link.title = href
+          link.onauxclick = event => event.preventDefault()
+          return children(node, link)
+        }
         let url = href && webAddress(href)
         if (href && !url && base) {
           try { url = webAddress(new URL(href, base).href) } catch { /* Keep the label. */ }
@@ -101,5 +123,8 @@ export function renderMarkdownPreview(root: HTMLElement, source: string, base: s
   const content = doc.createDocumentFragment()
   if (front) content.appendChild(doc.createElement('pre')).textContent = source.slice(0, front)
   for (const block of blocks) content.append(render(block))
+  for (const [name, heading] of sections.destinations()) heading.append(markdownReturn(root, name))
+  root.onclick = followMarkdownAnchor
+  root.oncontextmenu = markdownAnchorMenu
   root.replaceChildren(content)
 }

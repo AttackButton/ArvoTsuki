@@ -37,27 +37,6 @@
   border-radius: 3px;
 }
 .document-file .markdown-more { min-width: 2rem; font-weight: 600 }
-.markdown-reading-bar .markdown-options {
-  margin: 0;
-  inset: auto;
-  padding: .25rem;
-  max-width: 95vw;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  box-shadow: 0 6px 22px #0002;
-  background: var(--panel);
-  color: var(--text);
-  font: .9rem/1.5 Inter, sans-serif;
-}
-.markdown-options > button {
-  display: block;
-  width: 100%;
-  text-align: start;
-  border-radius: 4px;
-  padding: .35rem .8rem;
-}
-.markdown-options > button:disabled { opacity: .5 }
-.markdown-options > button:hover:enabled { background: var(--hover) }
 .document-file .document-preview:has(.markdown-inline) { scroll-padding-top: 3rem }
 .document-file .markdown-inline:focus-within { box-shadow: inset 3px 0 var(--accent) }
 .document-file .markdown-inline [data-markdown-visual] {

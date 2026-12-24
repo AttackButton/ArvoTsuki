@@ -1,0 +1,54 @@
+.markdown-options[popover] {
+  margin: 0;
+  inset: auto;
+  padding: .25rem;
+  max-width: 95vw;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 6px 22px #0002;
+  background: var(--panel);
+  color: var(--text);
+  font: .9rem/1.5 Inter, sans-serif;
+}
+.markdown-options > button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  border-radius: 4px;
+  padding: .35rem .8rem;
+}
+.markdown-options > button:disabled { opacity: .5 }
+.markdown-options > button:hover:enabled { background: var(--hover) }
+.markdown-copy-feedback[popover] {
+  inset: auto 0 2rem;
+  margin: 0 auto;
+  padding: .5rem .85rem;
+  max-width: 95vw;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: var(--shadow);
+  background: var(--panel);
+  color: var(--text);
+  font: .9rem/1.5 Inter, sans-serif;
+  pointer-events: none;
+}
+.document-markdown a.markdown-link { text-decoration: underline; color: var(--accent) }
+[data-markdown-visual] .markdown-link { cursor: text }
+[data-markdown-visual].follow-markdown-link .markdown-link,
+.document-markdown a[href] { cursor: pointer }
+:is(.document-markdown, .md-visual) button.markdown-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-inline-start: .45em;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+  user-select: none;
+}
+button.markdown-return:is(:hover, :focus-visible) { outline: 1px solid currentColor }
+@media print { :is(.document-markdown, .md-visual) button.markdown-return { display: none } }

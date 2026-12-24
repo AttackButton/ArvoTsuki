@@ -164,16 +164,42 @@ test('configura a paleta e confirmações do leitor de PDF sem alterar as marca�
   expect(colors.map(input => input.value)).toEqual(defaults.pdfColors)
   const group = colors[0].closest('fieldset')!
   const choices = [...group.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
-  expect(choices.map(input => input.checked)).toEqual([true, false, false, false])
+  expect(choices.map(input => input.checked)).toEqual([true, false, false, false, true])
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(colors[2], '#ff0000')
     colors[2].dispatchEvent(new Event('input', { bubbles: true }))
   })
   await act(() => choices[2].click())
   await act(() => choices[3].click())
+  await act(() => choices[4].click())
   await act(() => host.querySelector<HTMLButtonElement>('button.primary')!.click())
   expect(submit.mock.calls[0][1].preferences).toMatchObject({
     pdfColors: defaults.pdfColors.with(2, '#ff0000'), pdfConfirmDelete: true, pdfExpand: false, pdfResume: true, pdfSelectionLinks: true,
+    showPdfOccurrences: false,
+  })
+})
+
+test('a busca encontra o número de ocorrências no cartão do PDF', async () => {
+  await open('contagem PDF')
+  const labels = [...host.querySelectorAll('.pref-check:not([data-preference-filtered])')]
+  expect(labels.map(label => label.textContent.trim())).toContain(preferenceFields.showPdfOccurrences.label)
+})
+
+const mediaCounts = ['showImageOccurrences', 'showVideoOccurrences', 'showAudioOccurrences'] as const
+test.each(mediaCounts)('a busca encontra as contagens locais e permite desativar só %s', async key => {
+  const submit = vi.fn()
+  await open('contagem locais', submit)
+  const media = host.querySelector('#selected-image-info-hint')!.closest('fieldset')!
+  expect(media.querySelector('legend')!.textContent).toBe('Imagens, vídeos e áudios')
+  const labels = [...media.querySelectorAll('.pref-check')].filter(label => !label.closest('[data-preference-filtered]'))
+  expect(labels.map(label => label.textContent.trim())).toEqual(mediaCounts.map(field => preferenceFields[field].label))
+  const toggles = labels.map(label => label.querySelector<HTMLInputElement>('input[type=checkbox]')!)
+  expect(toggles.map(input => input.checked)).toEqual([true, true, true])
+  await act(() => toggles[mediaCounts.indexOf(key)].click())
+  await act(() => host.querySelector<HTMLButtonElement>('button.primary')!.click())
+  expect(submit.mock.calls[0][1].preferences).toMatchObject({
+    showImageOccurrences: true, showVideoOccurrences: true, showAudioOccurrences: true, showPdfOccurrences: true,
+    [key]: false,
   })
 })
 

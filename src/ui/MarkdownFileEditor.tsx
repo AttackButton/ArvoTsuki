@@ -9,6 +9,7 @@ import { markdownSearch, sourceSearch, visualSearch, type MarkdownSearchTarget }
 import { draftConflict, externalEditNotice, flushMarkdown, markdownChange, readMarkdownSession, refreshMarkdown, saveLinkedMarkdown, watchMarkdown,
   type MarkdownSnapshot } from '../editor/markdown-session'
 import { renderMarkdownPreview } from '../editor/markdown-preview'
+import { markdownAnchorMenu } from '../editor/markdown-anchors'
 import { createMarkdownVisual, mapMarkdownOffset, reloadMarkdownVisual, visualMarkdown } from '../editor/markdown-visual'
 import { externalProjectPath } from '../shared/project-file'
 import type { DesktopAPI, Preferences, TreeItem } from '../shared/api'
@@ -249,7 +250,11 @@ export function MarkdownFileEditor({ api, page, target, prefs, toolbar, guard, c
     try {
       const field = source.current!
       if (next === 'visual') {
-        const instance = createMarkdownVisual(visualRoot.current!, field.value)
+        const instance = createMarkdownVisual(visualRoot.current!, field.value, {
+          base: node?.attrs.sourceUrl,
+          openLink: url => { void api.openLink(url).catch(e => setError(message(e))) },
+        })
+        instance.view.dom.oncontextmenu = markdownAnchorMenu
         visual.current = instance
         instance.on('transaction', ({ transaction }) => {
           if (transaction.docChanged) {

@@ -9,6 +9,7 @@ import { withTypingRules, type TypingPreferences } from './markdown-typing'
 import { TypedTaskPrefix } from './typed-task-prefix'
 import { TypedStarBullet } from './inline-markdown'
 import { decodeListFormat, markerStyleFromHTML } from '../shared/list-format'
+import { numberPrefixFromHTML } from '../shared/number-prefix'
 import { normalizeTableColor } from '../shared/cell-color'
 import { cellRotation, hiddenBorderMask, isCellVerticalAlign, isHiddenDividers, isVisualGroup } from '../shared/table-appearance'
 import { figureSizeAttributes, figureSizeNames, imageSizeNames, mediaSizeHTML, readMediaSize } from './media-size-attributes'
@@ -248,6 +249,7 @@ function clipboardTasks(fragment: DocumentFragment) {
         item.setAttribute('data-type', 'taskItem')
         item.setAttribute('data-checked', String(checked))
         item.removeAttribute('data-marker-style')
+        item.removeAttribute('data-number-prefix')
         const content = list.ownerDocument.createElement('div')
         content.append(...item.childNodes)
         item.append(content)
@@ -305,6 +307,7 @@ export function sanitizeClipboardHTML(html: string, widths?: TablePasteWidths): 
       'data-fold-group',
       'data-list-format',
       'data-marker-style',
+      'data-number-prefix',
       'data-marker-gutter',
       'data-head-marker-space',
       'data-marker-width',
@@ -488,6 +491,8 @@ export function sanitizeClipboardHTML(html: string, widths?: TablePasteWidths): 
       el.removeAttribute('data-marker-width')
     if (el.hasAttribute('data-marker-style') && !markerStyleFromHTML(el))
       el.removeAttribute('data-marker-style')
+    if (el.hasAttribute('data-number-prefix') && !numberPrefixFromHTML(el))
+      el.removeAttribute('data-number-prefix')
     if (el.hasAttribute('data-task-checked') && (!el.matches('ol > li, ul:not([data-type]) > li') ||
       !['true', 'false'].includes(el.getAttribute('data-task-checked')!)))
       el.removeAttribute('data-task-checked')

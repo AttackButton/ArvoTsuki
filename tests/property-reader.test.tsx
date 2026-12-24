@@ -153,21 +153,21 @@ test('o backup recebe a falha de uma propriedade e pode repetir a gravação no 
   expect(host.querySelector('[role=alert]')).toBeNull()
 })
 
-test('o marcador escolhido ao carregar o áudio prevalece sobre a abertura sem editar a marca da propriedade', async () => {
-  const src = asset + 'mp3'
+test.each(['mp3', 'mp4'])('usa os marcadores da cópia de %s sem editar a marca da propriedade ao abrir', async format => {
+  const src = asset + format
   mediaBookmarks.mockResolvedValueOnce([{ id: 'a', seconds: 63, title: 'Exemplo' }])
   await open(src, 12)
-  const audio = host.querySelector('audio')!
+  const player = host.querySelector<HTMLMediaElement>('audio, video')!
   await click('Marcadores de tempo')
   await click('Marcadores desta mídia')
-  expect(mediaBookmarks).toHaveBeenCalledExactlyOnceWith(src)
+  expect(mediaBookmarks).toHaveBeenCalledExactlyOnceWith(src, undefined, copy)
   await click('1:03 Exemplo')
-  Object.defineProperty(audio, 'duration', { value: 130.8 })
-  await act(() => { audio.dispatchEvent(new Event('loadedmetadata')) })
-  expect(audio.currentTime).toBe(63)
+  Object.defineProperty(player, 'duration', { value: 130.8 })
+  await act(() => { player.dispatchEvent(new Event('loadedmetadata')) })
+  expect(player.currentTime).toBe(63)
   expect(input().value).toBe('01:03')
   await click('Ir à marca')
-  expect(audio.currentTime).toBe(12)
+  expect(player.currentTime).toBe(12)
   expect(mark).not.toHaveBeenCalled()
 })
 

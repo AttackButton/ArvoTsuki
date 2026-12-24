@@ -1065,7 +1065,7 @@ select option {
   justify-content: space-between;
 }
 .link-color-option input[type='color'] { width: 3em; padding: 1px; }
-.tiptap a[href]:not(.youtube-card a) {
+.tiptap a[href]:not(.youtube-card a, .document-markdown a) {
   cursor: text;
 }
 .tiptap:not(.follow-note-link) a[href] img[data-page-image] {

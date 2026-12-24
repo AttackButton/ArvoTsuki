@@ -3,9 +3,10 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
 import { t } from '../i18n'
 import { externalProjectPath } from '../shared/project-file'
-import { webAddress } from '../shared/web-links'
 import type { DocumentViewOptions } from './document-file'
 import { markdownCardSearch } from './markdown-card-search'
+import { markdownAnchor, markdownSectionCopy } from './markdown-anchors'
+import { markdownMenu } from './markdown-menu'
 import { markdownCommands, markdownSaveShortcut } from './markdown-commands'
 import { visualSearch } from './markdown-search'
 import { createMarkdownVisual, reloadMarkdownVisual, visualMarkdown } from './markdown-visual'
@@ -113,7 +114,7 @@ export async function openMarkdownReader(options: Options): Promise<MarkdownRead
   try {
     session = await readMarkdownSession(api, src)
     if (!options.current()) { watch?.close(); return }
-    editor = createMarkdownVisual(body, session.draft?.text ?? session.file.text)
+    editor = createMarkdownVisual(body, session.draft?.text ?? session.file.text, options)
   } catch (error) {
     watch?.close()
     throw error
@@ -155,10 +156,14 @@ export async function openMarkdownReader(options: Options): Promise<MarkdownRead
   more.setAttribute('aria-label', more.title + ' · ' + name)
   more.setAttribute('aria-haspopup', 'menu')
   if (projectMenu) projectMenu.hidden = true
-  const menu = row.appendChild(document.createElement('div'))
-  menu.popover = 'auto'
-  menu.className = 'markdown-options'
-  menu.setAttribute('role', 'menu')
+  const { menu, item, show } = markdownMenu(row)
+  const fill = controls.querySelector<HTMLButtonElement>('.card-fill')
+  const fullscreen = controls.querySelector<HTMLButtonElement>('.card-fullscreen')
+  function sizeItems() {
+    if (fill && !fill.hidden && !fill.disabled) item(fill.title, () => fill.click())
+    if (fullscreen && !fullscreen.hidden)
+      item(document.fullscreenElement === preview.parentElement ? t('Sair da tela cheia') : t('Exibir em tela cheia'), () => fullscreen.click())
+  }
   preview.append(row, body)
 
   let autoEdit = preferences().markdownAutoEdit !== false
@@ -318,32 +323,9 @@ export async function openMarkdownReader(options: Options): Promise<MarkdownRead
     return writing ?? Promise.resolve()
   }
 
-  function item(label: string, run: () => void, enabled = true) {
-    const button = menu.appendChild(document.createElement('button'))
-    button.type = 'button'
-    button.setAttribute('role', 'menuitem')
-    button.textContent = label
-    button.disabled = !enabled
-    button.onmousedown = event => event.preventDefault()
-    button.onclick = () => { menu.hidePopover(); run() }
-  }
-  function show(x: number, y: number, keyboard: boolean) {
-    menu.showPopover()
-    menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px'
-    menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px'
-    if (keyboard) menu.querySelector<HTMLButtonElement>('button:enabled')?.focus()
-  }
-  menu.onkeydown = event => {
-    event.stopPropagation()
-    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return
-    event.preventDefault()
-    const buttons = [...menu.querySelectorAll<HTMLButtonElement>('button:enabled')]
-    const i = buttons.findIndex(button => button === document.activeElement)
-    const index = (i + buttons.length + (event.key === 'ArrowUp' ? -1 : 1)) % buttons.length
-    buttons[index]?.focus()
-  }
   more.onclick = event => {
     menu.replaceChildren()
+    sizeItems()
     if (!conflict) item(released ? t('Bloquear edição') : t('Liberar edição'), () => {
       released = !released
       refresh()
@@ -365,7 +347,7 @@ export async function openMarkdownReader(options: Options): Promise<MarkdownRead
       const rect = more.getBoundingClientRect()
       show(rect.left, rect.bottom, true)
     }, !busy)
-    if (projectMenu) item(t('Opções do arquivo'), () => {
+    if (projectMenu && !document.fullscreenElement) item(t('Opções do arquivo'), () => {
       projectMenu.hidden = false
       more.hidden = true
       projectMenu.click()
@@ -398,6 +380,10 @@ export async function openMarkdownReader(options: Options): Promise<MarkdownRead
   root.addEventListener('contextmenu', event => {
     event.preventDefault()
     menu.replaceChildren()
+    const anchor = markdownAnchor(event)
+    const copy = markdownSectionCopy(event)
+    if (anchor) item(anchor.label, anchor.run, anchor.enabled)
+    if (copy) item(t('Copiar link da seção'), copy)
     const selected = !editor.state.selection.empty
     item(t('Copiar'), () => { editor.view.focus(); document.execCommand('copy') }, selected)
     if (editor.isEditable) {
@@ -409,16 +395,8 @@ export async function openMarkdownReader(options: Options): Promise<MarkdownRead
       item(t('Aplicar marca-texto'), () => commands().run('highlight'), selected && commands().can('highlight'))
     }
     item(t('Selecionar tudo'), () => { editor.view.focus(); editor.commands.selectAll() })
-    show(event.clientX, event.clientY, false)
-  })
-  root.addEventListener('click', event => {
-    if (editor.isEditable && !event.ctrlKey && !event.metaKey) return
-    const link = event.target instanceof Element && event.target.closest<HTMLElement>('.markdown-link')
-    if (!link || !link.title) return
-    try {
-      const url = webAddress(new URL(link.title, options.base || undefined).href)
-      if (url) options.openLink(url.href)
-    } catch { /* Local paths are labels only. */ }
+    sizeItems()
+    show(event.clientX, event.clientY, !!anchor || !!copy)
   })
   function destroy() {
     if (disposed) return

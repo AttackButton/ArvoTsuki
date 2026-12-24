@@ -12,7 +12,12 @@ import { MediaBookmarksDialog } from '../../ui/MediaBookmarksDialog'
 import './document-reader.css'
 
 type PositionKind = 'page' | 'time'
-type Bookmarks = { api: Pick<DesktopAPI, 'mediaBookmarks' | 'copyLink'>; src: string; precisionTarget?: () => HTMLElement | null }
+type Bookmarks = {
+  api: Pick<DesktopAPI, 'mediaBookmarks' | 'copyLink'>
+  src: string
+  documentId?: string | null
+  precisionTarget?: () => HTMLElement | null
+}
 interface Props {
   kind: PositionKind
   current?: number
@@ -40,7 +45,7 @@ export function parsePosition(kind: PositionKind, raw: string, max?: number) {
   if (value != null && valid(kind, value, max)) return value
 }
 
-function BookmarkMenu({ api, src, seconds, seek, precisionTarget }: Bookmarks & { seconds: number; seek(value: number): void }) {
+function BookmarkMenu({ api, src, documentId, seconds, seek, precisionTarget }: Bookmarks & { seconds: number; seek(value: number): void }) {
   const [view, setView] = useState<{ mode: 'menu'; at: Anchor; trigger: HTMLElement; seconds: number } |
     { mode: 'add' | 'list'; seconds: number }>()
   const target = precisionTarget?.()
@@ -81,7 +86,7 @@ function BookmarkMenu({ api, src, seconds, seek, precisionTarget }: Bookmarks & 
       </div>
     </Popup>}
     {view && view.mode !== 'menu' && createPortal(
-      <MediaBookmarksDialog api={api} src={src} mode={view.mode} seconds={view.seconds} seek={seek} close={close} />,
+      <MediaBookmarksDialog api={api} src={src} documentId={documentId} mode={view.mode} seconds={view.seconds} seek={seek} close={close} />,
       document.body)}
   </>
 }

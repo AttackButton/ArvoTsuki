@@ -193,7 +193,7 @@ export function MediaReader({ api, field, mark, reading }: DocumentReaderProps &
     {!error && status && <span role="status">{status}</span>}
     {error && <span role="alert">{error}</span>}
     <PositionControls kind="time" current={current} max={duration} pinned={field.mark}
-      bookmarks={{ api, src, precisionTarget: () => player.current }}
+      bookmarks={{ api, src, documentId: field.documentId, precisionTarget: () => player.current }}
       mark={mark} resume={resume} seek={(value, remember) => seek.current?.(value, remember)} />
   </>
 }

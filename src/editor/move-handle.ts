@@ -94,7 +94,8 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
 
   function position() {
     if (drag) return
-    if (!candidate || !available() || !candidate.element.isConnected) return hide()
+    if (!candidate || !available() || !candidate.element.isConnected ||
+        candidate.element.closest('[data-preview-expanded]')) return hide()
     const { element } = candidate
     const { top, left, bottom, right: objectRight } = moveTargetBounds(candidate)
     const viewport = scroller!.getBoundingClientRect()

@@ -20,6 +20,7 @@ import { figureSizeAttributes, mediaSizeHTML, readMediaSize } from './media-size
 import { addKeepCopyControl, type CopyControls } from './keep-copy-control'
 import './document-file.css'
 import { pdfCard } from './pdf-card'
+import { markdownFullscreen } from './markdown-fullscreen'
 import type { PdfPoint } from './pdf-point'
 import type { PdfReturns } from './pdf-return'
 import type { openPDF } from './pdf-preview'
@@ -139,9 +140,11 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
   const pdfReturns = format === 'pdf' ? options.pdfReturns : undefined
   const pdf = format === 'pdf' ? pdfCard(dom, controls, status, preview, action, original,
     attachmentReference(node), view, getPos, openPreview) : undefined
+  const fullscreen = format === 'md' ? markdownFullscreen(dom, controls, status, preview, view, getPos, openPreview) : undefined
 
   function refresh() {
     action.hidden = options!.preferences()[pref] === false
+    fullscreen?.refresh(action.hidden)
     for (const tool of tools) tool.hidden = action.hidden || !view.editable
     if (action.hidden && request) collapse()
     const expanded = !!request
@@ -186,6 +189,7 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
     markdown?.destroy()
     markdown = undefined
     pdf?.exit()
+    fullscreen?.exit()
     const id = request
     request = undefined
     loading = undefined
@@ -313,7 +317,8 @@ function documentView(node: PMNode, view: EditorView, getPos: () => number | und
       node = next
       return true
     },
-    stopEvent: event => event.target instanceof Element && !!event.target.closest('button, .document-preview, .pdf-export-dialog'),
+    stopEvent: event => event.target instanceof Element &&
+      !!event.target.closest('button, .document-preview, .pdf-export-dialog, .markdown-fullscreen-tools'),
     ignoreMutation: record => record.type !== 'selection' || preview.contains(record.target),
     destroy() {
       project?.destroy?.()

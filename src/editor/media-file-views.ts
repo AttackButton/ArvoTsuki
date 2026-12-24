@@ -33,7 +33,7 @@ export class MediaFileViews {
     dom.className = 'media-file'
     dom.contentEditable = 'false'
     const host: MediaHost = { dom, node, getPos,
-      mount() { host.card = mountMediaCard(dom, host.node, options, getPos) },
+      mount() { host.card = mountMediaCard(dom, host.node, options, getPos, view) },
     }
     const sizing = blockResize(view, dom, getPos, node)
     this.hosts.add(host)

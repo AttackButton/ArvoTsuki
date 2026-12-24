@@ -1,7 +1,7 @@
 import { frameCommand } from '../shared/media-keys'
 import type { Preferences } from '../shared/api'
 import { t } from '../i18n'
-import { precisionBar, speedMenu } from './precision-controls'
+import { mediaPosition, precisionBar, speedMenu } from './precision-controls'
 import { adjacentSpeed, frameAction, speedLabel, type PrecisionAction, type PrecisionAnchor, type PrecisionController, type SpeedAPI } from './precision-model'
 export type { PrecisionState, PrecisionController, SpeedAPI } from './precision-model'
 
@@ -32,6 +32,7 @@ export function registerPrecision(dom: HTMLElement, controller: PrecisionControl
 
 class PrecisionRegistration {
   private bar?: ReturnType<typeof precisionBar>
+  private position?: ReturnType<typeof mediaPosition>
   private popup?: ReturnType<typeof speedMenu>
   private lastRate = 1
   private edited = false
@@ -77,7 +78,15 @@ class PrecisionRegistration {
     this.alive = false
     this.unbind()
     this.bar?.destroy()
+    this.position?.destroy()
     this.popup?.destroy()
+  }
+
+  // Called on every animation paint. Don't inspect playback preferences
+  // or reposition menus when only the displayed frame has changed.
+  positionChanged() {
+    this.bar?.update()
+    this.position?.update()
   }
 
   changed() {
@@ -91,9 +100,11 @@ class PrecisionRegistration {
     }
     if (state.unavailable) {
       this.bar?.destroy()
+      this.position?.destroy()
+      this.position = undefined
       this.popup?.destroy()
     } else {
-      this.bar?.update()
+      this.positionChanged()
       this.popup?.update()
     }
   }
@@ -130,6 +141,13 @@ class PrecisionRegistration {
     this.bar = precisionBar(this.dom, this.controller, this.openSpeeds, this.step, () => keys, () => { this.bar = undefined })
   }
 
+  private togglePosition = () => {
+    if (this.position) {
+      this.position.destroy()
+      this.position = undefined
+    } else this.position = mediaPosition(this.dom, this.controller)
+  }
+
   actions(): PrecisionAction[] {
     const state = this.controller.state()
     if (state.unavailable) return []
@@ -142,7 +160,11 @@ class PrecisionRegistration {
         { icon: 'next', ...frameAction(keys, 1, state.approximate), run: () => this.step(1) },
       )
     }
-    actions.push({ icon: 'controls', label: t('Controles de precisão'), pressed: !!this.bar, run: this.showBar })
+    actions.push(
+      { icon: 'position', label: this.controller.kind === 'animation' ? t('Mostrar quadro atual') : t('Mostrar tempo atual'),
+        pressed: !!this.position, run: this.togglePosition },
+      { icon: 'controls', label: t('Controles de precisão'), pressed: !!this.bar, run: this.showBar },
+    )
     return actions
   }
 

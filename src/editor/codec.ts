@@ -436,7 +436,8 @@ function writeBlock(n: JSONContent): RootContent {
     case 'orderedList':
     case 'taskList':
       if (a.markerWidth != null || a.listFormat ||
-        children.some((item) => item.attrs?.itemIndent || item.attrs?.lineIndent || item.attrs?.markerStyle || taskNeedsHTML(item) ||
+        children.some((item) => item.attrs?.itemIndent || item.attrs?.lineIndent || item.attrs?.markerStyle ||
+          item.attrs?.numberPrefix != null || taskNeedsHTML(item) ||
           item.content?.some(block => block.attrs?.foldGroup != null)))
         return { type: 'html', value: writeRich(n) }
       return {

@@ -7,7 +7,13 @@ export function markdownCardSearch(preview: HTMLElement, controls: HTMLElement, 
   const local = markdownSearch(() => target, () => setInternalSearch(preview, !local.panel.hidden))
   controls.append(local.button)
   row.append(local.panel)
-  preview.addEventListener('keydown', local.keyDown, true)
+  const card = preview.closest<HTMLElement>('.markdown-card') ?? preview
+  function keyDown(event: KeyboardEvent) {
+    if (!(event.target instanceof Element) || event.target.closest('[popover], dialog') ||
+      !preview.contains(event.target) && document.fullscreenElement !== card && !card.hasAttribute('data-preview-expanded')) return
+    local.keyDown(event)
+  }
+  card.addEventListener('keydown', keyDown, true)
   let active = false
   const registration = registerDocumentSearch(preview, {
     kind: 'markdown',
@@ -39,7 +45,7 @@ export function markdownCardSearch(preview: HTMLElement, controls: HTMLElement, 
       else local.refresh()
     },
     destroy() {
-      preview.removeEventListener('keydown', local.keyDown, true)
+      card.removeEventListener('keydown', keyDown, true)
       registration.destroy()
       local.destroy()
     },

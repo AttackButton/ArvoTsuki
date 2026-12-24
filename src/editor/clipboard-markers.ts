@@ -14,7 +14,8 @@ export function copiedRun(list: PMNode, index: number, items: readonly PMNode[])
   const run = listRun(list, index, items)
   if (list.type.name !== 'taskList') {
     copiedMarkers.set(run.attrs, items.map((_, i) => {
-      if (list.child(index + i).attrs.markerStyle) return 'm'
+      const attrs = list.child(index + i).attrs
+      if (attrs.markerStyle || attrs.numberPrefix) return 'm'
       // Keep an independent restart. A high number produced by copying
       // from the middle of a list is just a continuation.
       return list.type.name === 'orderedList' && (index + i > 0 || list.attrs.start === 1) ? 'n' : 'a'

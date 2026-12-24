@@ -4,9 +4,11 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { findInlineLinks, webAutoLinkEnabled } from './plain-web-links'
-import { destinationKey, type DocumentLink, type PdfCard } from '../shared/link-occurrences'
+import { destinationKey, CARD_HEADING_LIMIT, type DocumentLink, type MediaCard, type PdfCard } from '../shared/link-occurrences'
 import { isLocalPdf } from '../shared/document-file'
 import { attachmentId } from '../shared/attachment-identity'
+import { avKind } from '../shared/av-media'
+import { assetPath } from '../shared/image-asset'
 import { webAddress } from '../shared/web-links'
 import { videoURL } from './schema'
 import { isBlockMedia } from './media-range-selection'
@@ -21,21 +23,50 @@ export function linkDraftRevision(doc: PMNode) {
   return revision
 }
 
-const blockCache = new WeakMap<PMNode, DocumentLink[]>()
-const documentCache = new WeakMap<PMNode, { links: DocumentLink[]; pdfCards: PdfCard[] }>()
+const blockCache = new WeakMap<PMNode, { links: DocumentLink[]; images: Omit<MediaCard, 'heading'>[] }>()
+const headingCache = new WeakMap<PMNode, string>()
+const documentCache = new WeakMap<PMNode, { links: DocumentLink[]; pdfCards: Required<PdfCard>[]; mediaCards: MediaCard[] }>()
 
-export function pdfCard(src: string, documentId?: string | null): PdfCard | undefined {
-  if (!isLocalPdf(src)) return
-  const reading = attachmentId(src, documentId)
-  if (reading) return { file: attachmentId(src)!, reading }
+function cardIdentity(src: string, documentId?: string | null) {
+  const file = attachmentId(src)
+  if (!file) return
+  const reading = documentId == null ? file : attachmentId(src, documentId)
+  if (reading) return { file, reading }
 }
 
-function blockLinks(block: PMNode) {
+export function pdfCard(src: string, documentId?: string | null): PdfCard | undefined {
+  if (isLocalPdf(src)) return cardIdentity(src, documentId)
+}
+
+export function mediaCard(src: string, documentId?: string | null): Omit<MediaCard, 'heading' | 'pos'> | undefined {
+  const card = cardIdentity(src, documentId)
+  if (!card) return
+  if (assetPath.test(src)) return { ...card, kind: 'image' }
+  const kind = avKind(src)
+  if (kind) return { ...card, kind }
+}
+
+function cardHeading(node?: PMNode) {
+  if (!node) return ''
+  const cached = headingCache.get(node)
+  if (cached !== undefined) return cached
+  const text = node.textBetween(0, node.content.size, '', ' ').replace(/\s+/g, ' ').trim()
+  const label = text.length <= CARD_HEADING_LIMIT ? text : text.slice(0, CARD_HEADING_LIMIT - 1).replace(/[\uD800-\uDBFF]$/, '') + '…'
+  headingCache.set(node, label)
+  return label
+}
+
+function blockReferences(block: PMNode) {
   const cached = blockCache.get(block)
   if (cached) return cached
   const ranges: Array<Pick<DocumentLink, 'from' | 'to' | 'href' | 'isMedia'>> = []
+  const images: Omit<MediaCard, 'heading'>[] = []
   // ProseMirror can split a single hyperlink across inline formatting marks.
   block.forEach((node, from) => {
+    if (node.type.name === 'image') {
+      const card = mediaCard(node.attrs.src, node.attrs.documentId)
+      if (card?.kind === 'image') images.push({ ...card, pos: from })
+    }
     const href = node.marks.find(mark => mark.type.name === 'link')?.attrs.href
     if (!href) return
     const last = ranges.at(-1)
@@ -52,8 +83,9 @@ function blockLinks(block: PMNode) {
     before: text(Math.max(0, link.from - 42), link.from),
     after: text(link.to, Math.min(block.content.size, link.to + 42)),
   }))
-  blockCache.set(block, links)
-  return links
+  const result = { links, images }
+  blockCache.set(block, result)
+  return result
 }
 
 /** Shared by the live editor and background indexing of the canonical Markdown codec's output. */
@@ -61,26 +93,38 @@ export function documentReferences(doc: PMNode) {
   const cached = documentCache.get(doc)
   if (cached) return cached
   const links: DocumentLink[] = []
-  const pdfs: PdfCard[] = []
-  doc.descendants((node, pos) => {
-    if (isBlockMedia(node)) {
-      if (node.type.name === 'documentFile') {
-        const card = pdfCard(node.attrs.src, node.attrs.documentId)
-        if (card) pdfs.push(card)
+  const pdfs: Required<PdfCard>[] = []
+  const mediaCards: MediaCard[] = []
+  // As in the outline, a heading in a table cell only applies inside that cell.
+  function walk(parent: PMNode, start: number, heading?: PMNode) {
+    parent.forEach((node, offset) => {
+      const pos = start + offset
+      if (isBlockMedia(node)) {
+        if (node.type.name === 'documentFile') {
+          const card = pdfCard(node.attrs.src, node.attrs.documentId)
+          if (card) pdfs.push({ ...card, pos, heading: cardHeading(heading) })
+        } else if (node.type.name === 'mediaFile') {
+          const card = mediaCard(node.attrs.src, node.attrs.documentId)
+          if (card && card.kind !== 'image') mediaCards.push({ ...card, pos, heading: cardHeading(heading) })
+        }
+        const youtube = node.type.name === 'youtubeCard'
+        const href = youtube ? videoURL(node.attrs.videoId, node.attrs.start) : webAddress(node.attrs.src)?.href
+        if (href) links.push({ from: pos, to: pos + node.nodeSize, href,
+          label: (youtube ? node.attrs.title : node.attrs.name) || href, before: '', after: '' })
+      } else if (node.isTextblock) {
+        if (node.type.name === 'heading') heading = node
+        if (!node.type.spec.code) {
+          const block = blockReferences(node)
+          for (const link of block.links) links.push({ ...link, from: pos + 1 + link.from, to: pos + 1 + link.to })
+          for (const image of block.images) mediaCards.push({ ...image, pos: pos + 1 + image.pos, heading: cardHeading(heading) })
+        }
+      } else if (!node.isLeaf) {
+        walk(node, pos + 1, heading)
       }
-      const youtube = node.type.name === 'youtubeCard'
-      const href = youtube ? videoURL(node.attrs.videoId, node.attrs.start) : webAddress(node.attrs.src)?.href
-      if (href) links.push({ from: pos, to: pos + node.nodeSize, href,
-        label: (youtube ? node.attrs.title : node.attrs.name) || href, before: '', after: '' })
-      return false
-    }
-    if (!node.isTextblock) return true
-    if (!node.type.spec.code) {
-      for (const link of blockLinks(node)) links.push({ ...link, from: pos + 1 + link.from, to: pos + 1 + link.to })
-    }
-    return false
-  })
-  const result = { links, pdfCards: pdfs }
+    })
+  }
+  walk(doc, 0)
+  const result = { links, pdfCards: pdfs, mediaCards }
   documentCache.set(doc, result)
   return result
 }

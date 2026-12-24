@@ -24,6 +24,7 @@ import type { CopyControls } from '../editor/keep-copy-control'
 import { createMediaTransfer, isMediaTransferTransaction } from '../editor/media-transfer'
 import { ImageResize } from '../editor/image-resize'
 import { noteLinkProps } from '../editor/note-links'
+import { ImageCountBadges } from '../editor/image-counts'
 import { LinkCountBadges } from '../editor/link-occurrences'
 import { LinkAvailability } from '../editor/link-availability'
 import { PdfCitationDecoration } from '../editor/pdf-citation-decoration'
@@ -292,6 +293,7 @@ export async function loadSession(
         PlainWebLinks.configure({ enabled: mediaPreferences().autoLinkWebUrls !== false }),
         ReadingColors,
         LinkCountBadges,
+        ImageCountBadges,
         LinkAvailability.configure({ openDestination }),
         PdfCitationDecoration,
         FootnoteNumbering,
@@ -424,7 +426,7 @@ export async function loadSession(
         if (active || !tabOpen) return
         const root = editor.view.dom
         if (prefs.keepPdfOpen === false || prefs.previewPdf === false) {
-          for (const card of root.querySelectorAll('.document-file')) card.dispatchEvent(new Event('close-preview'))
+          for (const card of root.querySelectorAll('.pdf-card')) card.dispatchEvent(new Event('close-preview'))
         }
         if (prefs.keepWebsiteOpen === false) {
           for (const card of root.querySelectorAll('.website-card')) card.dispatchEvent(new Event('close-preview'))

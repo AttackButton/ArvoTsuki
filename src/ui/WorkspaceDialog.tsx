@@ -75,9 +75,10 @@ export interface DialogValues {
     | 'localAnimationMode' | 'webAnimationMode' | 'localMediaMode' | 'webMediaMode'
     | 'keepPdfOpen' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'
     | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'showOpenMediaInDefaultApp' | 'showSelectedImageInfo'
+    | 'showImageOccurrences' | 'showVideoOccurrences' | 'showAudioOccurrences'
     | 'previewPdf' | 'previewMarkdown' | 'previewText' | 'pasteWebsiteCards' | 'pastePdfCards'
     | 'markdownAutoEdit' | 'markdownAutoSaveLinked'
-    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand' | 'pdfSelectionLinks'
+    | 'pdfColors' | 'pdfConfirmDelete' | 'pdfResume' | 'pdfExpand' | 'pdfSelectionLinks' | 'showPdfOccurrences'
     | 'previewAseprite' | 'fileAssociations' | 'storageIndicators'
     | 'enableConversationImport' | 'downloadConversationImages' | keyof OcrOptions
     | 'lineHeight' | 'pageWidth' | 'pageWidthMode' | 'rememberReadingPosition' | 'restoreTabsOnStartup' | 'showTabCount' | 'tabCountMode'
@@ -436,6 +437,11 @@ function WorkspaceFields({
   const [linkColors, setLinkColors] = useState(prefs.linkColors)
   const [includeImageSourceLink, setImageSourceLink] = useState(prefs.includeImageSourceLink)
   const [showSelectedImageInfo, setShowSelectedImageInfo] = useState(prefs.showSelectedImageInfo)
+  const [mediaOccurrences, setMediaOccurrences] = useState({
+    showImageOccurrences: prefs.showImageOccurrences !== false,
+    showVideoOccurrences: prefs.showVideoOccurrences !== false,
+    showAudioOccurrences: prefs.showAudioOccurrences !== false,
+  })
   const [localAnimationMode, setLocalAnimationMode] = useState(prefs.localAnimationMode)
   const [webAnimationMode, setWebAnimationMode] = useState(prefs.webAnimationMode)
   const [localMediaMode, setLocalMediaMode] = useState(prefs.localMediaMode)
@@ -448,6 +454,7 @@ function WorkspaceFields({
     markdownAutoEdit: prefs.markdownAutoEdit, markdownAutoSaveLinked: prefs.markdownAutoSaveLinked,
     pdfColors: prefs.pdfColors, pdfConfirmDelete: prefs.pdfConfirmDelete, pdfResume: prefs.pdfResume, pdfExpand: prefs.pdfExpand,
     pdfSelectionLinks: prefs.pdfSelectionLinks,
+    showPdfOccurrences: prefs.showPdfOccurrences !== false,
     previewAseprite: prefs.previewAseprite,
   })
   const [fileAssociations, setFileAssociations] = useState(prefs.fileAssociations)
@@ -554,6 +561,7 @@ function WorkspaceFields({
       linkColors,
       includeImageSourceLink,
       showSelectedImageInfo,
+      ...mediaOccurrences,
       localAnimationMode,
       webAnimationMode,
       localMediaMode,
@@ -1069,7 +1077,7 @@ function WorkspaceFields({
               </fieldset>
               <OcrPreferences api={ocrApi} options={ocr} change={setOcr} saved={savedLanguages} previewPdf={documentPreviews.previewPdf} />
               <fieldset className="confirm-options">
-                <legend>{t('Imagens e vídeos')}</legend>
+                <legend>{t('Imagens, vídeos e áudios')}</legend>
                 <label className="pref-check pref-switch" data-preference-keywords={fields.showSelectedImageInfo.keywords}>
                   <input type="checkbox" role="switch" checked={showSelectedImageInfo} aria-describedby="selected-image-info-hint"
                     onChange={event => setShowSelectedImageInfo(event.target.checked)} />
@@ -1078,6 +1086,13 @@ function WorkspaceFields({
                 <p className="pref-note" id="selected-image-info-hint">
                   {t('Exibe o formato e as dimensões originais abaixo da imagem, por exemplo, PNG · 1920 × 1080 px.')}
                 </p>
+                {(['showImageOccurrences', 'showVideoOccurrences', 'showAudioOccurrences'] as const).map(key => (
+                  <label key={key} className="pref-check" data-preference-keywords={fields[key].keywords}>
+                    <input type="checkbox" checked={mediaOccurrences[key]} onChange={event =>
+                      setMediaOccurrences({ ...mediaOccurrences, [key]: event.target.checked })} />
+                    {fields[key].label}
+                  </label>
+                ))}
                 <label className="pref-check">
                   <input type="checkbox" checked={showOpenMediaInDefaultApp} aria-describedby="default-media-hint"
                     onChange={event => setShowOpenMediaInDefaultApp(event.target.checked)} />
@@ -1243,7 +1258,7 @@ function WorkspaceFields({
               </fieldset>
               <fieldset className="confirm-options">
                 <legend>{t('Leitor de PDF')}</legend>
-                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete', 'pdfSelectionLinks'] as const).map(key => (
+                {(['pdfResume', 'pdfExpand', 'pdfConfirmDelete', 'pdfSelectionLinks', 'showPdfOccurrences'] as const).map(key => (
                   <label key={key} className="pref-check" data-preference-keywords={fields[key].keywords}>
                     <input type="checkbox" checked={documentPreviews[key]} onChange={event =>
                       setDocumentPreviews({ ...documentPreviews, [key]: event.target.checked })} />

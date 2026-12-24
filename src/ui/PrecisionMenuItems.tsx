@@ -1,9 +1,9 @@
-import { Gauge, SlidersHorizontal, StepBack, StepForward } from 'lucide-react'
+import { Gauge, SlidersHorizontal, StepBack, StepForward, Timer } from 'lucide-react'
 import { precisionAt } from '../editor/precision'
 import { formatShortcut } from '../editor/shortcut-map'
 import { MenuItem, type Anchor } from './Controls'
 
-const icons = { speed: <Gauge />, previous: <StepBack />, next: <StepForward />, controls: <SlidersHorizontal /> }
+const icons = { speed: <Gauge />, previous: <StepBack />, next: <StepForward />, controls: <SlidersHorizontal />, position: <Timer /> }
 
 export function PrecisionMenuItems({ target, at, close }: { target?: Element | null; at: Anchor; close(): void }) {
   const player = precisionAt(target)

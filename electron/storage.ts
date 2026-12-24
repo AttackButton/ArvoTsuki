@@ -1,7 +1,7 @@
 import { getLanguage, t } from '../src/i18n'
 import { convertMarkdown } from './import-markdown'
 import { createHash, randomUUID } from 'node:crypto'
-import { updateAttachment } from './attachment-documents'
+import { attachmentBookmarkKey, migrateAttachmentBookmarks, updateAttachment } from './attachment-documents'
 import { readHeaders, updateHeaders } from './header-store'
 import { applyTemplateMetadata, pruneTemplateDefaults, readNoteTemplates, templateForUse, updateNoteTemplates } from './note-template-store'
 import type { NoteTemplate, NoteTemplateAction, TemplateUse } from '../src/shared/note-templates'
@@ -11,7 +11,8 @@ import { indexInlineTags, readTags, updateTags } from './tag-store'
 import { inlineTagIds } from './inline-tags'
 import type { TagAction } from '../src/shared/tags'
 import type { AttachmentReference, AttachmentAction } from '../src/shared/attachment-state'
-import { mediaBookmarkSource, type MediaBookmark, type MediaBookmarkAction } from '../src/shared/media-bookmarks'
+import { localBookmarkKind, mediaBookmarkSource, type MediaBookmark, type MediaBookmarkAction } from '../src/shared/media-bookmarks'
+import { animatedImageURL } from '../src/shared/animated-image'
 import { constants, type BigIntStats } from 'node:fs'
 import {
   copyFile,
@@ -105,20 +106,22 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 // Previously released versions reject unknown keys in preferences.json and
 // library-icons.json. Keep each file readable by the version that created it.
-const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'markdown-editing', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'pending-link-confirmation', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
+const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-occurrences', 'audio-occurrences', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'markdown-editing', 'pdf-reader', 'pdf-selection-links', 'pdf-occurrences', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'pending-link-confirmation', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
 function preferenceFiles(prefs: Preferences) {
   const {
     language, plugins, calendarDates, showTagCounts, showPageTags, typedTags, tagStyle, treeIconStyle, treeIconColors, showCurrentPageIcon, pasteYoutubeCards, showActionNotices,
     backupSetupReminder, backupSetupMonths, backupDriveReminder, backupDriveMonths,
     autoHideLibraryScrollbars, autoHideHorizontalScrollbars, searchScope,
-    localAnimationMode, webAnimationMode, showSelectedImageInfo, localMediaMode, webMediaMode,
+    localAnimationMode, webAnimationMode, showSelectedImageInfo,
+    showImageOccurrences, showVideoOccurrences, showAudioOccurrences,
+    localMediaMode, webMediaMode,
     showLocalVideoThumbnails, showWebVideoThumbnails, showOpenMediaInDefaultApp,
     rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
     tableColorPalette, confirmTableDeletion, showTableExpandButtons, confirmMediaDeletion, confirmSingleMediaDeletion, recentTextColors,
     previewPdf, previewMarkdown, previewText, previewAseprite, projectImport, fileAssociations, storageIndicators, showHeadingFoldControls, readOnlyPageIds,
     markdownAutoEdit, markdownAutoSaveLinked,
     foldControlsOnHover,
-    pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks,
+    pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks, showPdfOccurrences,
     nightMode, nightPreserveImages, nightMonochrome, nightScope,
     versionHistoryEnabled, versionIntervalMinutes, versionRetentionDays, versionStorageMB,
     pageWidthMode, pageLayoutOverrides,
@@ -156,6 +159,9 @@ function preferenceFiles(prefs: Preferences) {
     'youtube-title-lookup': { fetchYoutubeTitleOnInsert },
     'image-playback': { localAnimationMode, webAnimationMode },
     'selected-image-info': { showSelectedImageInfo },
+    'media-occurrences': { showImageOccurrences, showVideoOccurrences },
+    // Older builds reject the entire media group if it contains an unknown key.
+    'audio-occurrences': { showAudioOccurrences },
     'media-playback': { localMediaMode, webMediaMode },
     'media-controls': { rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel },
     'playback-continuity': { keepPdfOpen, keepWebsiteOpen, keepVideoPlaying, keepYoutubePlaying, keepAnimationPlaying, playAnimationsOnOpen },
@@ -165,6 +171,7 @@ function preferenceFiles(prefs: Preferences) {
     'markdown-editing': { markdownAutoEdit, markdownAutoSaveLinked },
     'pdf-reader': { pdfColors, pdfConfirmDelete, pdfResume, pdfExpand },
     'pdf-selection-links': { pdfSelectionLinks },
+    'pdf-occurrences': { showPdfOccurrences },
     'project-files': { previewAseprite, projectImport },
     'file-associations': { fileAssociations, storageIndicators },
     'embed-preferences': { pasteWebsiteCards, pastePdfCards, pageEmbedOverrides },
@@ -352,10 +359,12 @@ async function readSearchFile(path: string) {
   }
 }
 
+const bookmarkFrameColumn = 'frame INTEGER CHECK(frame BETWEEN 1 AND ' + Number.MAX_SAFE_INTEGER + ')'
 const mediaBookmarkTable = `
   CREATE TABLE IF NOT EXISTS media_bookmarks (
     id TEXT PRIMARY KEY, source TEXT NOT NULL, seconds REAL NOT NULL CHECK(seconds >= 0),
-    title TEXT NOT NULL CHECK(length(title) <= 200)
+    title TEXT NOT NULL CHECK(length(title) <= 200),
+    ${bookmarkFrameColumn}
   ) STRICT;
 `
 
@@ -426,7 +435,10 @@ export class Library {
           SELECT rowid,id,source,seconds,title FROM media_bookmarks_seconds;
         DROP TABLE media_bookmarks_seconds;
       `)
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('media_bookmarks') WHERE name='frame'").get())
+        this.db.exec('ALTER TABLE media_bookmarks ADD COLUMN ' + bookmarkFrameColumn)
       this.db.exec('CREATE INDEX IF NOT EXISTS bookmarks_by_source ON media_bookmarks(source,seconds)')
+      migrateAttachmentBookmarks(this.db)
       this.db.exec('DROP TRIGGER IF EXISTS archive_deleted_item')
       this.db.exec('DROP TRIGGER IF EXISTS purge_page_tags')
       // Earlier revisions stored just the head. NULL keeps the natural section boundary.
@@ -729,17 +741,23 @@ export class Library {
     })
   }
 
-  mediaBookmarks(src: string, action?: MediaBookmarkAction): Promise<MediaBookmark[]> {
+  mediaBookmarks(src: string, action?: MediaBookmarkAction, documentId?: string | null): Promise<MediaBookmark[]> {
     return this.run(async () => {
-      const key = await this.mediaKey(src, action?.type === 'add' || action?.type === 'edit')
-      const list = () => this.db.prepare('SELECT id,seconds,title FROM media_bookmarks WHERE source=? ORDER BY seconds,rowid')
-        .all(key).map(row => ({ id: String(row.id), seconds: Number(row.seconds), title: String(row.title) }))
+      const source = await this.mediaKey(src, action?.type === 'add' || action?.type === 'edit')
+      const key = documentId == null ? source : attachmentBookmarkKey(this.db, source, documentId)
+      const list = () => this.db.prepare('SELECT id,seconds,title,frame FROM media_bookmarks WHERE source=? ORDER BY seconds,rowid')
+        .all(key).map(row => ({ id: String(row.id), seconds: Number(row.seconds), title: String(row.title),
+          ...(row.frame !== null && { frame: Number(row.frame) }) }))
       if (action === undefined) return list()
       if (!action || typeof action !== 'object' || Array.isArray(action) || !['add', 'edit', 'remove'].includes(action.type) ||
           (action.type !== 'add' && !isId(action.id))) throw Error(t('Não foi possível atualizar esta marcação.'))
       if (action.type !== 'remove') {
         const seconds = action.seconds
         const wholeSeconds = key.startsWith('youtube:') || key.startsWith('spotify:')
+        if (action.frame !== undefined) {
+          const animation = localBookmarkKind(source) === 'animation' || (source.startsWith('av:') && animatedImageURL(src))
+          if (!animation || !Number.isSafeInteger(action.frame) || action.frame < 1) throw Error(t('Posição inválida.'))
+        }
         if (!Number.isFinite(seconds) || seconds < 0 || (!Number.isSafeInteger(seconds) &&
             (wholeSeconds || !Number.isSafeInteger(Math.round(seconds * 1000)) || Math.round(seconds * 1000) / 1000 !== seconds)))
           throw Error(t('Posição inválida.'))
@@ -748,13 +766,13 @@ export class Library {
       }
       return this.transaction(() => {
         if (action.type === 'add') {
-          this.db.prepare('INSERT INTO media_bookmarks(id,source,seconds,title) VALUES(?,?,?,?)')
-            .run(randomUUID(), key, action.seconds, action.title.trim())
+          this.db.prepare('INSERT INTO media_bookmarks(id,source,seconds,title,frame) VALUES(?,?,?,?,?)')
+            .run(randomUUID(), key, action.seconds, action.title.trim(), action.frame ?? null)
         } else {
           const result = action.type === 'remove'
             ? this.db.prepare('DELETE FROM media_bookmarks WHERE id=? AND source=?').run(action.id, key)
-            : this.db.prepare('UPDATE media_bookmarks SET seconds=?,title=? WHERE id=? AND source=?')
-              .run(action.seconds, action.title.trim(), action.id, key)
+            : this.db.prepare('UPDATE media_bookmarks SET seconds=?,title=?,frame=? WHERE id=? AND source=?')
+              .run(action.seconds, action.title.trim(), action.frame ?? null, action.id, key)
           if (!result.changes) throw Error(t('A marcação mudou em outra aba. Confira a versão atual.'))
         }
         return list()

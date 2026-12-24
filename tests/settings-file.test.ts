@@ -20,6 +20,11 @@ it('cada preferência tem um grupo portátil ou fica explicitamente na bibliotec
   expect(Object.keys(JSON.parse(serializeSettings(defaults)).settings).sort()).toEqual(keys.sort())
 })
 
+it('importa a contagem de imagens, vídeos, áudios e PDFs de forma independente', () => {
+  const options = { showImageOccurrences: false, showVideoOccurrences: true, showAudioOccurrences: false, showPdfOccurrences: false }
+  expect(parseSettings(serializeSettings(options), []).settings).toEqual(options)
+})
+
 it('leva a abertura do Markdown para outra biblioteca sem autorizar a gravação automática dos originais', () => {
   const text = serializeSettings({ markdownAutoEdit: false, markdownAutoSaveLinked: true })
   expect(parseSettings(text, []).settings).toEqual({ markdownAutoEdit: false })

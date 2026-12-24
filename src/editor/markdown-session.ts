@@ -17,6 +17,13 @@ export const markdownUpdate = 'markdownCardUpdate'
 export const readers = new Set<MarkdownReader>()
 export const visualEditors = new WeakMap<Element, Editor>()
 
+export function focusMarkdownPreview(preview: HTMLElement) {
+  const root = preview.querySelector<HTMLElement>('[data-markdown-visual]')
+  const editor = root && visualEditors.get(root)
+  if (editor?.isEditable) editor.view.focus()
+  else (root ?? preview).focus({ preventScroll: true })
+}
+
 export async function flushMarkdown(view?: EditorView) {
   await Promise.all([...readers].filter(reader => !view || reader.view === view).map(reader => reader.flush()))
 }

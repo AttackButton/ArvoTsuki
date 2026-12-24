@@ -1,6 +1,6 @@
 import { getLanguage, t } from '../i18n'
 import { surfaceRef } from './motion'
-import { focusSelection } from '../editor/selection-focus'
+import { focusPaneSelection } from '../editor/selection-focus'
 import { onOcrCleared, onOcrRescan } from '../editor/ocr-events'
 import { resultOcrFiles, type ClearScope } from './ocr-management'
 import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react'
@@ -393,7 +393,7 @@ export function FindBar({ ref, editor, pageId, openPageIds, folderId, dirtyPage,
   }
   function dismiss() {
     close()
-    if (editor && !editor.isDestroyed) focusSelection(editor.view)
+    if (editor && !editor.isDestroyed) focusPaneSelection(editor.view)
   }
   function open(hit: ResultTarget) {
     setLastOpened(resultKey(hit))

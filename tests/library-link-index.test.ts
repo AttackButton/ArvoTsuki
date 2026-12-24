@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { LibraryLinkIndex } from '../electron/link-index'
 import type { TreeItem } from '../src/shared/api'
-import { LINK_PAGE_SIZE } from '../src/shared/link-occurrences'
+import { LINK_PAGE_SIZE, CARD_HEADING_LIMIT, type MediaCard, type PdfCard } from '../src/shared/link-occurrences'
 import { headingLink, notebookLink, noteLink, tableLink } from '../src/shared/note-link'
 
 it('pagina por ocorrência, substitui a contribuição de um rascunho e invalida alterações e remoções', async () => {
@@ -41,6 +41,65 @@ it('pagina por ocorrência, substitui a contribuição de um rascunho e invalida
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
+})
+
+it('preserva repetições de PDF, dá prioridade ao rascunho e valida os locais enviados ao índice', async () => {
+  const id = randomUUID(), file = randomUUID()
+  const items: TreeItem[] = [{ id, name: 'Aula', kind: 'page', parentId: null, position: 0 }]
+  const index = new LibraryLinkIndex(() => import.meta.filename)
+  const [change] = await index.changed(items)
+  const card = { file, reading: file }
+  const pdfCards = [{ ...card, pos: 0, heading: '' }, { ...card, pos: 23, heading: 'Aula' }]
+  const page = { id, revision: 'r', links: [], pdfCards }
+  index.update([{ ...change, page }])
+  const draft = (cards: PdfCard[]) => ({ pdfCards: true, drafts: [{ ...page, pdfCards: cards }] })
+  const moved = { ...card, pos: 42, heading: 'Revisão' }
+  expect(index.query(items, draft([card])).pdfCards).toEqual({ [id]: [card] })
+  expect(index.query(items, draft([moved])).pdfCards).toEqual({ [id]: [moved] })
+  expect(index.query(items, draft([])).pdfCards).toEqual({})
+  expect(index.query(items, { pdfCards: true }).pdfCards).toEqual({ [id]: pdfCards })
+  for (const invalid of [{ pos: -1 }, { pos: 1.5 }, { pos: 2 ** 53 }, { heading: 'x'.repeat(CARD_HEADING_LIMIT + 1) }]) {
+    const query = draft([{ ...moved, ...invalid }])
+    expect(() => index.query(items, query)).toThrow(/inválida/)
+    expect(() => index.update([{ ...change, page: query.drafts[0] }])).toThrow(/inválido/)
+  }
+})
+
+it('retorna imagens, vídeos e áudios por nota, substitui o conteúdo pelo rascunho e valida os resultados', async () => {
+  const id = randomUUID(), file = randomUUID()
+  const items: TreeItem[] = [{ id, name: 'Aula', kind: 'page', parentId: null, position: 0 }]
+  const index = new LibraryLinkIndex(() => import.meta.filename)
+  const [change] = await index.changed(items)
+  const video: MediaCard = { file, reading: file, kind: 'video', pos: 0, heading: '' }
+  const image: MediaCard = { file: randomUUID(), reading: randomUUID(), kind: 'image', pos: 18, heading: 'Fluxo' }
+  const audio: MediaCard = { file: randomUUID(), reading: randomUUID(), kind: 'audio', pos: 30, heading: 'Diálogo' }
+  const mediaCards = [video, image, { ...video, pos: 25 }, audio]
+  const page = { id, revision: 'r', links: [], mediaCards }
+  index.update([{ ...change, page }])
+  expect(index.query(items, { pdfCards: true }).mediaCards).toBeUndefined()
+  expect(index.query(items, { mediaCards: true }).pdfCards).toBeUndefined()
+  expect(index.query(items, { mediaCards: true, pdfCards: true })).toMatchObject({
+    total: 0, mediaCards: { [id]: mediaCards }, pdfCards: {},
+  })
+  expect(index.query(items, { mediaCards: true, drafts: [{ ...page, mediaCards: [] }] }).mediaCards).toEqual({})
+  for (const invalid of [{ kind: 'file' }, { pos: -1 }, { pos: undefined }, { heading: undefined }, { file: 'x' }, { reading: 'x' }]) {
+    const draft = { ...page, mediaCards: [{ ...image, ...invalid } as MediaCard] }
+    expect(() => index.query(items, { mediaCards: true, drafts: [draft] })).toThrow(/inválida/)
+    expect(() => index.update([{ ...change, page: draft }])).toThrow(/inválido/)
+  }
+})
+
+it('conta juntos os cartões do mesmo vídeo do YouTube apenas quando o instante de início coincide', () => {
+  const id = randomUUID()
+  const items: TreeItem[] = [{ id, name: 'Aula', kind: 'page', parentId: null, position: 0 }]
+  const index = new LibraryLinkIndex(() => '')
+  const video = 'https://www.youtube.com/watch?v=jQZ12jmwx7w'
+  const first = video + '&t=191s', next = video + '&t=192s'
+  const links = [video, first, next, first].map((href, from) => ({ href, from, to: from + 1, label: 'Aula', before: '', after: '' }))
+  const drafts = [{ id, revision: null, links }]
+  const result = index.query(items, { drafts, countHrefs: [video, first, next], href: first, offset: 0 })
+  expect(result.destinationCounts).toEqual({ [video]: 1, [first]: 2, [next]: 1 })
+  expect(result.rows.map(row => row.from)).toEqual([1, 3])
 })
 
 it('calcula os contadores solicitados como Quem cita este destino e filtra os resultados antes de paginar', () => {

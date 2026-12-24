@@ -193,6 +193,9 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   downloadConversationImages: boolean
   includeImageSourceLink: boolean
   showSelectedImageInfo: boolean
+  showImageOccurrences: boolean
+  showVideoOccurrences: boolean
+  showAudioOccurrences: boolean
   localAnimationMode: AnimationMode
   webAnimationMode: AnimationMode
   localMediaMode: PlaybackMode
@@ -207,6 +210,7 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   pdfColors: string[]
   pdfConfirmDelete: boolean
   pdfSelectionLinks: boolean
+  showPdfOccurrences: boolean
   pdfResume: boolean
   pdfExpand: boolean
   previewMarkdown: boolean
@@ -505,7 +509,7 @@ export interface DesktopAPI {
   saveHeadingFolds(id: string, revision: string, positions: number[], ends?: Record<number, number>): Promise<void>
   saveYoutubePositions(id: string, changes: Record<string, number>): Promise<void>
   fetchYoutubeTitle(videoId: string): Promise<string | null>
-  mediaBookmarks(src: string, action?: MediaBookmarkAction): Promise<MediaBookmark[]>
+  mediaBookmarks(src: string, action?: MediaBookmarkAction, documentId?: string | null): Promise<MediaBookmark[]>
   mediaSpeed(src: string, rate?: number): Promise<number | null>
   /** Captures the previous session once per window, before reading the current tabs. */
   beginTabSession(): Promise<TabSession>
@@ -562,7 +566,7 @@ export interface DesktopAPI {
   cancelMediaCache(id: string): Promise<void>
   exportNoteImage(src: string, action: 'copyFile' | 'saveAs', suggestedName?: string): Promise<void>
   importImage(source: ImageImportSource): Promise<ImportedImage>
-  readAnimation(src: string): Promise<{ bytes: Uint8Array<ArrayBuffer>; mime: 'image/gif' | 'image/webp' | 'image/png' | 'image/jpeg'; animated: boolean; width: number; height: number }>
+  readAnimation(src: string): Promise<{ bytes: Uint8Array<ArrayBuffer>; mime: 'image/gif' | 'image/webp' | 'image/png' | 'image/jpeg'; animated: boolean; frameCount?: number; width: number; height: number }>
   importClipboardImages(): Promise<ImportedImage[]>
   copyNoteImage(src: string, html: string, text: string, clipboardToken?: string): Promise<void>
   copyImageText(src: string): Promise<boolean>
