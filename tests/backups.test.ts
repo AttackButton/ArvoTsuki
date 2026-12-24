@@ -2,12 +2,15 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Backups } from '../electron/backups'
+import { inspectBackup, restoreBackup } from '../electron/backup-restore'
 import { serializeSettings, settingsFileName } from '../electron/settings-file'
 import { Library } from '../electron/storage'
+import { animation } from './synthetic/images'
+import { mediaPath } from './synthetic/paths'
 
 let root: string, folder: string, library: Library, backups: Backups
 const warn = vi.fn()
@@ -530,13 +533,23 @@ it('detecta edições só no SQLite e restaura duas leituras independentes com u
   expect(await readdir(folder)).toHaveLength(1)
 })
 
-it('detecta e recupera alterações só nos marcadores de tempo da biblioteca', async () => {
-  const filename = randomUUID() + '.m4a'
+it.each(['audio.m4a', 'video.webm', 'Quadros.webp'])('detecta e recupera alterações só nos marcadores de tempo de %s', async name => {
+  const filename = randomUUID() + extname(name)
   const asset = '../assets/' + filename
-  await writeFile(join(root, 'assets', filename), 'Aula')
+  const bytes = name === 'Quadros.webp' ? animation('webp')
+    : await readFile(mediaPath('playback/' + name))
+  await writeFile(join(root, 'assets', filename), bytes)
+  const ref = { src: asset, name }
+  const saved = await library.mediaBookmarks(asset, { type: 'add', seconds: 0, title: 'Rever' })
+  const copy = await library.attachmentDocument(ref, { type: 'copy', name: 'Estudo', clean: false })
+  const empty = await library.attachmentDocument(ref, { type: 'copy', name: 'Nova leitura', clean: true })
   await backups.configure(folder)
   const first = await completed()
-  const saved = await library.mediaBookmarks(asset, { type: 'add', seconds: 191, title: 'Rever' })
+  const [mark] = await library.mediaBookmarks(asset, undefined, copy.id)
+  // For WebP only the frame changes, so the backup must notice it even at the same time.
+  const patch = name === 'Quadros.webp' ? { seconds: 0, title: 'Rever', frame: 1 } : { seconds: 0.25, title: 'Resumo' }
+  const edited = await library.mediaBookmarks(asset, { type: 'edit', id: mark.id, ...patch }, copy.id)
+  expect(edited[0]).toMatchObject(patch)
   backups.start(false)
   const second = await completed()
   expect(second.error).toBeNull()
@@ -544,10 +557,15 @@ it('detecta e recupera alterações só nos marcadores de tempo da biblioteca', 
   backups.start(false)
   expect(await completed()).toEqual(second)
   await library.mediaBookmarks(asset, { type: 'remove', id: saved[0].id })
-  const restored = await Library.open(second.lastBackup!)
+  const target = await mkdtemp(join(folder, 'restaurado-'))
+  const { fingerprint } = await inspectBackup(second.lastBackup!)
+  await restoreBackup(second.lastBackup!, target, fingerprint, new AbortController().signal)
+  const restored = await Library.open(target)
   try {
     expect(await restored.mediaBookmarks(asset)).toEqual(saved)
-    expect(await readFile(join(second.lastBackup!, 'assets', filename), 'utf8')).toBe('Aula')
+    expect(await restored.mediaBookmarks(asset, undefined, copy.id)).toEqual(edited)
+    expect(await restored.mediaBookmarks(asset, undefined, empty.id)).toEqual([])
+    expect(await readFile(join(target, 'assets', filename))).toEqual(bytes)
   } finally { await restored.close() }
 })
 

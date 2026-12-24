@@ -98,7 +98,7 @@ test('criar e vincular sugere o rótulo e, por padrão, troca apenas a ocorrênc
   await expect(selected(page)).toHaveText('Resumo novo')
   const created = (await page.evaluate(() => window.desktop.list())).find(item => item.name === 'Resumo novo')!
   expect(created).toMatchObject({ kind: 'page', parentId: source.parentId, position: source.position + 1 })
-  const replacement = 'folio-local://note/' + created.id
+  const replacement = 'arvotsuki://note/' + created.id
   expect(replacement).not.toBe(href)
   expect((await read(page, source.id)).markdown.trim()).toBe('[Referência](' + href + ') e [Resumo](' + replacement + ').')
   expect(await read(page, other.id)).toEqual(before)
@@ -119,7 +119,7 @@ test('vincular em lote pelo menu troca os endereços e conserva os três rótulo
   await all.check()
   await picker.getByRole('button', { name: 'Vincular', exact: true }).click()
   await expect(selected(page)).toHaveText('ArcoVerde')
-  const href = 'folio-local://note/' + existing.id
+  const href = 'arvotsuki://note/' + existing.id
   expect((await read(page, source.id)).markdown.trim()).toBe('[Referência](' + href + ') e [Resumo](' + href + ').')
   expect((await read(page, other.id)).markdown.trim()).toBe('[Outra referência](' + href + ')')
 })

@@ -114,12 +114,55 @@ it('edita o entorno de links e imagens relativos sem carregar recursos, inclusiv
   expect(editor.getHTML()).not.toMatch(/<img|<a[ >]| src=| href=/)
 })
 
+it('segue links da web com Ctrl sem abrir caminhos locais ou enviar âncoras ao navegador', () => {
+  const openLink = vi.fn()
+  const editor = createMarkdownVisual(document.createElement('div'),
+    '[Site](https://example.org) [Arquivo](../guia.md) [Interno](#ação)\n\n## Ação', { openLink })
+  editors.push(editor)
+  const [site, file, anchor] = editor.view.dom.querySelectorAll<HTMLElement>('.markdown-link')
+  const click = (link: HTMLElement, ctrlKey = true, shiftKey = false) =>
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, ctrlKey, shiftKey }))
+  click(site, false)
+  click(site, true, true)
+  click(file)
+  expect(openLink).not.toHaveBeenCalled()
+  click(site)
+  expect(openLink).toHaveBeenCalledWith('https://example.org/')
+  const heading = editor.view.dom.querySelector('h2')!
+  heading.scrollIntoView = vi.fn()
+  click(anchor)
+  expect(heading.scrollIntoView).toHaveBeenCalledOnce()
+  expect(openLink).toHaveBeenCalledOnce()
+})
+
 it('insere links e imagens relativos pelo editor sem metadados da biblioteca', () => {
   const editor = visual('Guia')
   editor.chain().setTextSelection({ from: 1, to: 5 }).setLink({ href: '../docs/a b.md' }).run()
   expect(visualMarkdown(editor)).toBe('[Guia](<../docs/a b.md>)')
   editor.chain().setTextSelection(5).setImage({ src: 'fotos/1.png' }).run()
   expect(visualMarkdown(editor)).toBe('[Guia](<../docs/a b.md>)![](fotos/1.png)')
+})
+
+it('mantém o retorno fora do Markdown e acompanha títulos editados, desfeitos ou recarregados', () => {
+  const source = 'Notas\n\n[Ver](#revis%C3%A3o)\n\n## Revisão'
+  const editor = visual(source)
+  const back = () => editor.view.dom.querySelector('h2 button.markdown-return')
+  expect(back()).not.toBeNull()
+  expect(editor.can().undo()).toBe(false)
+  expect(editor.getHTML()).not.toContain('button')
+  expect(visualMarkdown(editor)).toBe(source)
+  editor.commands.insertContentAt(6, ' novas')
+  expect(back()).not.toBeNull()
+  expect(visualMarkdown(editor)).toBe(source.replace('Notas', 'Notas novas'))
+  editor.commands.insertContentAt(editor.state.doc.content.size - 1, ' final')
+  expect(back()).toBeNull()
+  editor.commands.undo()
+  expect(back()).not.toBeNull()
+  reloadMarkdownVisual(editor, source.replace('#revis%C3%A3o', 'outro.md#revisão'))
+  expect(back()).toBeNull()
+  reloadMarkdownVisual(editor, source)
+  expect(back()).not.toBeNull()
+  expect(visualMarkdown(editor)).toBe(source)
 })
 
 it('preserva blocos movidos por uma nova linha e o cabeçalho TOML', () => {
@@ -212,6 +255,39 @@ it('mantém células e parágrafos vazios sem confundir a estrutura com um docum
   expect(visualMarkdown(blank)).toBe('')
   blank.commands.splitBlock()
   expect(visualMarkdown(blank)).toContain('<p></p>')
+})
+
+function pasteText(editor: Editor, text: string) {
+  const event = new Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'clipboardData', {
+    value: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? text : '' },
+  })
+  editor.view.dom.dispatchEvent(event)
+}
+
+it.each([
+  ['**Ação** `[A] *B*`', '[Ação \\[A\\] \\*B\\*](#ação-a-b)'],
+  ['Uso de `{{nome}}`', '[`Uso de {{nome}}`](#uso-de-nome)'],
+])('cola o link da seção %s sem mudar a sintaxe do título ao salvar', (title, link) => {
+  const editor = visual('Índice\n\n## ' + title)
+  editor.commands.setTextSelection({ from: 1, to: 7 })
+  pasteText(editor, link)
+  expect(editor.view.dom.querySelector('.markdown-return')).not.toBeNull()
+  expect(visualMarkdown(editor)).toBe(link + '\n\n## ' + title)
+  expect(visual(visualMarkdown(editor)).getJSON()).toEqual(editor.getJSON())
+})
+
+it('mantém como texto a colagem em código ou sem correspondência exata com a seção', () => {
+  for (const text of ['[Ver](#ação)', '[Ação](#outra)', '[Ação](guia.md#ação)', '[Ação](#ação)\nFim']) {
+    const editor = visual('Índice\n\n## Ação')
+    pasteText(editor, text)
+    expect(editor.view.dom.querySelector('.markdown-link')).toBeNull()
+    expect(editor.state.doc.textContent).toBe(text.replace('\n', '') + 'ÍndiceAção')
+  }
+  const code = visual('`ab`\n\n## Ação')
+  code.commands.setTextSelection(2)
+  pasteText(code, '[Ação](#ação)')
+  expect(visualMarkdown(code)).toBe('`a[Ação](#ação)b`\n\n## Ação')
 })
 
 it('cola o texto simples disponível sem interpretar recursos de HTML externo', () => {
@@ -364,7 +440,7 @@ it('permite digitar colchetes literais sem criar um link de nota interna', () =>
   const editor = visual('')
   editor.commands.insertContent('[[guia]]')
   const text = visualMarkdown(editor)
-  expect(text).not.toContain('folio-local:')
+  expect(text).not.toContain('arvotsuki:')
   expect(visual(text).getJSON()).toEqual(editor.getJSON())
 })
 

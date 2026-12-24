@@ -3,7 +3,7 @@ import { avAssetPath } from './av-media'
 import { documentAssetPath } from './document-file'
 import { assetPath, assetURL } from './image-asset'
 import { libraryDestination } from './note-link'
-import { linkPrefixPattern } from './link-scheme'
+import { linkPrefix } from './link-scheme'
 
 export type ProjectImport = 'ask' | 'link' | 'copy'
 export type ProjectInfo = {
@@ -22,7 +22,7 @@ const native = 'png|jpg|jpeg|webp|gif|svg|pdf|md|markdown|txt|mp4|webm|mkv|mp3|m
 const nativeExtension = new RegExp('^(?:' + native + ')$')
 const prefix = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\\.'
 export const projectAssetPath = new RegExp('^\\.\\./assets/(' + prefix + '(?!(?:' + native + ')$)' + safeExtensionPattern + ')$')
-export const externalProjectPath = new RegExp('^' + linkPrefixPattern + 'project/(' + prefix + safeExtensionPattern + ')$')
+export const externalProjectPath = new RegExp('^' + linkPrefix + 'project/(' + prefix + safeExtensionPattern + ')$')
 
 export function projectSource(src: unknown): boolean {
   return typeof src === 'string' && (projectAssetPath.test(src) || externalProjectPath.test(src))

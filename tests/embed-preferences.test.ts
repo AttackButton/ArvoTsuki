@@ -47,7 +47,7 @@ it('cada nota herda os padrões de sites e PDFs de forma independente, inclusive
 it('rejeita IDs inválidos, chaves desconhecidas e opções de incorporação sem valor booleano', () => {
   const id = 'ab118981-f78d-45a3-a699-d23c13773aa2'
   const invalid: unknown[] = [
-    { pasteWebsiteCards: 'false' }, { pastePdfCards: 1 },
+    { pasteWebsiteCards: 'false' }, { pastePdfCards: 1 }, { showPdfOccurrences: 'true' },
     { pageEmbedOverrides: { nota: { pastePdfCards: false } } },
     { pageEmbedOverrides: { [id]: null } },
     { pageEmbedOverrides: { [id]: { previewPdf: false } } },
@@ -61,17 +61,19 @@ it('valida a paleta e mantém as preferências do leitor em um arquivo compatív
   let library = await Library.open(root)
   try {
     expect(await library.preferences()).toMatchObject({
-      pdfColors: defaultPdfColors, pdfResume: true, pdfExpand: false, pdfConfirmDelete: false, pdfSelectionLinks: false,
+      pdfColors: defaultPdfColors, pdfResume: true, pdfExpand: false, pdfConfirmDelete: false,
+      pdfSelectionLinks: false, showPdfOccurrences: true,
     })
     for (const colors of [[], defaultPdfColors.slice(1), defaultPdfColors.with(0, 'red'), Array(4)])
       await expect(library.setPreferences({ pdfColors: colors })).rejects.toThrow('pdfColors')
     const options = { pdfColors: defaultPdfColors.with(0, '#12abCD'), pdfConfirmDelete: true, pdfResume: false, pdfExpand: true }
-    await library.setPreferences({ ...options, pdfSelectionLinks: true })
+    await library.setPreferences({ ...options, pdfSelectionLinks: true, showPdfOccurrences: false })
     expect(JSON.parse(await readFile(join(root, 'pdf-reader.json'), 'utf8'))).toEqual(options)
     expect(JSON.parse(await readFile(join(root, 'pdf-selection-links.json'), 'utf8'))).toEqual({ pdfSelectionLinks: true })
+    expect(JSON.parse(await readFile(join(root, 'pdf-occurrences.json'), 'utf8'))).toEqual({ showPdfOccurrences: false })
     await library.close()
     library = await Library.open(root)
-    expect(await library.preferences()).toMatchObject({ ...options, pdfSelectionLinks: true })
+    expect(await library.preferences()).toMatchObject({ ...options, pdfSelectionLinks: true, showPdfOccurrences: false })
   } finally {
     await library.close()
     await rm(root, { recursive: true, force: true })

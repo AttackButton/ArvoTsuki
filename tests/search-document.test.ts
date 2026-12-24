@@ -9,7 +9,7 @@ const poster = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
 
 test('o arquivo salvo e a nota aberta enumeram os mesmos objetos na mesma ordem', () => {
   const body = [
-    '# Apresentação', 'Olá, **mundo**. [Abrir **nota**](folio-local://note/' + id + ') e $x^2$',
+    '# Apresentação', 'Olá, **mundo**. [Abrir **nota**](arvotsuki://note/' + id + ') e $x^2$',
     '[![Aula](' + poster + ')](' + youtube + '&t=3s)',
     '<figure data-video-id="dQw4w9WgXcQ"><a href="' + youtube + '"><img src="' + poster + '" alt="Revisão"></a></figure>',
     '<figure data-notarium="media"><a href="../assets/' + id + '.mkv">Vídeo local</a></figure>',
@@ -22,7 +22,7 @@ test('o arquivo salvo e a nota aberta enumeram os mesmos objetos na mesma ordem'
     '<div data-notarium-math="block" data-tex="y=x">y=x</div>',
     'Também <span data-notarium-math="inline" data-tex="a+b">a+b</span>.',
     '`https://example.com/codigo.pdf`',
-    'folio-local://note/' + id,
+    'arvotsuki://note/' + id,
   ].join('\n\n')
   const doc = parseDocument(body)
   const disk = readSearchDocument(body)
@@ -38,7 +38,7 @@ test('o arquivo salvo e a nota aberta enumeram os mesmos objetos na mesma ordem'
 test('imagens, fórmulas e links com formatação não duplicam a entrada de destino', () => {
   const body = [
     'Revise [$x^2$](https://example.org/prova) e [![Sinal](../assets/' + id + '.png)](https://example.org/bandeira)',
-    'Acesse [No**ta**](folio-local://note/' + id + ')',
+    'Acesse [No**ta**](arvotsuki://note/' + id + ')',
     'Nota[^1] de rodapé.', '[^1]: Observação de rodapé.',
     '<p>Complemento</p>',
   ].join('\n\n')

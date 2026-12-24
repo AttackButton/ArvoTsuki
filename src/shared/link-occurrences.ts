@@ -1,4 +1,4 @@
-import { linkPrefix, linkPrefixPattern } from './link-scheme'
+import { linkPrefix } from './link-scheme'
 import type { PdfDestination } from './pdf-link'
 
 export const CARD_HEADING_LIMIT = 120
@@ -86,10 +86,10 @@ export interface LinkResponse {
 }
 export const LINK_PAGE_SIZE = 40
 
-const internalPrefix = new RegExp('^' + linkPrefixPattern, 'i')
+const internalPrefix = new RegExp('^' + linkPrefix, 'i')
 
 export function destinationKey(href: string) {
-  return internalPrefix.test(href) ? href.toLowerCase().replace(internalPrefix, linkPrefix) : href
+  return internalPrefix.test(href) ? href.toLowerCase() : href
 }
 
 export function resolveOccurrence(links: DocumentLink[], row: LibraryOccurrence, revision: string | null) {

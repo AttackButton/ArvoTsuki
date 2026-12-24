@@ -1,33 +1,36 @@
-import { statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import compatibility from '../config/compatibility.json' with { type: 'json' }
+import { isAbsolute, join, resolve } from 'node:path'
 import identity from '../config/identity.json' with { type: 'json' }
 
-// These names also identify completed backups, independently of the UI brand.
-export const profileNames = [identity.profileDirectory, ...compatibility.profiles] as const
-
 export function profileEnvironment(env: NodeJS.ProcessEnv, key: 'DATA_DIR' | 'LANGUAGE') {
-  for (const prefix of [identity.environmentPrefix, ...compatibility.environmentPrefixes]) {
-    const value = env[prefix + '_' + key]
-    if (value) return value
-  }
+  return env[identity.environmentPrefix + '_' + key] || undefined
 }
 
-// Resolve the profile before Electron locks the instance, including CLI imports.
-// Keep an existing library in place so backups and absolute paths remain valid.
-export function profileDirectory(appData: string, env: NodeJS.ProcessEnv) {
-  const override = profileEnvironment(env, 'DATA_DIR')
-  if (override) return resolve(override)
+interface ProfileLayout {
+  userData: string
+  data: string
+  xdg?: { state: string; cache: string }
+}
 
-  // Electron can create an empty directory for the new name during startup.
-  // Propagate access errors instead of silently opening an empty library.
-  // Prefer any existing catalog. If all catalogs are missing, retain the
-  // profile with pages (including .recovery) or other surviving user data.
-  for (const marker of ['library.sqlite', 'pages', 'assets', 'trash', 'preferences.json']) {
-    for (const name of profileNames) {
-      const directory = join(appData, name)
-      if (statSync(join(directory, marker), { throwIfNoEntry: false })) return directory
-    }
+// The desktop and CLI resolve one profile before acquiring the instance lock.
+// An explicit path always selects a self-contained profile, including on Linux.
+export function profileLayout(appData: string, home: string, env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform): ProfileLayout {
+  const override = profileEnvironment(env, 'DATA_DIR')
+  const name = platform === 'win32' ? identity.windowsProfileDirectory : identity.profileDirectory
+  if (override || platform !== 'linux') {
+    const directory = override ? resolve(override) : join(appData, name)
+    return { userData: directory, data: directory }
   }
-  return join(appData, identity.profileDirectory)
+
+  function directory(value: string | undefined, fallback: string) {
+    return join(value && isAbsolute(value) ? value : join(home, fallback), name)
+  }
+  return {
+    userData: directory(env.XDG_CONFIG_HOME, '.config'),
+    data: directory(env.XDG_DATA_HOME, '.local/share'),
+    xdg: {
+      state: directory(env.XDG_STATE_HOME, '.local/state'),
+      cache: directory(env.XDG_CACHE_HOME, '.cache'),
+    },
+  }
 }

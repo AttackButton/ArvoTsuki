@@ -193,7 +193,6 @@ function draftFields(value: Draft): Draft {
 
 async function draftFile(library: Library, profile: string, src: string, create: boolean) {
   const { path, asset } = await locate(library, src)
-  // Scope legacy and current spellings of the same UUID to a single draft.
   const key = hash(JSON.stringify([library.root, asset ?? externalProjectPath.exec(src)![1], path]))
   const draft = await privateFile(profile, 'markdown-drafts', key + '.json', create)
   // A missing or replaced original must not prevent recovery of a prior draft.

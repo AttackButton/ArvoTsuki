@@ -29,7 +29,7 @@ test('sugestões explícitas e em prosa respeitam Enter, Esc e o lote de destino
   await expect(panel.getByRole('button', { name: 'Caderno · Projetos' })).toBeVisible()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(body.getByRole('link', { name: 'Projetos' })).toHaveAttribute('href', /folio-local:\/\/notebook\//)
+  await expect(body.getByRole('link', { name: 'Projetos' })).toHaveAttribute('href', /arvotsuki:\/\/notebook\//)
   await page.keyboard.type(' depois')
   await expect(body.getByRole('link', { name: 'Projetos', exact: true })).toBeVisible()
   await page.keyboard.press('Enter')

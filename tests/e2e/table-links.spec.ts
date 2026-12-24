@@ -18,7 +18,7 @@ test('o link colado numa célula abre a tabela exata em outra nota e volta ao te
   await page.locator('.popup').getByRole('button', { name: 'Copiar link da tabela', exact: true }).click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('#table-')
   const href = await app.evaluate(({ clipboard }) => clipboard.readText())
-  expect(href.startsWith('folio-local://note/' + dest + '#table-')).toBe(true)
+  expect(href.startsWith('arvotsuki://note/' + dest + '#table-')).toBe(true)
   const anchor = href.split('#table-')[1]
   await expect(target).toHaveAttribute('data-table-id', anchor)
   expect(await page.evaluate(async id => (await window.desktop.readPage(id)).markdown, dest)).toContain('data-table-id="' + anchor + '"')

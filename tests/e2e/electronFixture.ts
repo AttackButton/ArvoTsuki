@@ -10,7 +10,6 @@ import { existsSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import identity from '../../config/identity.json' with { type: 'json' }
 
 // Default to an isolated headless display. Video compositor regressions can
 // also be checked on a real Wayland desktop using the same temporary profile.
@@ -27,10 +26,8 @@ const running = new Set<ElectronApplication>()
 export function testLaunchOptions(dataDir: string, extraSwitches: string[] = [], language = 'pt-BR', extraEnv: Record<string, string> = {}) {
   const env = {
     ...Object.fromEntries(Object.entries(process.env).filter((pair): pair is [string, string] => pair[1] !== undefined)),
-    ...extraEnv, ARVOTSUKI_LANGUAGE: language, ARVOTSUKI_DATA_DIR: dataDir,
     // Never let a profile override inherited from the desktop select a real library.
-    [identity.environmentPrefix + '_LANGUAGE']: language,
-    [identity.environmentPrefix + '_DATA_DIR']: dataDir,
+    ...extraEnv, ARVOTSUKI_LANGUAGE: language, ARVOTSUKI_DATA_DIR: dataDir,
     ARVOTSUKI_E2E_WORKER: String(process.pid),
   }
   return { args: [...testSwitches, ...extraSwitches, 'tests/e2e/electron-main.cjs'], env }

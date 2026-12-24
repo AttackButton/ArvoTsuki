@@ -218,7 +218,7 @@ test('o clique seleciona a fórmula e só a conversão pelo menu divide ou reún
 test('Enter edita a fórmula sem dividir o item da lista e Ctrl+clique mantém o destino de um link', async ({ page }) => {
   const target = await page.evaluate(async () => (await window.desktop.list()).find(item => item.name === 'ArcoVerde')!.id)
   const body = await setup(page, '1. Antes $x$ depois\n\n' +
-    `<p><a href="folio-local://note/${target}"><span data-notarium-math="inline" data-tex="y">y</span></a></p>`)
+    `<p><a href="arvotsuki://note/${target}"><span data-notarium-math="inline" data-tex="y">y</span></a></p>`)
   await body.locator('li .math-expression').click()
   await page.keyboard.press('Enter')
   await expect(source(page)).toHaveValue('x')

@@ -56,7 +56,7 @@ it('recupera após reiniciar, preserva o vínculo e exige nova autorização da 
   expect(current.fingerprint).toBe(opened.fingerprint)
   expect(current.revision).not.toBe(opened.revision)
   expect(await files.readDraft(src)).toEqual(draft)
-  expect(await files.readDraft(src.replace(projectLinkPrefix, 'notarium://project/'))).toEqual(draft)
+  await expect(files.readDraft(src.replace(projectLinkPrefix, 'outro://project/'))).rejects.toThrow()
   await expect(files.save(src, draft.revision, draft.text)).rejects.toThrow()
   await expect(files.save(src, opened.revision, draft.text)).rejects.toThrow()
   expect(await readFile(path)).toEqual(original)

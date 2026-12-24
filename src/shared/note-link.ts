@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { linkPrefix, linkPrefixPattern } from './link-scheme'
+import { linkPrefix } from './link-scheme'
 
 export type LibraryAnchor = { kind: 'heading' | 'table'; id: string; anchorId: string }
 
@@ -32,7 +32,7 @@ export function tableLink(pageId: string, anchorId: string): string {
   return noteLink(pageId) + '#table-' + anchorId.toLowerCase()
 }
 
-const libraryLink = new RegExp('^' + linkPrefixPattern + /(note|notebook)\/([\da-f-]+)(?:#(heading|table)-([\da-f-]+))?$/.source, 'i')
+const libraryLink = new RegExp('^' + linkPrefix + /(note|notebook)\/([\da-f-]+)(?:#(heading|table)-([\da-f-]+))?$/.source, 'i')
 
 export function libraryDestination(href: string): LibraryDestination | null {
   if (typeof href !== 'string') return null

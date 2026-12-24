@@ -12,7 +12,7 @@ for (const link of [true, false]) test('Ctrl+Home imediato mantém o cursor no i
   const { id, href, markdown } = await page.evaluate(async ({ link, original }) => {
     const api = window.desktop
     const target = await api.create('page', null, 'Destino', 'Conteúdo do destino')
-    const href = 'notarium://note/' + target.id
+    const href = 'arvotsuki://note/' + target.id
     const markdown = link ? original.replace('Referência', '[Referência](' + href + ')') : original
     const { id } = await api.create('page', null, 'Roteiro', markdown)
     await api.setPreferences({ lastPageId: id, openPageIds: [id, target.id] })

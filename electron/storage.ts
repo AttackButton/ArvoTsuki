@@ -398,16 +398,22 @@ export class Library {
     readonly root: string,
     private db: DatabaseSync,
     reviewingBackup: boolean,
+    private readonly cacheRoot?: string,
   ) {
     this.recovery = new PageRecovery(join(root, 'pages'), reviewingBackup)
     this.versions = new PageVersions(db, work => this.transaction(work), reviewingBackup)
   }
 
-  static async open(root: string, initialLanguage: Language = baseLanguage, options: { examples?: boolean; reviewingBackup?: boolean } = {}) {
+  static async open(root: string, initialLanguage: Language = baseLanguage, options: {
+    examples?: boolean
+    reviewingBackup?: boolean
+    /** Private cache directory for this library. Defaults to the library root. */
+    cacheRoot?: string
+  } = {}) {
     await Promise.all(
       ['pages', 'assets', 'trash'].map((dir) => mkdir(join(root, dir), { recursive: true })),
     )
-    const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')), !!options.reviewingBackup)
+    const lib = new Library(root, new DatabaseSync(join(root, 'library.sqlite')), !!options.reviewingBackup, options.cacheRoot)
     try {
       await lib.initialize(initialLanguage, options.examples !== false)
       return lib
@@ -1089,7 +1095,7 @@ export class Library {
       ocr && ((src, abort) => ocr.recognize(src, abort)), tags, sources => attachmentLocations(this, sources))
   }
   private ocrEngine() {
-    return this.imageOCR ??= new ImageOCR(this.root, undefined, this.prefs.ocrLanguages)
+    return this.imageOCR ??= new ImageOCR(this.root, undefined, this.prefs.ocrLanguages, this.cacheRoot)
   }
   async imageOcrReview(src: string, action?: OcrReviewAction) {
     const hash = await imageReviewKey(this.root, src)

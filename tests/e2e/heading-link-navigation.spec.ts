@@ -18,7 +18,7 @@ test('o sumário copia o título estável e o link revela o título ou caderno e
   await dialog.getByRole('button', { name: 'Copiar link para este título · Geral › Meta', exact: true }).click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('#heading-')
   const href = await app.evaluate(({ clipboard }) => clipboard.readText())
-  expect(href.startsWith('folio-local://note/' + dest + '#heading-')).toBe(true)
+  expect(href.startsWith('arvotsuki://note/' + dest + '#heading-')).toBe(true)
   const content = page.getByRole('textbox', { name: 'Conteúdo da nota' })
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
   await page.evaluate(async ({ source, dest, book, href }) => {

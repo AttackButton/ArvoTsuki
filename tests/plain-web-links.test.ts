@@ -11,7 +11,7 @@ import { findTextLinks } from '../src/shared/web-links'
 let editor: Editor
 afterEach(() => editor?.destroy())
 
-const internal = 'folio-local://note/1648bcfe-0252-45d7-ad8a-ff3856b469b4'
+const internal = 'arvotsuki://note/1648bcfe-0252-45d7-ad8a-ff3856b469b4'
 
 it.each([
   'https://64.media.tumblr.com/amostra/tutorial.gifv',

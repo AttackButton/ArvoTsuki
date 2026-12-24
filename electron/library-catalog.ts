@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { getLanguage, t } from '../src/i18n'
 import type { LibraryCatalogState, LibraryEntry } from '../src/shared/api'
 import { isLibraryId } from '../src/shared/note-link'
-import { syncDirectory, writeExclusive } from './recovery'
+import { hash, syncDirectory, writeExclusive } from './recovery'
 import { backupManifest } from './backup-copy'
 import { atomicWrite, Library } from './storage'
 
@@ -70,22 +70,29 @@ async function optionalStat(path: string) {
   })
 }
 
+async function libraryFiles(path: string, initializing = false) {
+  const file = join(path, 'library.sqlite')
+  const dbFile = await optionalStat(file)
+  if (!initializing && !dbFile?.size) throw invalidFolder()
+  if (dbFile && (!dbFile.isFile() || dbFile.nlink !== 1)) throw invalidFolder()
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    const sidecar = await optionalStat(file + suffix)
+    if (sidecar && (!dbFile || !sidecar.isFile() || sidecar.nlink !== 1)) throw invalidFolder()
+  }
+  for (const name of ['pages', 'assets', 'trash']) {
+    const folder = await optionalStat(join(path, name))
+    if (folder ? !folder.isDirectory() : !initializing) throw invalidFolder()
+  }
+  const recovery = await optionalStat(join(path, 'pages', '.recovery'))
+  if (recovery && !recovery.isDirectory()) throw invalidFolder()
+  return file
+}
+
 async function existingLibrary(path: string) {
   // Opening a database read-only can still create WAL and SHM files.
   // For identification inspect just the checkpointed schema, without
   // touching a foreign database or running the app's migrations.
-  const file = join(path, 'library.sqlite')
-  const dbFile = await optionalStat(file)
-  if (!dbFile?.isFile() || !dbFile.size || dbFile.nlink !== 1) throw invalidFolder()
-  for (const suffix of ['-wal', '-shm', '-journal']) {
-    const sidecar = await optionalStat(file + suffix)
-    if (sidecar && (!sidecar.isFile() || sidecar.nlink !== 1)) throw invalidFolder()
-  }
-  for (const name of ['pages', 'assets', 'trash']) {
-    if (!(await optionalStat(join(path, name)))?.isDirectory()) throw invalidFolder()
-  }
-  const recovery = await optionalStat(join(path, 'pages', '.recovery'))
-  if (recovery && !recovery.isDirectory()) throw invalidFolder()
+  const file = await libraryFiles(path)
   const url = pathToFileURL(file)
   url.searchParams.set('immutable', '1')
   let db: DatabaseSync | undefined
@@ -100,6 +107,36 @@ async function existingLibrary(path: string) {
   } catch {
     throw invalidFolder()
   } finally { db?.close() }
+}
+
+async function ensureDirectory(path: string) {
+  await mkdir(path, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') throw error
+  })
+  if (!(await lstat(path)).isDirectory() || relative(path, await realpath(path))) throw unsafeLocation()
+}
+
+// The session lock needs an existing folder, but only Library.open may
+// initialize the database or recover an interrupted first launch.
+async function prepareOriginal(profile: string) {
+  if (profile === dirname(profile) || backupPath(profile)) throw unsafeLocation()
+  // A missing database must not hide a legacy library or its recovery files.
+  for (const marker of ['pages', 'assets', 'trash', 'preferences.json'])
+    if (await optionalStat(join(profile, marker))) throw unsafeLocation()
+  for (let parent = profile; parent !== dirname(parent); parent = dirname(parent)) {
+    if (await optionalStat(join(parent, 'library.sqlite')) || await optionalStat(join(parent, backupManifest)))
+      throw unsafeLocation()
+  }
+  const managed = join(profile, 'libraries')
+  await ensureDirectory(managed)
+  if (await optionalStat(join(managed, 'library.sqlite')) || await optionalStat(join(managed, backupManifest))) throw unsafeLocation()
+  const path = join(managed, original)
+  await ensureDirectory(path)
+  if (await optionalStat(join(path, backupManifest))) throw unsafeLocation()
+  await libraryFiles(path, true)
+  const folder = await directory(path)
+  if (relative(path, folder.path)) throw changedFolder()
+  return folder
 }
 
 function parseCatalog(bytes: Buffer): Catalog {
@@ -131,11 +168,13 @@ export class LibraryCatalog {
   private source: Buffer | null = null
   private corrupt = false
   private warning?: () => string
-  private constructor(private profile: string) {}
+  private constructor(private profile: string, private separateOriginal?: Pick<Folder, 'path' | 'identity'>) {}
 
-  static async open(profile: string) {
+  static async open(profile: string, { separateOriginal = false }: { separateOriginal?: boolean } = {}) {
     await mkdir(profile, { recursive: true, mode: 0o700 })
-    const list = new LibraryCatalog(await realpath(profile))
+    if (separateOriginal && !(await lstat(profile)).isDirectory()) throw unsafeLocation()
+    const root = await realpath(profile)
+    const list = new LibraryCatalog(root, separateOriginal ? await prepareOriginal(root) : undefined)
     try {
       list.source = await contents(list.file)
       if (list.source) list.data = parseCatalog(list.source)
@@ -168,11 +207,19 @@ export class LibraryCatalog {
     // A user alias may happen to match the default in a new interface language.
     const originalName = this.data.originalName ?? uniqueName(t('Minha biblioteca'), this.data.folders)
     return [
-      { id: original, name: originalName, path: this.profile, original: true },
+      { id: original, name: originalName, path: this.separateOriginal?.path ?? this.profile, original: true },
       ...this.data.folders.map(({ id, name, path }) => ({ id, name, path, original: false })),
     ]
   }
   get current(): LibraryEntry { return this.entry(this.data.currentId) }
+
+  // Local backup plans must survive renaming a library in the list, but
+  // must never be inherited by a new directory reusing the same path.
+  get localBackupKey() {
+    if (!this.separateOriginal) return
+    const folder = this.current.original ? this.separateOriginal : this.data.folders.find(row => row.id === this.data.currentId)
+    if (folder && dirname(folder.path) === this.managed) return hash(JSON.stringify([folder.path, folder.identity]))
+  }
   state(): LibraryCatalogState {
     return { currentId: this.data.currentId, entries: this.entries, warning: this.warning?.() }
   }
@@ -214,12 +261,17 @@ export class LibraryCatalog {
   private async checkLocation(path: string, except?: string) {
     if (backupPath(path)) throw unsafeLocation()
     const managed = !relative(this.managed, dirname(path))
+    // In the split layout the original is a sibling of managed libraries.
+    // The rest of the profile still belongs exclusively to the application.
+    if (!managed && (contains(this.profile, path) || contains(path, this.profile))) throw unsafeLocation()
     for (const entry of this.entries) {
-      if (entry.id === except || managed && entry.original) continue
+      if (entry.id === except || managed && entry.original && !this.separateOriginal) continue
       if (contains(entry.path, path) || contains(path, entry.path)) throw unsafeLocation()
     }
     if (managed) {
       if (await optionalStat(join(this.managed, 'library.sqlite'))) throw unsafeLocation()
+      if (this.separateOriginal && (!validName(basename(path)) || await optionalStat(join(this.profile, 'library.sqlite'))))
+        throw unsafeLocation()
       return
     }
     // Reject subdirectories of libraries outside this profile too.
@@ -239,15 +291,16 @@ export class LibraryCatalog {
     return { parent: this.managed, name: uniqueName(t('Biblioteca restaurada'), this.entries) }
   }
 
+  private async selectedDirectory(path: string) {
+    const folder = await directory(path)
+    if (this.separateOriginal && contains(this.profile, path) && relative(path, folder.path)) throw unsafeLocation()
+    return folder
+  }
+
   private async newFolder(name: string, parent?: string) {
     await this.verifySource()
-    if (parent === undefined) {
-      await mkdir(this.managed, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'EEXIST') throw error
-      })
-      if (!(await lstat(this.managed)).isDirectory()) throw unsafeLocation()
-    }
-    const base = await directory(parent ?? this.managed)
+    if (parent === undefined) await ensureDirectory(this.managed)
+    const base = await this.selectedDirectory(parent ?? this.managed)
     const path = join(base.path, name)
     await this.checkLocation(path)
     try { await mkdir(path, { mode: 0o700 }) }
@@ -294,7 +347,7 @@ export class LibraryCatalog {
   async register(path: string): Promise<LibraryEntry>
   async register(path: string, confirm: (folder: string) => Promise<boolean>): Promise<LibraryEntry | null>
   async register(path: string, confirm?: (folder: string) => Promise<boolean>) {
-    const folder = await directory(path)
+    const folder = await this.selectedDirectory(path)
     const known = this.entries.find(entry => !relative(entry.path, folder.path))
     if (known) return this.resolve(known.id)
     await this.checkLocation(folder.path)
@@ -308,10 +361,17 @@ export class LibraryCatalog {
 
   async resolve(id: string) {
     const entry = this.entry(id)
-    if (entry.original && this.data.currentId === original) return entry
+    if (entry.original && this.data.currentId === original && !this.separateOriginal) return entry
     const folder = await directory(entry.path)
     if (relative(folder.path, entry.path)) throw changedFolder()
-    if (!entry.original) {
+    if (entry.original && this.separateOriginal) {
+      if (folder.identity !== this.separateOriginal.identity) throw changedFolder()
+      await this.checkLocation(entry.path, entry.id)
+      if (this.data.currentId === original) {
+        await libraryFiles(entry.path, true)
+        return entry
+      }
+    } else if (!entry.original) {
       if (folder.identity !== this.data.folders.find(item => item.id === id)?.identity) throw changedFolder()
       await this.checkLocation(entry.path, id)
     }

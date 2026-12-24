@@ -19,9 +19,9 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron'
 import { once } from 'node:events'
-import { existsSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
-import { profileDirectory, profileEnvironment } from './profile'
+import { profileLayout, profileEnvironment } from './profile'
 import { pathToFileURL } from 'node:url'
 import { LibraryCatalog } from './library-catalog'
 import { libraryActions, lockLibrary, openLibrarySession, type LibrarySession } from './library-session'
@@ -94,7 +94,30 @@ if (process.platform === 'linux') {
 app.setName(displayName)
 if (process.platform === 'win32') app.setAppUserModelId(identity.applicationId)
 if (process.platform === 'linux') app.setDesktopName(executableName + '.desktop')
-app.setPath('userData', profileDirectory(app.getPath('appData'), process.env))
+const profile = profileLayout(app.getPath('appData'), app.getPath('home'), process.env)
+app.setPath('userData', profile.userData)
+if (profile.xdg) {
+  const { state, cache } = profile.xdg
+  for (const path of [profile.userData, profile.data, state])
+    mkdirSync(path, { recursive: true, mode: 0o700 })
+  try { mkdirSync(cache, { recursive: true, mode: 0o700 }) } catch { /* Optional, like the OCR cache. */ }
+  app.setPath('sessionData', join(state, 'chromium'))
+  app.setPath('crashDumps', join(state, 'Crashpad'))
+  app.setAppLogsPath(join(state, 'logs'))
+}
+
+function openCatalog() {
+  return LibraryCatalog.open(profile.data, { separateOriginal: !!profile.xdg })
+}
+
+function libraryCache(id: string) {
+  return profile.xdg && join(profile.xdg.cache, 'libraries', id)
+}
+
+function startLibrary(entry: LibraryEntry, reviewingBackup = false) {
+  return openLibrarySession(entry, reviewingBackup, libraryCache(entry.id))
+}
+
 protocol.registerSchemesAsPrivileged([
   { scheme: 'folio-asset', privileges: { standard: true, secure: true } },
   { scheme: 'folio-player', privileges: { standard: true, secure: true } },
@@ -136,10 +159,10 @@ async function savePlaybackForBackup(win: BrowserWindow, shutdown: AbortSignal, 
 
 async function initialize() {
   setLanguage(languageForLocale(profileEnvironment(process.env, 'LANGUAGE') || app.getLocale()))
-  const catalog = await LibraryCatalog.open(app.getPath('userData'))
-  const active = await openLibrarySession(catalog.current).catch(error => {
+  const catalog = await openCatalog()
+  const active = await startLibrary(catalog.current).catch(error => {
     if (catalog.current.original) throw error
-    return openLibrarySession(catalog.fallbackToOriginal())
+    return startLibrary(catalog.fallbackToOriginal())
   })
   await openWindow(catalog, active)
 }
@@ -153,6 +176,8 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   const release: Array<() => void> = []
   const current = catalog.current
   const ses = current.original ? session.defaultSession : session.fromPartition('persist:library-' + current.id)
+  const cache = libraryCache(current.id)
+  if (cache) ses.setCodeCachePath(join(cache, 'code'))
   const initialPreferences = await library.preferences()
   setLanguage(initialPreferences.language)
   let frameKeys = initialPreferences.mediaFrameKeys
@@ -254,11 +279,16 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     win.show()
   }
   if (!inherited) showWindow()
+  const backupKey = catalog.localBackupKey
+  const localBackup = profile.xdg && backupKey ? {
+    config: join(profile.userData, 'backups', backupKey),
+    state: join(profile.xdg.state, 'reminders', backupKey),
+  } : undefined
   const backups = new Backups(library, message => {
     if (!win.isDestroyed()) win.webContents.send('notes:backup-error', message)
   }, status => {
     if (!win.isDestroyed()) win.webContents.send('notes:backup-status', status)
-  }, signal => savePlaybackForBackup(win, signal, () => listening))
+  }, signal => savePlaybackForBackup(win, signal, () => listening), localBackup)
   await backups.open()
   win.webContents.setWindowOpenHandler(({ url, referrer }) => {
     const link = youtubeExternalLink(url, referrer.url)
@@ -311,7 +341,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   }
   const mediaCache = new MediaCache(dataRoot, fetch, fetchWebImage)
   const documentReads = new DocumentReads(dataRoot)
-  const markdownFiles = new MarkdownFiles(library, app.getPath('userData'))
+  const markdownFiles = new MarkdownFiles(library, profile.data)
   let externalOpens = new AbortController()
   function listen(channel: string, listener: (event: IpcMainEvent, ...args: unknown[]) => void) {
     ipcMain.on(channel, listener)
@@ -985,7 +1015,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
         if (!saveConfirmed || !listening || host.isCrashed()) return resume()
         // Keep the current window alive until the new database is usable
         // and the selection has been durably recorded.
-        next = await openLibrarySession(await catalog.resolve(entry.id), transition.reviewingBackup)
+        next = await startLibrary(await catalog.resolve(entry.id), transition.reviewingBackup)
         if (!interactive(id)) return await next.close(false)
         await catalog.activate(entry.id)
         if (!interactive(id)) return await next.close(false)
@@ -1165,7 +1195,7 @@ async function importFromCommandLine(args: string[]) {
       )
     }
     await app.whenReady()
-    const catalog = await LibraryCatalog.open(app.getPath('userData'))
+    const catalog = await openCatalog()
     const { warning } = catalog.state()
     if (warning) throw Error(warning)
     const release = await lockLibrary(catalog.current.path)

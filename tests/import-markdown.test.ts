@@ -68,7 +68,7 @@ it('adapta referências, imagens, documentos dentro de parágrafos e links de ca
     '![[foto.jpg|250]]\n\n![[texto.pdf]]\n\n[estudos](estudos/)')
   expect(r.links).toBe(2)
   expect(r.markdown).toContain('[leitura](' + linked + ')')
-  expect(r.markdown).toContain('[estudos](folio-local://notebook/' + id + ')')
+  expect(r.markdown).toContain('[estudos](arvotsuki://notebook/' + id + ')')
   expect(r.doc.content.content.map(n => n.type.name)).toEqual([
     'paragraph', 'documentFile', 'paragraph', 'documentFile', 'paragraph',
   ])

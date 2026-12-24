@@ -1,5 +1,5 @@
 import { libraryDestination } from './note-link'
-import { linkPrefixPattern } from './link-scheme'
+import { linkPrefix } from './link-scheme'
 
 /** An explicit web address that may be handed to the system browser. */
 export function webAddress(value: string) {
@@ -37,7 +37,7 @@ function addressEnd(value: string) {
 }
 
 const addresses = new RegExp(
-  /(?<![\p{L}\p{N}_@./\\:-])/u.source + '(?:https?://|' + linkPrefixPattern + '|www\\.)' +
+  /(?<![\p{L}\p{N}_@./\\:-])/u.source + '(?:https?://|' + linkPrefix + '|www\\.)' +
   /[^\s<>"`«»“”‘’\p{Cc}]+/u.source, 'giu',
 )
 

@@ -1086,6 +1086,36 @@ describe('biblioteca local', () => {
     expect(JSON.parse(await readFile(join(root, 'media-playback.json'), 'utf8'))).toEqual(settings)
   })
 
+  it('salva as contagens de mídias locais sem alterar a do PDF em bibliotecas anteriores', async () => {
+    await lib.setPreferences({ showPdfOccurrences: false })
+    await restart()
+    expect(await lib.preferences()).toMatchObject({
+      showImageOccurrences: true, showVideoOccurrences: true, showAudioOccurrences: true, showPdfOccurrences: false,
+    })
+    await expect(lib.setPreferences({ showImageOccurrences: 0 as never })).rejects.toThrow('showImageOccurrences')
+    await expect(lib.setPreferences({ showVideoOccurrences: 'true' as never })).rejects.toThrow('showVideoOccurrences')
+    await expect(lib.setPreferences({ showAudioOccurrences: 'false' as never })).rejects.toThrow('showAudioOccurrences')
+    await lib.setPreferences({ showVideoOccurrences: false })
+    const media = { showImageOccurrences: true, showVideoOccurrences: false }
+    expect(JSON.parse(await readFile(join(root, 'media-occurrences.json'), 'utf8'))).toEqual(media)
+    await restart()
+    expect(await lib.preferences()).toMatchObject({ ...media, showPdfOccurrences: false, showAudioOccurrences: true })
+  })
+
+  it('ativa a contagem de áudios ao abrir preferências de mídia salvas somente com imagens e vídeos', async () => {
+    const path = join(root, 'media-occurrences.json')
+    const previous = { showImageOccurrences: false, showVideoOccurrences: true }
+    await writeFile(path, JSON.stringify(previous))
+    await restart()
+    expect(await lib.preferences()).toMatchObject({ ...previous, showAudioOccurrences: true })
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(previous)
+    await lib.setPreferences({ showAudioOccurrences: false })
+    await restart()
+    expect(await lib.preferences()).toMatchObject({ ...previous, showAudioOccurrences: false })
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(previous)
+    expect(JSON.parse(await readFile(join(root, 'audio-occurrences.json'), 'utf8'))).toEqual({ showAudioOccurrences: false })
+  })
+
   it('lembra a escolha das miniaturas e preserva as preferências de reprodução de bibliotecas anteriores', async () => {
     await writeFile(join(root, 'media-playback.json'), '{"webMediaMode":"file","localMediaMode":"click"}')
     await restart()

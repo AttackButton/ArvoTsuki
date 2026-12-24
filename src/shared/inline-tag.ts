@@ -1,6 +1,6 @@
 import type { Link } from 'mdast'
 import { isLibraryId } from './note-link'
-import { linkPrefix, linkPrefixes } from './link-scheme'
+import { linkPrefix } from './link-scheme'
 import { tagParts } from './tags'
 
 export interface InlineTagData {
@@ -9,7 +9,6 @@ export interface InlineTagData {
 }
 
 export const inlineTagPrefix = linkPrefix + 'tag/'
-export const inlineTagPrefixes = linkPrefixes.map(prefix => prefix + 'tag/')
 
 // A saved label is already canonical. Never silently repair an ambiguous
 // path from an imported document or clipboard.
@@ -29,8 +28,7 @@ export function readInlineTagLabel(id: unknown, label: string): InlineTagData | 
 }
 
 export function readInlineTagLink(link: Link): InlineTagData | null {
-  const prefix = inlineTagPrefixes.find(value => link.url.startsWith(value))
-  if (!prefix || link.title != null || link.children.length !== 1) return null
+  if (!link.url.startsWith(inlineTagPrefix) || link.title != null || link.children.length !== 1) return null
   const label = link.children[0]
-  return label.type === 'text' ? readInlineTagLabel(link.url.slice(prefix.length), label.value) : null
+  return label.type === 'text' ? readInlineTagLabel(link.url.slice(inlineTagPrefix.length), label.value) : null
 }
