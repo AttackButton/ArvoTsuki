@@ -56,6 +56,8 @@ No leitor lateral, abra **⋯ (Marcadores de tempo)** ao lado dos controles de �
 
 Os marcadores ficam na biblioteca, junto com os demais dados do backup. Você encontra a mesma lista ao abrir o mesmo vídeo do YouTube, episódio do Spotify, anexo ou link direto em outras notas. Por exemplo, os links de uma aula do YouTube em **03:11** e **08:30** compartilham a lista. Cada propriedade conserva a marca de abertura que você definiu com **Marcar instante**.
 
+Em áudios e vídeos locais, a lista acompanha a [cópia independente](manual.pt-BR.md#anexos-compartilhados-e-cópias-independentes) que a propriedade usa. Ao criar uma cópia no cartão da nota, **Copiar marcadores de tempo e progresso** duplica a lista e a posição salva. **Começar em branco** deixa a lista vazia e a reprodução no início. As cópias já existentes mantêm os marcadores que exibiam antes da atualização. As mudanças seguintes valem só para a cópia em uso.
+
 No leitor de áudio, vídeo e YouTube, o menu **⋯** inclui **Velocidade de reprodução** e **Controles de precisão**. Com o vídeo em foco, pressione `[` ou `]` para pausar e mudar de quadro. O passo é aproximado no YouTube e em links diretos de vídeo. Os arquivos de áudio e vídeo aceitam marcadores com milissegundos. **Marcar instante** continua guardando o início da propriedade em segundos inteiros. Os controles do Spotify dependem do próprio serviço.
 
 ## Criar ou vincular uma nota de referência

@@ -1,7 +1,15 @@
 # ArvoTsuki changes
 
-## Unreleased
+## 0.22.0-rc.3
 
+[Download RC3](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.3) for Linux and Windows x64. Both packages are unsigned.
+
+**Profile and link changes.** Back up your libraries and close RC2 before opening RC3. RC3 uses the XDG directories named `arvotsuki` on Linux and `%APPDATA%\ArvoTsuki\` on Windows. It leaves the `folio-local` profile in place and does not migrate it. New internal links use `arvotsuki://`. Old `folio-local://` links no longer open. A folder already at the new location can be reused. To try RC3 independently, [choose an empty test profile](docs/getting-started.md#use-a-test-library) with `ARVOTSUKI_DATA_DIR`.
+
+- From a PDF card, find other occurrences of that reading and jump to the right note and card. You can also find where the same image, audio or video appears. Independent copies keep their own counts.
+- In an embedded Markdown file, follow a section link with **Ctrl+click**, then return to the paragraph where you started. Right-click a heading and choose **Copy section link** to add it to a table of contents. This also works with accented headings.
+- Edit Markdown in full screen, or choose **Fill note area** to keep the sidebar, tabs and other notes visible. **Esc** closes a local search first and then returns you to the previous view.
+- Review time bookmarks in local media and return to a bookmarked frame in an animated image.
 - The **Text color** and **Highlighter** buttons and arrows are disabled when only objects are selected. With text and objects selected together, color and highlighting apply only to the text.
 - Right-click text in a note to find **Copy**, **Paste**, and **Paste options** together. Cells and objects keep their specialized commands. In read-only mode with no selection, **Copy** now uses the line or cell you right-clicked.
 - Switching notes with **Ctrl+Tab** or the curved arrow keeps the formatting and tab controls steady while the next note loads. The toolbar then reflects that note’s selection and reading mode.
@@ -22,7 +30,7 @@
 
 ## 0.22.0-rc.2
 
-[Download and verify the pre-release](README.md#install-and-update) for Linux and Windows x64. Both packages are unsigned.
+[Download and verify the pre-release](https://github.com/AttackButton/ArvoTsuki/releases/tag/v0.22.0-rc.2) for Linux and Windows x64. Both packages are unsigned.
 
 **Known issues on Windows.** With the same YouTube video open in two tabs, **Resume in note** can return to the saved position but leave the video loading without sound. Minimizing the window with automatic resume off can collapse the floating player.
 

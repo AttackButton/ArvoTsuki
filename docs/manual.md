@@ -13,7 +13,7 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 | Organizing | [Notes and notebooks](#use-your-library) · [Templates](#note-templates) · [Tags](#tags-in-notes) · [Calendar](#calendar) · [Sorting](#sort-notes-and-notebooks) |
 | Writing | [Format text](#select-and-format-text) · [Collapsed sections](#edit-and-move-collapsed-content) · [Headings and lists](#headings-and-lists) · [Tasks](#task-lists) · [Tables](#tables) · [Links and footnotes](#links-and-footnotes) · [Code](#code-blocks) |
 | Math | [Formulas](#math-formulas) · [Interactive graphs](#interactive-graphs) |
-| Files | [Attachments](#files-and-attachments) · [Images, audio, and video](#images-audio-and-video) · [Websites](#websites-and-documents) · [Aseprite and LDtk](#aseprite-and-ldtk-projects) |
+| Files | [Attachments](#files-and-attachments) · [Markdown files](#edit-a-markdown-file) · [Images, audio, and video](#images-audio-and-video) · [Websites](#websites-and-documents) · [Aseprite and LDtk](#aseprite-and-ldtk-projects) |
 | Reading | [PDF reader](#pdf-reader) · [Citations](#cite-a-passage-and-return-to-it) · [Read-only mode](#read-only-mode) · [Night mode](#night-mode) |
 | Search | [Find a passage](#search-notes-and-passages) · [Search scans](#search-images-and-pdfs) · [Extract text from an image](#recognize-text-in-an-image) · [Manage OCR](#manage-ocr) |
 | Workspace | [Tabs](#tabs-and-navigation) · [Split panes](#split-panes) · [Note width](#note-width-and-position) · [Move blocks](#move-blocks-and-paste-tables) · [Copy excerpts](#paste-excerpts-from-notes) |
@@ -25,13 +25,13 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 
 [Download and verify the Linux or Windows package](../README.md#install-and-update) to run ArvoTsuki without installing Node.js.
 
-**Upgrading ArvoTsuki?** Back up your library, close the old version, and check [where ArvoTsuki looks for your profile](storage.md#profile-locations). If the old version used a different folder or link protocol, test your links on a copy of your library first.
+**Coming from RC2?** RC3 leaves older profiles in place without searching for them or migrating them. Links starting with `folio-local://` won’t open. [Keep the originals and back up your libraries](your-files.md#before-you-open-rc3). Use a [separate test profile](getting-started.md#use-a-test-library) for RC3. The installed app and source build share the same [default profile](storage.md#profile-locations).
 
 ### Run from source
 
 Install Node.js 24 LTS (24.15.0 or later in the 24.x series) and npm. From a desktop session, open a terminal in the folder containing `package.json`. Stay online through the first launch.
 
-These commands open your usual profile. To keep your notes separate, follow the [test profile instructions](getting-started.md#use-a-test-library) instead.
+To test the app without opening your personal notes, set `ARVOTSUKI_DATA_DIR` to an [empty test folder](getting-started.md#use-a-test-library) before running `npm run dev`.
 
 ```sh
 npm ci
@@ -69,7 +69,7 @@ Click the library name at the bottom of **Notebooks** or open **File → Librari
 
 The window keeps its size and position when you switch libraries. If you maximized it, it stays maximized. When you start ArvoTsuki again, it restores the window on an available screen.
 
-- **New library…** creates an empty library in a folder named after it. By default, that folder goes under `libraries/` in your profile. Select **Choose another folder** to put it elsewhere. Once the library opens, click **Create first notebook** in the sidebar or **Create note** to start writing.
+- **New library…** creates an empty library in a folder named after it. By default, that folder goes under `libraries/` in your profile’s data directory. Select **Choose another folder** to put it elsewhere. Once the library opens, click **Create first notebook** in the sidebar or **Create note** to start writing.
 - **Open library…** lets you choose a folder that already contains an ArvoTsuki library. Only open libraries you trust. Linked media can access the internet and scheduled backups can resume.
 - **Restore backup…** [opens a dated backup as a new library](your-files.md#check-a-full-backup).
 - **Manage libraries…** lets you open a library’s folder, change its display name or choose **Remove from list**. Removing an entry leaves the files in place. Your original library and the one you’re using always stay on the list.
@@ -342,7 +342,7 @@ A **wavy underline** and a **slashed link icon** mean the note is unavailable. *
 - Only the clicked link changes destination by default. Select the **Also update** option to fix the other links to that address while keeping each label and its formatting.
 - To keep the text and remove only the link, right-click and choose **Delete pending link** or **Delete broken link**. **Ctrl+Z** restores the link.
 
-When a label differs from a note’s current title, right-click it and choose **Update link name**. This works for older links and aliases. It changes only that occurrence. Press **Ctrl+Z** to undo.
+When a label differs from a note’s current title, right-click it and choose **Update link name**. This also works for custom labels. It changes only that occurrence. Press **Ctrl+Z** to undo.
 
 When you rename a note, ArvoTsuki asks about links only if a label differs from the new title. Choose **Keep text** to leave the labels alone. To update them, follow these steps.
 
@@ -654,7 +654,9 @@ The preview uses [KaTeX](https://katex.org/docs/supported) offline. You can plot
 
 Drag image files into the note or paste a screenshot or file path. ArvoTsuki keeps image files in their original format (PNG, JPEG, GIF, WebP, or SVG). You can also paste a direct image URL. For URLs without a file extension, choose **More formatting → Image from URL…**.
 
-Under **Tools → Preferences → Images and videos**, choose how images appear.
+Click the number in the corner of an image or after the name of a video or audio file to [find other uses of that attachment](#find-other-uses-of-local-media).
+
+Under **Tools → Preferences → Images, videos, and audio**, choose how images appear.
 
 - **Attached GIFs and WebPs** play automatically by default. For animations, you can show a thumbnail with a play button or just the filename instead.
 - **Direct image links** load when you click **Show image** or **Play**. This works with GIF, WebP, PNG, and JPEG links, including Tumblr media links ending in `.gifv`. You can also load images automatically or display just the links.
@@ -702,7 +704,7 @@ For one note, open **Note options → Website and PDF embeds…**. For each form
 
 All three formats are enabled under **Tools → Preferences → Documents in notes**. A document linked from the web downloads only when you open the preview or request a copy. To read it offline, choose **Save a copy in the note**.
 
-**Open a file elsewhere.** Right-click a document or media card and choose **Open in default app**. This option is on by default under **Tools → Preferences → Images and videos**. For images, documents, and web media, ArvoTsuki opens a temporary copy. Use **Save As** in the other app to keep your edits. Attached audio and video files open directly from disk.
+**Open a file elsewhere.** Right-click a document or media card and choose **Open in default app**. This option is on by default under **Tools → Preferences → Images, videos, and audio**. For images, documents, and web media, ArvoTsuki opens a temporary copy. Use **Save As** in the other app to keep your edits. Attached audio and video files open directly from disk.
 
 ### Select, copy, and remove objects
 
@@ -793,7 +795,7 @@ A collapsed website card shows the new width right away. Open it to see the new 
 
 ### YouTube and media playback
 
-**New videos and Shorts.** When you paste a link or insert a card without a title, ArvoTsuki looks up each video once per insertion. It sends the video ID to YouTube and saves the title in the note. Reopening or searching the note uses the saved title. To turn this off, clear **Get the title from YouTube when inserting a video** under **Tools → Preferences → Images and videos**.
+**New videos and Shorts.** When you paste a link or insert a card without a title, ArvoTsuki looks up each video once per insertion. It sends the video ID to YouTube and saves the title in the note. Reopening or searching the note uses the saved title. To turn this off, clear **Get the title from YouTube when inserting a video** under **Tools → Preferences → Images, videos, and audio**.
 
 **Existing cards.** If the caption still says “YouTube video”, click **Get title**. Review the suggestion and click **Save**. Choose **⋯ → Edit title…** to type your own name, even offline. **Cancel** keeps the previous title and **Ctrl+Z** undoes the edit. Long titles fit on one line with an ellipsis. Hover over a title to see the full text.
 
@@ -806,19 +808,21 @@ A collapsed website card shows the new width right away. Open it to see the new 
 
 Each card stores its own title in the note. Use **Ctrl+F** to search for a word in the title within the current note or the entire library, even offline. Choose **Filters → Videos** to limit results to videos.
 
-Paste a YouTube link on a line of its own to get a card with a thumbnail. This also works when you paste a whole note. Links within sentences stay clickable. To keep all YouTube URLs as links, turn off **Show a thumbnail when pasting YouTube links** under **Tools → Preferences → Images and videos**.
+Paste a YouTube link on a line of its own to get a card with a thumbnail. This also works when you paste a whole note. Links within sentences stay clickable. To keep all YouTube URLs as links, turn off **Show a thumbnail when pasting YouTube links** under **Tools → Preferences → Images, videos, and audio**.
 
 Click the play button to watch in the note. Click the title or choose to watch on YouTube to pause playback in ArvoTsuki and open the video at the same point in your browser. **Collapse video** brings back the thumbnail. If you leave a card open, it reopens at the saved position when you return to the note.
 
 **Start and resume times.** Suppose the link starts at **3:11** and you stop watching at **8:25**. The thumbnail says **Resume at 8:25**. Click play to continue or **Back to 3:11** to revisit the excerpt. ArvoTsuki tracks your progress from there. Once you finish the video, it opens at **3:11** next time. You can paste the same lecture at several points and track each excerpt separately.
 
+YouTube cards use only the [link count](#links-and-footnotes). With **References to this destination** selected, the address includes the start time. For example, three cards for the same video starting at **15 s**, **60 s**, and **15 s** show **2**, **1**, and **2**, respectively, if there are no other references to those addresses.
+
 - Open **⋯** on the card or right-click the thumbnail or title. Choose **Edit start time…** and enter seconds, `mm:ss`, or `h:mm:ss`. For example, `191` and `3:11` are equivalent. **Save** updates the link in place without interrupting playback. **Ctrl+Z** undoes the change.
 - Clear **Resume where I left off** to open at the link’s start time every time. To always open at **0:00**, choose **Always from the beginning** and save. ArvoTsuki keeps your previous progress for each excerpt while resume is off.
 - For a one-time restart, choose **Play from the beginning** or **Play from 3:11** in the card menu.
 
-**Bookmark several moments.** On a YouTube card, local audio or video file, or direct media link, choose **⋯ → Bookmark this moment**. You can also right-click the thumbnail or caption. ArvoTsuki captures the time when you open the menu. Adjust it if needed, add an optional title, and click **Save**.
+**Bookmark several moments.** On a YouTube card, local audio or video file, or direct media link, choose **⋯ → Bookmark this moment**. You can also right-click the thumbnail or caption. ArvoTsuki captures the time when you open the menu. Adjust it if needed, add an optional title, and click **Save**. For animated GIFs and WebPs, you can also [bookmark a frame by number](#bookmark-a-gif-or-webp-frame).
 
-**⋯ → Bookmarks for this media** lists bookmarks in time order. Click a time or title to play from there. You can edit or delete a bookmark and, for web media, copy a link to that moment. Bookmarks appear in every note in the library that uses this media. Each card keeps its own start and resume times.
+**⋯ → Bookmarks for this media** lists bookmarks in time order. Click a time or title to play from there. You can edit or delete a bookmark and, for web media, copy a link to that moment. Bookmarks appear in every note in the library that uses this media. Each [independent copy of local audio, video, or animation](#shared-attachments-and-independent-copies) has its own bookmark list. Saving a bookmark preserves the card’s start and resume times.
 
 In the [properties side reader](header-media.md#save-several-timestamps-for-one-recording), **⋯** opens the same list, including for Spotify episodes. With Spotify, check the time in the player and type it in yourself. **Bookmark time** in the reader still sets the opening position for that particular property.
 
@@ -854,6 +858,10 @@ To use the playback controls in the note, choose [**Insert files… → Copy to 
 
 The white line ends at the current playback position. Hover over the video timeline to reveal the handle centered on that point. The gray bar ahead shows how much video has loaded.
 
+For an animated GIF or WebP, turn on **⋯ → Show current frame** to see the current frame and total below the animation, for example **Frame 15 of 48**. In other players with precision controls, turn on **⋯ → Show current time** to follow playback time below the media.
+
+The menu highlights active options. The indicator is off by default and applies only while that card is open. Turning it on leaves the note unchanged and doesn’t load web media.
+
 Drag the handle to seek. Click the picture to pause or resume. To move the card, use the handle in its footer. To select the video along with other lines, start dragging in the text above or below it and drag across the card.
 
 1. Open **⋯ → Precision controls** on the card. The bar shows the time down to milliseconds, speed, and playback controls. For GIFs and WebPs it also shows the current frame and frame count. With the bar open, pixel art GIFs stay sharp when you zoom in.
@@ -874,6 +882,15 @@ You can also enable the mouse wheel and reverse its direction. The wheel steps t
 | YouTube | Offers speeds supported by the player and tries to move about 1/30 of a second per step. YouTube may land on a different frame. Bookmarks use whole seconds. |
 
 Changing the speed, pausing, or stepping through frames leaves the Markdown and the card’s start time intact. Each property keeps its own opening time. See [how the side reader works](header-media.md#save-several-timestamps-for-one-recording).
+
+#### Bookmark a GIF or WebP frame
+
+1. Open an animation in the note. If it’s from the web, load it first. Open **⋯**. If the animation is on frame 15, the menu shows **Bookmark this moment (Frame 15)**. ArvoTsuki keeps that number even if the animation continues playing.
+2. Choose **Bookmark this moment**, then select **Frame** once the frame count is available. In **Frame number**, keep the suggested value or enter a number from 1 through the total number of frames. If the current frame was unknown when you opened the menu, the suggested value is 1.
+3. The title is optional. If you chose frame 15, for example, you can add *Start of jump* alongside **Frame 15**. Click **Save**.
+4. Open **⋯ → Bookmarks for this media** and choose the bookmark. The animation pauses on that exact frame.
+
+Choose **By time** to enter a timestamp such as `0:01.250`. Existing time bookmarks remain available.
 
 [Back to the task index](#find-a-task)
 
@@ -900,11 +917,33 @@ The file picker opens in your home folder. On Windows and Linux, **Ctrl+click** 
 
 Click **Open Markdown in note** and type directly in the card for a local `.md` or `.markdown` file. This works with both library copies and links to files on your computer. For a document linked from the web, choose **Save a copy in the note** before editing. The file size limit is 2 MiB.
 
+**Fill note area**
+
+Click **Fill note area** on an open or collapsed card. The Markdown file fills its pane while your notebooks and tabs stay visible. With two notes side by side, you can type in the other note and keep the Markdown file large. The formatting toolbar follows the active editor.
+
+Click **Restore size** or press **Esc** inside the Markdown file to return to the card. If you enter **Full screen** from the enlarged pane, press **Esc** once to return to the pane and again to restore the card. If a search box or menu is open, **Esc** closes it first.
+
+**Edit in full screen**
+
+Click **Full screen** on the card, even when the file is collapsed. You can also right-click and choose **Show full screen**. The formatting toolbar, search and links stay available. Full screen respects the file’s reading mode and save settings.
+
+Click **Exit full screen** or press **Esc** to return to the previous view with the card open. The editor keeps your selection and undo history.
+
 **Search this Markdown file**
 
 Click the magnifying glass on the card or press **Ctrl+F** inside the Markdown file. Select a word first to start with that word. Press **Enter** to move forward, **Shift+Enter** to go back and **Esc** to close the search. Temporary highlights update as you type or when the linked file changes.
 
 The card and **Visual** mode search the formatted text, including in reading mode. In the editor window, **Source** and **Side by side** search the Markdown source. Each match counts once, even with the preview open.
+
+**Jump to a section and back**
+
+To build a table of contents, right-click a heading and choose **Copy section link**. For example, `## Meeting notes` gives you `[Meeting notes](#meeting-notes)`. Paste it into the same file with **Ctrl+V**. The card and **Visual** mode show a working link. The source editor shows the Markdown syntax.
+
+Click the link in reading mode or in the **Side by side** preview to jump to the heading. While editing in the card or in **Visual** mode, hold **Ctrl**. The pointer turns into a hand over the link, even if it’s already there. Keep holding **Ctrl** and click to follow the link. You can also right-click the link and choose **Go to section**.
+
+Click the **Back to source link** arrow beside the heading to return to the link you followed. If you scrolled to the heading, the arrow takes you to the first link that points to it. Only linked headings show the arrow. It stays out of the saved file.
+
+When writing the destination, use lowercase letters, keep accents and replace spaces with hyphens. For repeated headings, use `#summary`, `#summary-1`, `#summary-2` and so on. If you rename the heading, update the link too.
 
 **Edit in the card**
 
@@ -1017,9 +1056,39 @@ The copy appears after the attachment. **Ctrl+Z** undoes the insertion. **Attach
 
 Cards linked to the same local audio or video share a saved position. If one is playing and you start a collapsed card for the same recording in that note, the first player pauses and the second continues from that point. A player that is already open keeps the position you see on its timeline.
 
-To save two separate positions, right-click the card and choose **Create independent copy…**. Choose **Copy playback progress** to start at the current position or **Start blank** to start at the beginning. Each copy then saves its own progress.
+To keep separate lists of time bookmarks, right-click the local attachment and choose **Create independent copy…**.
+
+- For **audio** (MP3 and M4A) and **video** (MP4, MKV, and WebM), choose **Copy time bookmarks and playback progress** to duplicate the list and saved position. Each copy saves its own progress.
+- For **animated GIFs and WebPs**, **Copy time bookmarks** duplicates only the list. Still images don’t offer this choice.
+- **Start blank** creates an empty list. Audio and video play from the beginning.
+
+Existing copies keep the bookmarks they displayed before the update. Adding, editing, or deleting a bookmark affects only the copy you’re using. Direct links and web media continue to share bookmarks as before.
+
+#### Find other cards for the same PDF
+
+When two or more cards share the same reading copy of a local PDF, each shows the total in a circle. For example, two cards in *Lecture* and one in *Summary* each show **3**, including the current card. An [independent copy](#shared-attachments-and-independent-copies) in *Review* has its own count, even if it uses the same file.
+
+The circle is labeled **Other notes with this PDF** or, if all the cards are in one note, **Other occurrences in this note**. Click the number to see the cards grouped by note, with each note’s path and the current card marked. Choose a section heading or, if there’s no heading, a label such as **Card 1** or **Card 2**. ArvoTsuki takes you to that card and selects it.
+
+The count covers cards in the body of each note, including those in tables. It excludes note properties, citation links, and notes in the Trash. To hide the number, clear **Show the number of occurrences on the PDF card** in **Tools → Preferences → PDF reader**.
+
+#### Find other uses of local media
+
+When you use a local attachment at least twice, a circled count appears in the corner of an image or after the name of a video or audio file. For very small images, the circle sits alongside the image to keep it visible. The total includes the current occurrence and repeats within a note. ArvoTsuki groups uses of the same file that share the same reading copy. An [independent copy](#shared-attachments-and-independent-copies) has its own count.
+
+The count covers local images, videos, and audio files (MP3 and M4A) in the body of each note, including tables. Animated GIFs and WebPs count too. It excludes note properties and notes in the Trash.
+
+Click the number to open the same menu as for [PDFs](#find-other-cards-for-the-same-pdf). Use the note path and section heading to find the occurrence. If there’s no heading, look for a label such as **Image 2**, **Video 1**, or **Audio 3**. Choose an entry to jump to that occurrence and select it.
+
+Under **Tools → Preferences → Images, videos, and audio**, all three options are on by default. You can turn each one off separately.
+
+- **Show the number of occurrences on local images**
+- **Show the number of occurrences on local videos**
+- **Show the number of occurrences on local audio files**
 
 ### PDF reader
+
+To jump to another card that shares this PDF, [click the circled number on the card](#find-other-cards-for-the-same-pdf).
 
 Click **Open PDF in note**. The reader opens in text selection mode with continuous scrolling. ArvoTsuki remembers the last page of each local reading copy unless you turn off **Resume PDFs at the last page read** in preferences. A link to a passage takes you straight there.
 
@@ -1546,7 +1615,7 @@ Wait for the backup to finish before moving the folder or unplugging the drive. 
 
 ArvoTsuki checks for changes every 24 hours. If you miss a scheduled check, it runs the next time you open that library. Changes to [settings](#restore-settings), annotations, or reading progress count even if you haven’t edited a note.
 
-Each dated `folio-local-…` folder contains a complete library, including notes, notebooks, local attachments, Trash, version history, preferences, and recovery copies. It also includes every reading session, even when several share one PDF. Use the same steps for [backups from earlier versions](storage.md#standalone-backups), including folders named `ArvoTsuki-…` or `Notarium-…`.
+Each dated folder (`arvotsuki-…`) contains a complete library, including notes, notebooks, local attachments, Trash, version history, preferences, and recovery copies. It also includes every reading session, even when several share one PDF.
 
 **Back up linked files separately.** External files and websites remain links. ArvoTsuki saves plugin preferences. Keep your local plugin projects separately so you can [reinstall them](plugins.md) on another computer.
 
@@ -1677,7 +1746,7 @@ To try a JSON import, choose **File → Import structure…** and open the [samp
 
 ### Run an import from the command line
 
-The command uses the last library you selected in this profile. Check its name at the bottom of **Notebooks**, then close ArvoTsuki. If that library is unavailable, the import stops. To experiment in a [test profile](getting-started.md#use-a-test-library), set `FOLIO_LOCAL_DATA_DIR` before running the import.
+The command uses the last library you selected in this profile. Check its name at the bottom of **Notebooks**, then close ArvoTsuki. If that library is unavailable, the import stops. To experiment in a [test profile](getting-started.md#use-a-test-library), set `ARVOTSUKI_DATA_DIR` before running the import.
 
 After `npm run build`, run this command from the project root.
 
@@ -1688,7 +1757,7 @@ npm run --silent importar -- exemplos/estrutura.json
 A packaged copy can import the same file without Node.js. Substitute the filename of your build.
 
 ```sh
-./release/ArvoTsuki-0.22.0-rc.2.AppImage --importar-arvore exemplos/estrutura.json
+./release/ArvoTsuki-0.22.0-rc.3.AppImage --importar-arvore exemplos/estrutura.json
 ```
 
 For a scheduled Linux task without a graphical session, add `--ozone-platform=headless` before `--importar-arvore`.
@@ -1702,7 +1771,7 @@ import json
 import subprocess
 import sys
 
-executable = "./release/ArvoTsuki-0.22.0-rc.2.AppImage"
+executable = "./release/ArvoTsuki-0.22.0-rc.3.AppImage"
 command = [executable]
 if sys.platform == "linux":
     command.append("--ozone-platform=headless")
@@ -1871,9 +1940,9 @@ With **Include subitems** on, **Tab** nests an item under the preceding item whe
 
 ## Architecture and data
 
-Each library keeps its notes in `pages/` and local attachments in `assets/`. A new profile normally lives in `~/.config/folio-local` on Linux or `%APPDATA%\folio-local` on Windows. See [Profile locations](storage.md#profile-locations) for existing installations. To choose a different profile, set `FOLIO_LOCAL_DATA_DIR`.
+Each library keeps its notes in `pages/`, local attachments in `assets/` and its own preferences. On Linux the profile separates data, configuration, state and cache. The original library defaults to `~/.local/share/arvotsuki/libraries/original/` on Linux and `%APPDATA%\ArvoTsuki\` on Windows. If you [set a profile with `ARVOTSUKI_DATA_DIR`](storage.md#profile-locations), the original library lives at the root of that folder.
 
-Use **File → Library backup…** in each library. To copy a profile manually, close ArvoTsuki and copy the entire profile folder, including hidden folders. Remember to copy any libraries stored outside the profile separately.
+Use **File → Library backup…** in each library. To copy a profile manually, close ArvoTsuki and include the data, configuration and state directories, including hidden files. Copy external libraries and linked originals separately.
 
 ### Where to find the code
 
@@ -1890,7 +1959,7 @@ Use **File → Library backup…** in each library. To copy a profile manually, 
 
 The editor converts CommonMark and GitHub Flavored Markdown (GFM) into document nodes and checks that the content survives conversion before saving. Simple tables with headers use GFM. Resized tables, colors, and fonts use a limited set of HTML. Unsupported syntax stays in literal blocks. Saving may change how the same formatting is written. See [Markdown compatibility](markdown.md) and [Lists and indentation](lists.md).
 
-**Folio** is the app’s internal name. [Branding and compatibility](branding.md) explains how to change the public name, icon, and executables and check that the same library still opens.
+[Branding and application identity](branding.md) explains how to change the display name and icon and check that the same library still opens. Electron uses `folio-asset`, `folio-media` and `folio-player` to access resources during a session.
 
 ## Test and package the app
 

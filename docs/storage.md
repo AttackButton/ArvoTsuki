@@ -6,24 +6,30 @@ The Electron main process keeps one library open at a time in the local profile.
 
 ## Profile locations
 
-Each operating system account has its own local profile. The original library lives in Electron’s [`userData` directory](https://www.electronjs.org/docs/latest/api/app#appgetpathname), separate from the installed application.
+Each operating system account has its own profile. The installed app, source build and command-line importer use the same [configuration](../config/identity.json). ArvoTsuki uses the locations below without searching for earlier profile folders.
 
-| System | New profile | Existing profiles kept on upgrade |
-| --- | --- | --- |
-| Linux | `~/.config/folio-local` | `~/.config/ArvoTsuki` or `~/.config/Notarium` |
-| Windows | `%APPDATA%\folio-local` | `%APPDATA%\ArvoTsuki` or `%APPDATA%\Notarium` |
+**RC2 profiles stay in place.** Only `ARVOTSUKI_DATA_DIR` and `ARVOTSUKI_LANGUAGE` control the explicit profile and initial language. Update any launch scripts before testing. See [Before you open RC3](your-files.md#before-you-open-rc3).
 
-On Linux, substitute `XDG_CONFIG_HOME` for `~/.config` if the variable is set. ArvoTsuki searches only the directories above. If an older build used another directory or URL scheme, keep the original files and test [internal links](markdown.md) on a copy of the library before migrating.
+**Linux.** The original library defaults to `~/.local/share/arvotsuki/libraries/original/`. Each XDG variable sets the corresponding base directory when its value is an absolute path. Empty and relative values leave the default in place.
 
-At startup and during a command-line import, ArvoTsuki looks for `library.sqlite` in `folio-local`, `ArvoTsuki` and `Notarium`, in that order. It uses the first profile it finds and checks that profile’s library list. If it finds no database, it checks those directories for `pages/` (including recovery files), then `assets/`, `trash/` and `preferences.json`. This preserves the path to the profile. If the database is missing, restore a complete backup to recover the original notebook hierarchy.
+| Purpose | Default directory | Base variable | Contents |
+| --- | --- | --- | --- |
+| Data | `~/.local/share/arvotsuki/` | `XDG_DATA_HOME` | `libraries/`, `library-catalog.json`, `markdown-drafts/` and `markdown-recovery/` |
+| Configuration | `~/.config/arvotsuki/` | `XDG_CONFIG_HOME` | Electron’s `userData` and backup schedules in `backups/<key>/backup-location.json` |
+| State | `~/.local/state/arvotsuki/` | `XDG_STATE_HOME` | Chromium sessions in `chromium/`, logs in `logs/`, crash reports in `Crashpad/` and reminders in `reminders/<key>/backup-notice.json` |
+| Cache | `~/.cache/arvotsuki/` | `XDG_CACHE_HOME` | Per-library OCR and code caches in `libraries/<id>/ocr-cache/` and `libraries/<id>/code/` |
 
-If none of these files or directories exist, ArvoTsuki creates its library in `folio-local`. This name comes from the [project’s internal identity](../config/identity.json) and stays the same when the display name changes.
+Preferences and state such as open tabs and reading positions stay with each library so a full restore can recover them. The key for schedules and reminders identifies the managed library folder, including the original. External libraries keep both files in their own root directory. Chromium sessions can contain persistent data and internal caches.
 
-Set `FOLIO_LOCAL_DATA_DIR` before launching the app to choose a profile explicitly. This overrides automatic discovery. For older scripts, ArvoTsuki also checks `ARVOTSUKI_DATA_DIR` and then `NOTARIUM_DATA_DIR` if the new variable is unset. For testing, use an empty temporary directory or close the app and make a copy of a profile.
+**Windows.** The original library lives at the root of the profile in `%APPDATA%\ArvoTsuki\`. This folder contains `library.sqlite`, `pages\` and `assets\`.
+
+**Explicit profile.** Set `ARVOTSUKI_DATA_DIR` to select a single folder with the original library at its root. This overrides the default paths, including the XDG directories on Linux. To test with `npm run dev`, use an [empty temporary folder](../CONTRIBUTING.md#use-a-test-library).
+
+To open another library, choose **File → Libraries → Open library…** and select the folder containing `library.sqlite`. If the database is missing, restore a full backup to recover the notebook hierarchy.
 
 ## Multiple libraries in one profile
 
-The original library stays in place. Libraries created with the [library switcher](manual.md#switch-libraries) start empty and use the current language. Each occupies its own subdirectory under `libraries/` or in a location you choose. Each has its own notes, preferences, attachments, search index, OCR data, plugins and backup schedule.
+The original library stays in place. Libraries created with the [library switcher](manual.md#switch-libraries) start empty and use the current language. Each occupies its own folder under `libraries/` in the data directory or in a location you choose. Each has its own notes, preferences, attachments, search index, OCR data, plugins and backup schedule.
 
 The profile’s `library-catalog.json` records display names, absolute paths, directory IDs and the last library you selected. Automatic backups cover only the active library. They exclude the library list and all other libraries. Renaming an entry or removing it from the list leaves its directory intact.
 
@@ -32,6 +38,8 @@ When switching libraries, the main process waits for all tabs to confirm their s
 If the last library is unavailable at startup, ArvoTsuki warns you and opens the original library without recreating the missing directory. A command-line import stops if the selected library is unavailable. To import into another library, select it first and close the app.
 
 ## Files in each library
+
+For Linux profiles with separate XDG directories, see [Profile locations](#profile-locations) for the OCR cache and, for managed libraries, the backup schedule and reminder files.
 
 | Entry | Contents |
 | --- | --- |
@@ -108,7 +116,7 @@ If the last library is unavailable at startup, ArvoTsuki warns you and opens the
 | `window.json` | Normal window size and position, plus an optional `maximized` flag. Switching libraries preserves the window’s size, position, and maximized state. A restart uses the saved settings for the library that opens. |
 | `trash/<uuid>.md` | Markdown of notes the user removed. |
 
-To restore a single library, use a [complete backup](your-files.md#check-a-full-backup). A manual copy of the profile directory may contain other libraries and a list that still points to their original locations. To test a manual copy, close the app, keep the SQLite sidecar files and omit the library list from the copy.
+To restore a single library, use a [complete backup](your-files.md#check-a-full-backup). To test a manual copy, close the app and copy the library folder with its SQLite sidecar files. Leave `library-catalog.json` out of the test copy because it can point to the original libraries.
 
 ## Note width and position
 
@@ -221,7 +229,7 @@ The editor calculates the crop in source pixels and generates a PNG in memory. W
 
 If the original belongs to the library, it stays in `assets/` for undo, version restoration and other references. Cropping leaves existing library and backup data intact. Inserting a transcript makes it part of the note’s Markdown, so it survives a cleared OCR cache.
 
-**Scan again** runs OCR on the image or scanned page. If the scan fails, returns no text or is canceled, any previous cached transcript stays available. The cache stores the automatic result. Version 0.21.1 uses `orders-v5` for images and `layout-v3` for PDF pages. ArvoTsuki refreshes older entries on demand and retains saved revisions. Each word can have an alternative reading with its own confidence score. Scanning selected regions bypasses the full-image cache.
+**Scan again** runs OCR on the image or scanned page. If the scan fails, returns no text or is canceled, any previous cached transcript stays available. The cache stores the automatic result. The cache keys include `orders-v5` for images and `layout-v3` for PDF pages. ArvoTsuki refreshes older entries on demand and retains saved revisions. Each word can have an alternative reading with its own confidence score. Scanning selected regions bypasses the full-image cache.
 
 When joining lines, OCR records the removed break in `breakBefore` on the first word of the next line, including the hyphen when needed. The preview can reconstruct physical lines without rescanning or changing the search index. Image revisions can store this choice in `preserveLines`. Older revisions remain readable. Rescan to recover line breaks that were never recorded.
 
@@ -261,7 +269,7 @@ Five seconds after loading an active schedule, the main process checks the folde
 
 The local snapshot follows the library’s write order. The SQLite backup API includes committed transactions, even those still in the write-ahead log (WAL). The filesystem snapshot captures the current versions of notes, Trash, attachments and settings, using temporary hard links where possible to keep those versions available. The transfer reads data in chunks outside the library’s write queue. Each new dated backup includes `arvotsuki-settings.json` alongside `library.sqlite` so you can import selected settings.
 
-Each complete backup contains independent files. Where supported, the transfer checks available space and leaves a 64 MiB margin. It flushes and rereads every file to compare its SHA-256 with the source. The temporary directory gets its dated name only after verification. Abrupt termination can leave a hidden `.folio-local-partial-…` directory at the destination. Restore only from completed `folio-local-…` directories or older `ArvoTsuki-…` and `Notarium-…` backups. The schedule stays in the original profile. You control the completed backup directories.
+Each complete backup contains independent files. Where supported, the transfer checks available space and leaves a 64 MiB margin. It flushes and rereads every file to compare its SHA-256 with the source. The temporary directory gets its dated name only after verification. Abrupt termination can leave a hidden `.arvotsuki-partial-…` directory at the destination. To restore a backup, select a completed folder named `arvotsuki-<date-and-time>-<uuid>`. The schedule stays with the source library.
 
 The check includes document and progress records in SQLite. Editing a PDF comment can trigger a new backup even if the Markdown has not changed. On a volume with copy-on-write cloning, ArvoTsuki tries to clone an attachment from the previous backup and verifies the result against the current snapshot. Otherwise, it copies the whole file. You can restore a completed dated directory even after deleting earlier backups.
 
@@ -270,6 +278,8 @@ The check includes document and progress records in SQLite. Editing a PDF commen
 New backups include `arvotsuki-backup.json`. Its format version, timestamp, and checksum describe one completed snapshot. The checksum covers the sorted relative file paths and their verified contents. It can reveal changes since the backup was made. Anyone able to replace the files can also replace the manifest, so only restore backups from a source you trust.
 
 **File → Restore backup…** reads the catalog without writing to the source. The app copies the data into a new folder, checks the files and database, then registers the library under a new ID. Note, attachment, and reading IDs stay the same. Backups made before the manifest was introduced still get structural and copy checks, but the app cannot compare their contents with a checksum from the day of the backup.
+
+Restoring copies files in `pages/` and `assets/` byte for byte, preserving `data-notarium` attributes and saved addresses without converting protocols. ArvoTsuki recognizes only `arvotsuki://` addresses as internal links.
 
 The backup schedule and plugin installations stay separate. The first session defers age-based cleanup of automatic versions and recovery copies. Storage limits still apply. If saving your current edits fails after registration, your current library stays open. The restored library remains available in **File → Libraries**.
 
@@ -336,7 +346,7 @@ A PDF, Markdown or TXT file copied to the library lives in `assets/` and opens o
 
 When you [edit a Markdown file](manual.md#edit-a-markdown-file) in `assets/`, the card automatically saves a new version and updates only its own reference. Undo in the note restores the previous reference. For a linked file, the card keeps a local draft until you choose **Save original** or press **Ctrl+S**, unless you enable autosaving to the original. Saving in the **Edit** window is always manual.
 
-Library backups exclude two folders in your profile. Back up your originals separately.
+Library backups exclude two folders in the [profile data directory](#profile-locations). Back up your originals separately.
 
 - `markdown-drafts/` stores one draft per library and file link, including the edited text, original text and an identifier for the original version. When you reopen the file, even after a restart, the app compares both texts with the current contents. If there is a conflict or the original is unavailable, you can recover the draft with **Convert to note**.
 - `markdown-recovery/` retains the version before your most recent save for each linked original. Its name ends with a path identifier and `.bak`. To recover text, copy the file elsewhere and open the copy as a `.md` file.
@@ -373,9 +383,13 @@ For YouTube, `youtube_positions` stores the last second watched by note, video, 
 
 The library stores [time markers](header-media.md#save-several-timestamps-for-one-recording) in `media_bookmarks`. Each record includes a UUID, media identifier, time in seconds and optional title of up to 200 characters. YouTube and Spotify use whole seconds. Attached and directly linked audio, video and animated GIFs or WebPs support milliseconds. Opening a library that stored `seconds` as `INTEGER` converts the column to `REAL` in a transaction, preserving markers and the order of markers at the same time.
 
+For animated GIFs and WebPs, [bookmarking a frame by number](manual.md#bookmark-a-gif-or-webp-frame) stores the frame number in `frame`, starting at 1, and keeps the timestamp in `seconds`. The optional `frame` column is null for older bookmarks and bookmarks created by time. Copying the bookmarks to an independent copy of the animation preserves both values.
+
 **Remember playback speed for each media item** (`rememberMediaSpeed`) allows speeds from 0.10× to 4× in `media_speeds`, depending on the player. Turning it off suspends reading and writing speeds while preserving previous values.
 
-Both tables share a media identifier across notes and start times. For YouTube and Spotify, the key combines the service with the video or episode ID. Attachments use the file reference in `assets`. External files use the SHA-256 of the normalized URL without its fragment to avoid storing a second copy of addresses with access parameters. Changes to these tables go into library backups and leave Markdown, playback positions and starting marks in header fields intact.
+For local attachments, playback speed and the original bookmarks use the file reference in `assets`. Each [independent copy](manual.md#shared-attachments-and-independent-copies) of local audio, video, or animation shares the file’s playback speed and keeps its own bookmarks under a key combining the media type and document ID. When the library updates, copies that still shared a list keep the bookmarks they displayed before the update. Existing separate lists stay intact, including empty lists.
+
+For web media, both tables share a media identifier across notes and start times. For YouTube and Spotify, the key combines the service with the video or episode ID. External files use the SHA-256 of the normalized URL without its fragment to avoid storing a second copy of addresses with access parameters. Changes to these tables go into library backups and leave Markdown, playback positions and starting marks in header fields intact.
 
 `media-controls.json` also stores frame step shortcuts (`mediaFrameKeys`) and mouse wheel direction (`mediaFrameWheel`, default `off`). By default, click a video or animation and use `[` to go back one frame or `]` to advance (`brackets`). Other keyboard options are `auto`, `shift`, `punctuation` and `off`.
 

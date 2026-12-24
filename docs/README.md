@@ -4,6 +4,8 @@
 
 If you’re new here, try [writing and finding your first note](getting-started.md). If you already have a library, see [where your files live and how to back them up](your-files.md).
 
+**Coming from RC2?** Read [what changes for profiles and internal links](your-files.md#before-you-open-rc3) and [try RC3 in a separate profile](getting-started.md#use-a-test-library).
+
 ## Try a few things
 
 [Move items](#move-a-group-of-items) · [Convert a list to a table](#turn-a-list-into-a-table) · [Plot a wave](#plot-the-wave) · [Reference](#reference)

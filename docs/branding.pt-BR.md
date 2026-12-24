@@ -2,13 +2,12 @@
 
 [English](branding.md) · [Manual do usuário](manual.pt-BR.md) · [Todos os guias](README.pt-BR.md)
 
-ArvoTsuki é a marca exibida por padrão. Folio é o nome técnico permanente. Quem compila o repositório usa a mesma configuração da versão distribuída. A marca aparece no repositório e no programa. Nenhuma dessas configurações depende da pasta pessoal de quem fez a compilação.
+O nome exibido é **ArvoTsuki**. O pacote npm e o comando do Linux usam `arvotsuki`. A instalação e a execução pelo código-fonte compartilham a mesma identidade.
 
 | Arquivo | O que define | Quando mudar |
 | --- | --- | --- |
 | [branding.json](../config/branding.json) | Nome público, comando Linux e caminho do ícone PNG | Ao trocar a marca |
-| [identity.json](../config/identity.json) | Nome técnico, ID do aplicativo, pasta de perfil, protocolo e prefixo de variáveis de ambiente | Ao criar um aplicativo independente |
-| [compatibility.json](../config/compatibility.json) | Perfis, variáveis e protocolos reconhecidos nas versões anteriores | Ao acrescentar compatibilidade com outra versão |
+| [identity.json](../config/identity.json) | ID do aplicativo, nomes de perfil no Linux e no Windows, protocolo dos links, prefixo das variáveis de ambiente e nome interno do Electron | Ao criar um aplicativo independente |
 
 A [política de nome e ícone](../TRADEMARKS.md) explica como identificar versões oficiais, pacotes comunitários e projetos derivados. Ao distribuir uma compilação própria, informe quem a mantém e onde pedir suporte.
 
@@ -30,17 +29,17 @@ Use letras e números no nome público, com espaços ou hifens entre palavras. O
 2. Gere os pacotes com `npm run package:linux` e `npm run package:win`. O [Electron Builder](../electron-builder.js) lê a configuração ao gerar os nomes do AppImage, do ZIP, dos executáveis e da entrada de menu Linux.
 3. Antes de distribuir, revise os atalhos existentes, a página do projeto, os exemplos de plugins publicados separadamente, a documentação e as capturas de tela. A compilação mantém esses materiais como foram escritos.
 
-Os exemplos iniciais pertencem à biblioteca a partir da primeira abertura. Trocar o nome não modifica essas notas nem o conteúdo do usuário. As cadeias de texto dos nomes antigos ainda podem ser encontradas nos pacotes compilados porque o aplicativo precisa reconhecer os perfis e links anteriores.
+Os exemplos pertencem à biblioteca a partir da primeira abertura. Trocar a marca preserva essas notas e as edições do usuário.
 
 ## Preservar bibliotecas
 
-O ID `app.arvotsuki.folio` identifica o aplicativo. As instalações novas usam o perfil `folio-local`. A abertura pela janela e a importação pelo terminal seguem a mesma [ordem de resolução do perfil](storage.pt-BR.md#localização). Mantenha os arquivos existentes no lugar. Bibliotecas diferentes nunca são mescladas automaticamente.
+O ID do aplicativo é `app.arvotsuki.folio`. No Linux, `profileDirectory` define o nome `arvotsuki` nas quatro pastas XDG. No Windows, `windowsProfileDirectory` define a pasta `%APPDATA%\ArvoTsuki\`. A janela e o importador usam o mesmo [perfil](storage.pt-BR.md#localização). Nenhum dos dois procura perfis com outros nomes.
 
-Para documentos novos, use os geradores de links de [notas e cadernos](../src/shared/note-link.ts), [PDFs](../src/shared/pdf-link.ts), [tags](../src/shared/inline-tag.ts) e [projetos](../src/shared/link-scheme.ts). Todos compartilham o protocolo `folio-local://`. Os protocolos privados `folio-asset`, `folio-media` e `folio-player` servem ao Electron durante a sessão.
+Para testar uma compilação sem abrir a biblioteca pessoal, defina `ARVOTSUKI_DATA_DIR` antes de executar `npm run dev`. Para testar o idioma da primeira abertura, defina também `ARVOTSUKI_LANGUAGE`. Veja [como usar uma biblioteca de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
 
-Preserve os atributos e comentários do [formato Markdown](markdown.pt-BR.md), os IDs dos plugins incluídos e as chaves de preferências antigas. Mudar esses valores exige análise de compatibilidade própria. Guarde um backup completo antes de mudar de versão. Versões antigas podem não abrir o perfil ou os links novos.
+Os links internos usam exclusivamente `arvotsuki://`. Use os geradores de links de [notas e cadernos](../src/shared/note-link.ts), [PDFs](../src/shared/pdf-link.ts), [tags](../src/shared/inline-tag.ts) e [projetos](../src/shared/link-scheme.ts). O campo `internalName` conserva o valor `folio` para os recursos internos do Electron, que usam `folio-asset`, `folio-media` e `folio-player`.
 
-Se o objetivo for distribuir um aplicativo independente, escolha identificadores próprios e revise a busca de perfis e as variáveis legadas antes de abri-lo. Duas compilações com a mesma identidade podem abrir a mesma biblioteca.
+Preserve os atributos `data-notarium` e `data-notarium-*`, os comentários `notarium:` do [formato Markdown](markdown.pt-BR.md), os IDs dos plugins integrados e as chaves de preferências. Antes da primeira abertura de um aplicativo independente, escolha identificadores próprios e use um perfil separado.
 
 ## Conferir duas compilações
 

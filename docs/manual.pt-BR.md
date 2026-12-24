@@ -14,7 +14,7 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 | --- | --- |
 | Organizar meus estudos | [Bibliotecas](#alternar-bibliotecas) · [Cadernos e notas](#usar-a-biblioteca) · [Templates](#templates-de-notas) · [Tags](#tags-nas-notas) · [Calendário](#calendário) · [Ordenação](#ordenar-notas-e-cadernos) |
 | Editar uma nota | [Texto](#selecionar-e-formatar-texto) · [Links e notas de rodapé](#links-e-notas-de-rodapé) · [Tarefas](#listas-de-tarefas) · [Tabelas](#tabelas) · [Seções recolhidas](#editar-e-mover-conteúdo-recolhido) · [Títulos e listas](#títulos-e-listas) · [Fórmulas](#fórmulas-matemáticas) |
-| Reunir materiais | [Arquivos e anexos](#arquivos-e-anexos) · [Imagens e vídeos](#imagens-áudios-e-vídeos) · [Sites](#sites-e-documentos) · [Projetos do Aseprite e LDtk](#projetos-do-aseprite-e-ldtk) |
+| Reunir materiais | [Arquivos e anexos](#arquivos-e-anexos) · [Arquivos Markdown](#editar-um-arquivo-markdown) · [Imagens, áudios e vídeos](#imagens-áudios-e-vídeos) · [Sites](#sites-e-documentos) · [Projetos do Aseprite e LDtk](#projetos-do-aseprite-e-ldtk) |
 | Ler e pesquisar | [Leitor de PDF](#leitor-de-pdf) · [Extrair texto de imagens](#recortar-imagens-e-extrair-texto) · [Busca](#buscar-notas-e-trechos) · [OCR](#gerenciar-o-ocr) · [Modo noturno](#modo-noturno) · [Somente leitura](#modo-somente-leitura) |
 | Trabalhar com várias notas | [Abas](#abas-e-navegação) · [Divisões da tela](#divisões-de-notas) · [Mover blocos](#mover-blocos-e-colar-tabelas) · [Copiar e colar](#colar-trechos-de-notas) |
 | Proteger e recuperar meu trabalho | [Salvamento automático](#salvamento-automático) · [Histórico](#histórico-de-versões-por-nota) · [Lixeira](#exclusão-e-restauração) · [Edições interrompidas](#recuperar-notas) · [Backup da biblioteca](#backup-automático-da-biblioteca) |
@@ -26,11 +26,11 @@ Para experimentar, [abra o aplicativo](#abrir-o-aplicativo) e [crie sua primeira
 
 [Baixe e confira o pacote para Linux ou Windows](../README.pt-BR.md#instalar-e-atualizar) para abrir o ArvoTsuki sem instalar o Node.js.
 
-**Se você já usa o ArvoTsuki**, feche a versão anterior antes de abrir a nova. Guarde um backup completo e confira as [pastas reconhecidas](storage.pt-BR.md#localização). Se a versão anterior usava outra pasta ou outro protocolo de links, teste a abertura de uma cópia antes de editar a biblioteca principal.
+**Já usa a RC2?** A RC3 mantém os perfis anteriores no lugar, sem procurá-los nem migrá-los. Links com `folio-local://` não abrem. [Guarde os originais e faça backup das bibliotecas](your-files.pt-BR.md#antes-de-abrir-a-rc3). Use um [perfil de teste separado](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste) para a RC3. A instalação e a execução pelo código-fonte compartilham o mesmo [perfil padrão](storage.pt-BR.md#localização).
 
 ### Pelo código-fonte
 
-Com Node.js 24 LTS (24.15.0 ou posterior da série 24) e npm instalados, abra um terminal na pasta do projeto que contém `package.json`. Use uma sessão gráfica e mantenha a conexão com a internet até a primeira abertura. Para experimentar o aplicativo sem abrir suas notas, siga as instruções para [usar uma biblioteca de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste).
+Com Node.js 24 LTS (24.15.0 ou posterior da série 24) e npm instalados, abra um terminal na pasta do projeto que contém `package.json`. Use uma sessão gráfica e mantenha a conexão com a internet até a primeira abertura. Para testar sem abrir suas notas, defina `ARVOTSUKI_DATA_DIR` com o caminho de uma [pasta de teste vazia](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste) antes de executar `npm run dev`.
 
 ```sh
 npm ci
@@ -66,7 +66,7 @@ O nome da biblioteca aberta aparece na parte inferior do painel **Cadernos**. Cl
 
 A janela mantém o tamanho e a posição ao trocar de biblioteca. Se estiver maximizada, continua maximizada. Ao iniciar de novo, o ArvoTsuki restaura a janela em uma das telas disponíveis.
 
-- **Nova biblioteca…** cria uma biblioteca vazia dentro de `libraries/` no perfil. Marque **Escolher outra pasta** para criar a subpasta com o nome da biblioteca em outro lugar. Depois de abrir a biblioteca, use **Criar primeiro caderno** no painel lateral ou **Criar nota** para começar a escrever.
+- **Nova biblioteca…** cria uma biblioteca vazia dentro de `libraries/` na área de dados do perfil. Marque **Escolher outra pasta** para criar a subpasta com o nome da biblioteca em outro lugar. Depois de abrir a biblioteca, use **Criar primeiro caderno** no painel lateral ou **Criar nota** para começar a escrever.
 - **Abrir biblioteca…** permite selecionar uma pasta que já contém uma biblioteca do ArvoTsuki. Confirme apenas se conhecer a origem dos arquivos. Mídias vinculadas podem acessar a internet e backups agendados podem ser retomados.
 - **Restaurar backup…** [abre uma cópia datada como nova biblioteca](your-files.pt-BR.md#conferir-um-backup-completo).
 - **Gerenciar bibliotecas…** permite mostrar a pasta, alterar o nome exibido ou confirmar **Remover da lista**. Os arquivos permanecem no lugar. A biblioteca original e a atual sempre ficam na lista.
@@ -237,7 +237,7 @@ No rodapé, clique no nome da linguagem para mudar o realce de sintaxe. **Texto 
   - Por padrão, só o link clicado muda de destino. Marque **Atualizar também…** para corrigir as outras citações desse endereço, preservando o texto e a formatação de cada uma.
 
 - Para manter o texto e retirar apenas o vínculo, clique com o botão direito e escolha **Excluir link pendente** ou **Excluir link quebrado**. **Ctrl+Z** restaura o vínculo.
-- Se o texto de um link para uma nota for diferente do título atual, clique com o botão direito e escolha **Atualizar nome do link**. A opção também funciona para links antigos e aliases. Só a ocorrência escolhida muda. **Ctrl+Z** desfaz a alteração.
+- Se o texto de um link para uma nota for diferente do título atual, clique com o botão direito e escolha **Atualizar nome do link**. A opção também funciona com rótulos personalizados. Só a ocorrência escolhida muda. **Ctrl+Z** desfaz a alteração.
 - Ao renomear uma nota, **Manter textos** preserva os links como estão. O aviso só aparece se algum link de texto para essa nota exibir um nome diferente do novo título. **Revisar links…** mostra essas ocorrências, todas desmarcadas. A seleção em grupo inclui apenas os textos idênticos ao título anterior. Escolha os possíveis aliases um a um. Depois de **Conferir seleção**, marque a confirmação adicional se houver mais de um link ou algum possível alias e clique em **Atualizar nomes**. Para desativar o aviso, desmarque **Ferramentas → Preferências → Links → Revisar links após renomear**.
 - Em **Ferramentas → Revisar links…**, filtre por texto ou caminho em toda a biblioteca ou escolha cadernos e notas de origem. Em **Pendentes** e **Quebrados**, clique numa ocorrência para ir até ela. A revisão também localiza links para títulos e tabelas que saíram de notas ativas. Em **Atualizar nomes**, compare os rótulos com os títulos atuais. A lista inclui aliases personalizados. Marque apenas os que deseja substituir, clique em **Conferir seleção** e confirme em **Atualizar nomes**.
 - Abra **Ferramentas → Notas órfãs…** para encontrar notas que não recebem links de outras notas ativas. Pesquise pelo nome ou caminho. Marque **Somente notas isoladas** para ver as que também não apontam para outras notas. Links para títulos e tabelas contam como referências à nota de destino. Links externos, links para cadernos e links para a própria nota ficam fora da contagem.
@@ -328,9 +328,10 @@ Você pode soltar uma seção recolhida, um objeto ou uma seleção de linhas no
 ### Imagens, áudios e vídeos
 
 - Cole uma captura de tela ou selecione, cole ou arraste vários arquivos de imagem para a nota. O ArvoTsuki guarda cada anexo no formato original (PNG, JPEG, GIF, WebP ou SVG). Também aceita caminhos de arquivo e endereços diretos de imagem. Para um endereço sem extensão, use **Mais formatação → Imagem por endereço…**.
-- Em **Ferramentas → Preferências → Imagens e vídeos**, escolha como exibir GIFs e WebPs anexados. As animações começam automaticamente por padrão. Você também pode escolher uma miniatura com botão de reprodução ou mostrar o nome do arquivo.
+- Em **Ferramentas → Preferências → Imagens, vídeos e áudios**, escolha como exibir GIFs e WebPs anexados. As animações começam automaticamente por padrão. Você também pode escolher uma miniatura com botão de reprodução ou mostrar o nome do arquivo.
 - Ao colar um link direto de GIF, WebP, PNG ou JPEG na nota, clique em **Mostrar imagem** ou **Reproduzir** para carregar a imagem do site. Os links `.gifv` do CDN de imagens do Tumblr também são aceitos. Em **Links diretos de imagens**, você pode habilitar o carregamento automático ou mostrar só o link.
-- Para ver o formato e as dimensões originais abaixo da imagem ao selecioná-la, ative **Mostrar informações da imagem selecionada** em **Ferramentas → Preferências → Imagens e vídeos**. A opção começa desativada.
+- Para ver o formato e as dimensões originais abaixo da imagem ao selecioná-la, ative **Mostrar informações da imagem selecionada** em **Ferramentas → Preferências → Imagens, vídeos e áudios**. A opção começa desativada.
+- Para [encontrar o mesmo anexo em outras partes da biblioteca](#onde-aparecem-as-mídias-locais), clique no número que aparece no canto da imagem ou depois do nome do vídeo ou áudio.
 - Para reproduzir vídeos **MP4, WebM e MKV** ou áudios **MP3 e M4A**, cole os arquivos ou os links diretos na nota. Você também pode arrastar vários arquivos ou usar **Mais formatação → Inserir áudio ou vídeo…**. Cada anexo fica disponível offline. Nos cartões da web, **Reproduzir** carrega o arquivo do site.
 - Em **Ferramentas → Preferências → Arquivos de áudio e vídeo**, escolha o comportamento dos anexos e o dos links. Ambos começam em **reprodução ao clicar**. No automático, o primeiro item com essa opção começa a tocar ao abrir a nota. Você também pode mostrar o arquivo ou o link pelo nome. A reprodução depende dos codecs das faixas do arquivo. Se uma faixa for incompatível, use **Salvar arquivo** para abrir a cópia em outro reprodutor ou **Abrir link** para acessar a origem.
 - Nessa seção, **Mostrar miniaturas de vídeos anexados** vem ativada. Clique na miniatura para reproduzir. Ative **Carregar miniaturas de vídeos por link** para buscar um quadro do site quando o cartão estiver visível.
@@ -347,7 +348,7 @@ Você pode soltar uma seção recolhida, um objeto ou uma seleção de linhas no
 - Clique com o botão direito em um site ou PDF e escolha **Redimensionar → Reduzir largura à metade**. O ajuste reduz a largura e a altura da prévia pela metade, respeitando o tamanho mínimo. Você pode definir o tamanho com o cartão recolhido, antes de carregar o conteúdo. A indicação **50%** identifica essa escolha. Ela vale só para aquele cartão e volta a valer ao sair da tela cheia. Para desfazer a redução, escolha **Redimensionar → Restaurar largura total**. Se usar o submenu em tela cheia, o ArvoTsuki volta à nota para ajustar a prévia.
 - Em **Ferramentas → Preferências → Incorporação ao colar links**, escolha como tratar um endereço colado sozinho. Sites começam como links e links diretos de PDF viram cartões. Ao ativar a incorporação de sites, a página carrega assim que você cola o link. Em **Opções da nota → Incorporação de sites e PDFs…**, cada formato pode seguir o padrão, ser incorporado ou ficar como link só nessa nota. Você ainda pode incorporar manualmente um PDF pelo botão direito em **Exibir documento na nota**.
 - Para ler um documento na nota, use [**Inserir arquivos… → Copiar para a biblioteca**](#inserir-arquivos-na-nota). Você também pode colar ou arrastar o arquivo com a regra de cópia ativa ou colar um link da web em sua própria linha. No cartão, clique em **Abrir PDF na nota**, **Abrir Markdown na nota** ou **Abrir TXT na nota**. O leitor de PDF tem controles de página e **Tela cheia**. Você pode [editar Markdown diretamente no cartão](#editar-um-arquivo-markdown), inclusive em arquivos locais vinculados. A prévia de TXT preserva os espaços e as quebras de linha. Cada formato vem habilitado em **Ferramentas → Preferências → Documentos na nota**. Um link da web só carrega o documento quando você abre a prévia ou pede uma cópia.
-- Para abrir um documento ou uma mídia em outro aplicativo, clique no cartão com o botão direito e escolha **Abrir no aplicativo padrão**. A opção vem ligada em **Ferramentas → Preferências → Imagens e vídeos**. Para imagens e documentos, o ArvoTsuki entrega uma cópia temporária para leitura. Se quiser editar, use **Salvar como** no outro aplicativo. Áudios e vídeos anexados abrem diretamente do disco. Para conservar um link de documento offline, escolha **Guardar cópia na nota**.
+- Para abrir um documento ou uma mídia em outro aplicativo, clique no cartão com o botão direito e escolha **Abrir no aplicativo padrão**. A opção vem ligada em **Ferramentas → Preferências → Imagens, vídeos e áudios**. Para imagens e documentos, o ArvoTsuki entrega uma cópia temporária para leitura. Se quiser editar, use **Salvar como** no outro aplicativo. Áudios e vídeos anexados abrem diretamente do disco. Para conservar um link de documento offline, escolha **Guardar cópia na nota**.
 - Quando o reprodutor reconhece só o som de um MKV ou não consegue decodificar o vídeo, o ArvoTsuki usa o FFmpeg disponível no sistema para preparar uma versão temporária com imagem e som. O anexo original é preservado. A preparação de vídeos longos pode levar alguns minutos.
 - Áudios e vídeos em arquivo ou por link vêm com **Repetir em loop** ativado. Para mudar a repetição de um item, clique nele com o botão direito. **Remover** retira da nota a ocorrência clicada. Se ela fizer parte de uma seleção de mídias, o comando remove as mídias da seleção e preserva o texto entre elas. Os arquivos anexados continuam na biblioteca.
 
@@ -387,7 +388,7 @@ Você pode soltar uma seção recolhida, um objeto ou uma seleção de linhas no
 
 ### YouTube e reprodução de mídias
 
-**Novos vídeos e Shorts.** Se você colar um link ou inserir um cartão sem título, o ArvoTsuki consulta o YouTube uma vez por vídeo nessa inserção. Ele envia o identificador do vídeo e guarda o nome na nota. Reabrir a nota ou pesquisar não repete a consulta. Para desligar a busca automática, desmarque **Buscar o título no YouTube ao inserir um vídeo** em **Ferramentas → Preferências → Imagens e vídeos**.
+**Novos vídeos e Shorts.** Se você colar um link ou inserir um cartão sem título, o ArvoTsuki consulta o YouTube uma vez por vídeo nessa inserção. Ele envia o identificador do vídeo e guarda o nome na nota. Reabrir a nota ou pesquisar não repete a consulta. Para desligar a busca automática, desmarque **Buscar o título no YouTube ao inserir um vídeo** em **Ferramentas → Preferências → Imagens, vídeos e áudios**.
 
 **Cartões antigos.** Se a faixa cinza ainda mostrar “Vídeo do YouTube”, clique em **Buscar título**. Revise a sugestão e clique em **Salvar**. Para escolher outro nome, mesmo offline, use **⋯ → Editar título…**. **Cancelar** preserva a legenda anterior e **Ctrl+Z** desfaz a edição. Títulos longos aparecem em uma linha com reticências. Passe o ponteiro sobre o título para lê-lo por inteiro.
 
@@ -400,12 +401,13 @@ Você pode soltar uma seção recolhida, um objeto ou uma seleção de linhas no
 
 O título fica na nota e vale para aquele cartão. Com **Ctrl+F**, procure uma palavra do título em **Nota atual** ou **Biblioteca inteira**, mesmo sem internet. Para restringir os resultados a vídeos, use **Filtros → Vídeos**.
 
-- Ao colar, um link do YouTube em linha própria vira um cartão com miniatura, inclusive dentro de uma nota copiada. Links no meio de frases continuam clicáveis. Para manter também os links isolados, desative **Mostrar miniatura ao colar links do YouTube** em **Ferramentas → Preferências → Imagens e vídeos**. Clique no play para assistir na nota. O título e a opção de assistir no YouTube pausam a reprodução local e abrem o vídeo no navegador a partir do segundo atual. **Recolher vídeo** volta à miniatura. Ao voltar a uma nota, o cartão que você deixou aberto reaparece expandido no ponto salvo.
+- Ao colar, um link do YouTube em linha própria vira um cartão com miniatura, inclusive dentro de uma nota copiada. Links no meio de frases continuam clicáveis. Para manter também os links isolados, desative **Mostrar miniatura ao colar links do YouTube** em **Ferramentas → Preferências → Imagens, vídeos e áudios**. Clique no play para assistir na nota. O título e a opção de assistir no YouTube pausam a reprodução local e abrem o vídeo no navegador a partir do segundo atual. **Recolher vídeo** volta à miniatura. Ao voltar a uma nota, o cartão que você deixou aberto reaparece expandido no ponto salvo.
 - Se o link indicar **3:11**, o cartão começa nesse instante. Se você parar em **8:25**, a miniatura mostra **Retomar em 8:25**. Clique no play para continuar ou em **Voltar a 3:11** para rever o trecho. A retomada passa a acompanhar a nova reprodução. Ao terminar o vídeo, a próxima abertura volta aos **3:11**. Você pode colar a mesma aula em vários pontos e acompanhar cada trecho separadamente.
+- Os cartões do YouTube usam somente a [contagem de links](#links-e-notas-de-rodapé). Em **Citações deste destino**, o endereço inclui o instante de início. Por exemplo, se três cartões do mesmo vídeo começarem em **15 s**, **60 s** e **15 s**, os números serão **2**, **1** e **2**, respectivamente, desde que não haja outras citações desses endereços.
 - Abra o menu **⋯** do cartão ou clique com o botão direito na miniatura ou no título e escolha **Editar início…**. Digite o instante em segundos, em `mm:ss` ou em `h:mm:ss`. Por exemplo, `191` e `3:11` indicam o mesmo ponto. Isso também permite corrigir um cartão antigo sem colar o link novamente. **Salvar** atualiza o link na nota e mantém a reprodução atual. Use **Ctrl+Z** para desfazer.
 - Para sempre abrir o cartão no instante do link, desmarque **Retomar de onde parei**. Para sempre abrir em **0:00**, escolha **Sempre do início** e salve. Enquanto a retomada estiver desativada, o ArvoTsuki preserva o progresso anterior de cada trecho. Para recomeçar só desta vez, use **Reproduzir do início** ou **Reproduzir a partir de 3:11** no menu do cartão.
-- Para guardar vários trechos de um vídeo do YouTube, áudio ou vídeo local ou link direto de mídia, abra **⋯ → Marcar este instante** no cartão. Você também pode clicar com o botão direito na miniatura ou na legenda. O ArvoTsuki registra o tempo exibido ao abrir o menu. Ajuste o instante se quiser, dê um título opcional e clique em **Salvar**.
-- **⋯ → Marcadores desta mídia** mostra a lista em ordem de tempo. Clique no instante ou no título para reproduzir o trecho. Você pode editar ou excluir cada marcador e, nas mídias da web, copiar o link do trecho. A lista acompanha a mesma mídia em outras notas da biblioteca. Salvar um marcador preserva o início do cartão e a retomada.
+- Para guardar vários trechos de um vídeo do YouTube, áudio ou vídeo local ou link direto de mídia, abra **⋯ → Marcar este instante** no cartão. Você também pode clicar com o botão direito na miniatura ou na legenda. O ArvoTsuki registra o tempo exibido ao abrir o menu. Ajuste o instante se quiser, dê um título opcional e clique em **Salvar**. Em GIFs e WebPs animados, você também pode [marcar um quadro pelo número](#marcar-um-quadro-de-gif-ou-webp).
+- **⋯ → Marcadores desta mídia** mostra a lista em ordem de tempo. Clique no instante ou no título para reproduzir o trecho. Você pode editar ou excluir cada marcador e, nas mídias da web, copiar o link do trecho. A lista acompanha a mesma mídia em outras notas da biblioteca. Cada [cópia independente de áudio, vídeo ou animação local](#anexos-compartilhados-e-cópias-independentes) tem sua própria lista. Salvar um marcador preserva o início do cartão e a retomada.
 - No [leitor lateral de propriedades](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia), use **⋯** para acessar a mesma lista, inclusive em episódios do Spotify. Nesse serviço, confira o tempo no player e preencha o campo manualmente. **Marcar instante** no leitor continua definindo a posição de abertura daquela propriedade.
 - O tamanho escolhido acompanha o vídeo ao recolher, mover, copiar ou reabrir a nota. Clique com o botão direito no rodapé e escolha **Redimensionar → Restaurar tamanho automático** para recuperar o ajuste automático.
 - **Ferramentas → Preferências → Lembrar posição de leitura** vem ativada. Ao voltar à aba ou reabrir a nota, o editor recupera o trecho visível e a rolagem horizontal. Se o topo da nota mostrava parte de um vídeo, o editor volta ao mesmo ponto do cartão quando a miniatura carrega. Rolar ou editar interrompe esse ajuste. Desativar a opção apaga as posições guardadas.
@@ -497,6 +499,10 @@ Para usar os controles de reprodução na nota, escolha [**Inserir arquivos… �
 
 Na linha do tempo, a ponta da linha branca indica a posição atual do vídeo. Ao passar o mouse sobre a barra, o marcador aparece centrado nessa ponta. A faixa cinza adiante indica o trecho já carregado.
 
+Para acompanhar a posição abaixo de um GIF ou WebP animado, ative **⋯ → Mostrar quadro atual**. O indicador mostra o quadro e o total, por exemplo **Quadro 15 de 48**. Nos demais players com controles de precisão, ative **⋯ → Mostrar tempo atual** para acompanhar o tempo de reprodução.
+
+O menu destaca as opções ativas. O indicador começa desligado e vale só enquanto aquele cartão estiver aberto. Ativá-lo preserva a nota e não carrega mídias da web.
+
 Arraste o marcador para mudar de instante. Clique na imagem para pausar ou continuar. Para mover o cartão, use a alça no rodapé. Para selecionar o vídeo junto com outras linhas, comece o arraste no texto acima ou abaixo dele e atravesse o cartão.
 
 1. Abra **⋯ → Controles de precisão** no cartão. A barra mostra o tempo com milissegundos, a velocidade e botões para controlar a reprodução. Em GIF e WebP, também mostra o número do quadro e o total. Para GIFs de pixel art, ampliar a imagem com essa barra aberta conserva o contorno dos pixels.
@@ -515,6 +521,15 @@ Em **Ferramentas → Preferências → Velocidade e quadros**, ative **Lembrar a
 | YouTube | Oferece as velocidades confirmadas pelo player e tenta saltar cerca de 1/30 de segundo por comando. O serviço pode posicionar o vídeo em outro quadro. Os marcadores usam segundos inteiros. |
 
 Ajustar a velocidade, pausar ou mudar de quadro preserva o Markdown e o instante inicial do cartão. A marca de abertura de cada propriedade também continua independente. Veja [como funciona o leitor lateral](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia).
+
+#### Marcar um quadro de GIF ou WebP
+
+1. Abra uma animação na nota. Se ela vier da web, carregue-a primeiro. Abra **⋯**. Se a animação estiver no quadro 15, o menu mostra **Marcar este instante (Quadro 15)**. Esse número fica guardado mesmo que a animação continue tocando.
+2. Escolha **Marcar este instante** e selecione **Quadro** quando o total de quadros estiver disponível. Em **Número do quadro**, mantenha a sugestão ou digite um número de 1 até o total. Se o quadro ainda não era conhecido ao abrir o menu, a sugestão é 1.
+3. O título é opcional. Se você escolheu o quadro 15, por exemplo, pode acrescentar *Início do salto* à indicação **Quadro 15**. Clique em **Salvar**.
+4. Abra **⋯ → Marcadores desta mídia** e escolha o marcador. A animação pausa exatamente no quadro escolhido.
+
+Para digitar um instante como `0:01.250`, escolha **Por tempo**. Os marcadores salvos por tempo continuam disponíveis.
 
 ### Divisões de notas
 
@@ -581,11 +596,33 @@ O seletor do sistema abre na pasta pessoal. No Windows e no Linux, use **Ctrl+cl
 
 Clique em **Abrir Markdown na nota** e escreva diretamente no cartão de um arquivo local `.md` ou `.markdown`. Isso vale tanto para cópias na biblioteca quanto para vínculos externos. Se o documento veio de um link da web, use **Guardar cópia na nota** antes de editar. O limite é de 2 MiB.
 
+**Ocupar toda a nota**
+
+Clique em **Ocupar toda a nota** no cartão aberto ou recolhido. O Markdown preenche a área da nota e mantém os cadernos e as abas à vista. Com duas notas lado a lado, você pode escrever na outra sem reduzir o Markdown. A barra de formatação acompanha o editor em que você está trabalhando.
+
+Para voltar ao cartão, clique em **Restaurar tamanho** ou pressione **Esc** dentro do Markdown. Se você entrar em **Tela cheia** a partir da nota ampliada, o primeiro **Esc** volta à divisão e o segundo restaura o cartão. Uma busca ou um menu aberto recebe o **Esc** primeiro.
+
+**Editar em tela cheia**
+
+Clique no botão **Tela cheia** do cartão, mesmo com o arquivo recolhido. Você também pode clicar com o botão direito e escolher **Exibir em tela cheia**. A barra de formatação, a busca e os links continuam disponíveis. A tela cheia respeita o modo de leitura e as opções de salvamento do arquivo.
+
+Clique em **Sair da tela cheia** ou pressione **Esc** para voltar à visualização anterior com o cartão aberto. O editor conserva a seleção e o histórico de alterações.
+
 **Buscar neste Markdown**
 
 Clique na lupa do cartão ou pressione **Ctrl+F** dentro do Markdown. Selecione uma palavra antes de abrir a busca para começar com ela. **Enter** avança, **Shift+Enter** volta e **Esc** fecha a busca. Os realces são temporários e acompanham as edições e as mudanças recebidas do arquivo vinculado.
 
 No cartão e em **Visual**, você pesquisa o texto formatado, inclusive no modo de leitura. Na janela de edição, **Código-fonte** e **Lado a lado** pesquisam o código Markdown. Assim, cada ocorrência conta uma vez, mesmo com a prévia ao lado.
+
+**Ir a uma seção e voltar**
+
+Para criar um índice, clique com o botão direito no título e escolha **Copiar link da seção**. Por exemplo, o título `## PDF e citações` gera `[PDF e citações](#pdf-e-citações)`. Cole com **Ctrl+V** no mesmo arquivo. No cartão e em **Visual**, o link aparece pronto para usar. No código-fonte, você verá a sintaxe Markdown.
+
+Na leitura do cartão e na prévia de **Lado a lado**, clique no link para ir ao título. Ao editar no cartão ou em **Visual**, segure **Ctrl**. O ponteiro vira uma mão sobre o link, mesmo se já estiver parado nele. Clique sem soltar **Ctrl** para seguir o link. Você também pode clicar com o botão direito no link e escolher **Ir para a seção**.
+
+Clique na seta **Voltar ao link de origem** ao lado do título para voltar ao link que usou. Se chegou ao título pela rolagem, a seta leva ao primeiro link que aponta para ele. A seta aparece apenas nos títulos que têm um link no arquivo e fica fora do texto salvo.
+
+Ao escrever o destino, mantenha os acentos, use letras minúsculas e troque os espaços por hífens. Para títulos repetidos, use `#resumo`, `#resumo-1`, `#resumo-2` e assim por diante. Se renomear o título, atualize também o link.
 
 **Editar no cartão**
 
@@ -692,9 +729,40 @@ Ao [copiar um arquivo para a biblioteca](#inserir-arquivos-na-nota), o original 
 - Para estudar o mesmo PDF duas vezes, clique com o botão direito no cartão e escolha **Criar cópia independente…**. Dê um nome diferente. Por padrão, a cópia recebe os marcadores, os destaques, os comentários e a última página. **Começar em branco** deixa esses dados de fora. As marcações já gravadas no arquivo PDF continuam visíveis.
 - A cópia aparece depois do anexo. **Ctrl+Z** desfaz a inserção. Em **Detalhes do anexo**, consulte a origem, as datas e o identificador. Para voltar a usar uma leitura removida da nota, abra os detalhes de outra ocorrência do mesmo arquivo, escolha o documento e clique em **Inserir referência**.
 - Os cartões vinculados ao mesmo áudio ou vídeo local compartilham uma posição salva. Se um estiver tocando e você iniciar outro cartão ainda recolhido na mesma nota, o primeiro pausa e o segundo continua desse ponto. Um player já aberto mantém a posição que você vê nele.
-- Para guardar dois pontos de reprodução, clique com o botão direito no cartão e escolha **Criar cópia independente…**. Use **Copiar progresso de reprodução** para partir do ponto atual ou **Começar em branco** para partir do início. A partir daí, cada cópia salva seu próprio progresso.
+
+Para manter listas de marcadores de tempo separadas, clique com o botão direito no anexo local e escolha **Criar cópia independente…**.
+
+- Em **áudios** (MP3 e M4A) e **vídeos** (MP4, MKV e WebM), **Copiar marcadores de tempo e progresso** duplica a lista e a posição salva. Cada cópia guarda seu próprio progresso.
+- Em **GIFs e WebPs animados**, **Copiar marcadores de tempo** duplica apenas a lista. Imagens estáticas não exibem essa escolha.
+- **Começar em branco** cria uma lista vazia. Nos áudios e vídeos, a reprodução começa do início.
+
+Cada cópia já existente conserva os marcadores que exibia antes da atualização. Adicionar, editar ou excluir um marcador só afeta a cópia em uso. Os links diretos e as mídias da web continuam compartilhando os marcadores como antes.
+
+#### Onde aparece o mesmo PDF
+
+Quando dois ou mais cartões compartilham a mesma leitura de um PDF local, cada um mostra o total dentro de um círculo. Por exemplo, dois cartões em *Aula* e um em *Resumo* mostram **3**, incluindo o cartão atual. Uma [cópia independente](#anexos-compartilhados-e-cópias-independentes) em *Revisão* tem sua própria contagem, mesmo que use o mesmo arquivo.
+
+O círculo indica **Outras notas com este PDF** ou, se todos os cartões estiverem na mesma nota, **Outras ocorrências nesta nota**. Clique no número para ver os cartões agrupados por nota, com o caminho de cada nota e a indicação da ocorrência atual. Escolha o título da seção ou, quando não houver título, um item como **Cartão 1** ou **Cartão 2**. O ArvoTsuki leva você ao cartão escolhido e o seleciona.
+
+A contagem inclui os cartões no corpo das notas, inclusive em tabelas. Ficam de fora as propriedades, os links de citações e as notas na Lixeira. Para ocultar o número, desmarque **Mostrar o número de ocorrências no cartão do PDF** em **Ferramentas → Preferências → Leitor de PDF**.
+
+#### Onde aparecem as mídias locais
+
+A partir da segunda ocorrência, o total aparece em um círculo no canto da imagem ou depois do nome do vídeo ou áudio. Em imagens muito pequenas, o círculo fica ao lado para deixar a imagem livre. O número inclui a ocorrência atual e as repetições na mesma nota. Cada grupo compartilha o mesmo arquivo e a mesma leitura. Uma [cópia independente](#anexos-compartilhados-e-cópias-independentes) tem sua própria contagem.
+
+A contagem inclui imagens, vídeos e áudios locais (MP3 e M4A) no corpo das notas, mesmo dentro de tabelas. GIFs e WebPs animados também contam. Ficam de fora as propriedades e as notas na Lixeira.
+
+Clique no número para abrir o mesmo menu dos [PDFs](#onde-aparece-o-mesmo-pdf). Use o caminho da nota e o título da seção para localizar a ocorrência. Se não houver título, procure um item como **Imagem 2**, **Vídeo 1** ou **Áudio 3**. Ao escolher o destino, o ArvoTsuki vai até a ocorrência e a seleciona.
+
+Em **Ferramentas → Preferências → Imagens, vídeos e áudios**, as três opções vêm ativadas. Você pode desligar cada uma separadamente.
+
+- **Mostrar o número de ocorrências nas imagens locais**
+- **Mostrar o número de ocorrências nos vídeos locais**
+- **Mostrar o número de ocorrências nos áudios locais**
 
 ### Leitor de PDF
+
+Para ir a outro cartão que compartilha este PDF, [clique no número dentro do círculo](#onde-aparece-o-mesmo-pdf).
 
 Clique em **Abrir PDF na nota**. A leitura começa com texto selecionável e rolagem contínua. O ArvoTsuki retoma a última página de cada leitura local, a menos que você desative essa preferência. Um link para um trecho tem prioridade sobre a retomada.
 
@@ -933,7 +1001,7 @@ Os dois avisos vêm ativados e aparecem em uma faixa na primeira abertura após 
 
 Na faixa, use **Configurar agora**, **Lembrar depois** ou **Não lembrar novamente**. Fechar o aplicativo sem escolher uma ação também adia o aviso. Desativar um lembrete preserva o outro, os backups programados e os alertas de falha.
 
-Cada subpasta datada `folio-local-…` contém uma biblioteca independente com notas, estrutura dos cadernos, anexos locais, lixeira, preferências e cópias de recuperação. Siga os mesmos passos para [backups de versões anteriores](storage.pt-BR.md#backup-independente), inclusive as pastas `ArvoTsuki-…` e `Notarium-…`. Links para arquivos externos ou para sites continuam sendo links. O backup é legível por quem tiver acesso à pasta. Como cada cópia pode incluir vídeos grandes, confira o espaço disponível e remova manualmente as versões de que já não precisar.
+Cada subpasta datada (`arvotsuki-…`) contém uma biblioteca independente com notas, estrutura dos cadernos, anexos locais, lixeira, histórico de versões, preferências e cópias de recuperação. Inclui todas as leituras de um mesmo PDF. Links para arquivos externos ou para sites continuam sendo links. O backup é legível por quem tiver acesso à pasta. Como cada cópia pode incluir vídeos grandes, confira o espaço disponível e remova manualmente as versões de que já não precisar.
 
 Para interromper o agendamento, clique em **Desativar** e confirme. As cópias concluídas ficam na pasta. Se abrir o painel com o backup já desativado e clicar em **Concluir**, confirme que deseja continuar sem backup ou use **Voltar** para escolher o destino.
 
@@ -1179,7 +1247,7 @@ npm run --silent importar -- exemplos/estrutura.json
 O executável do pacote aceita os mesmos dados, inclusive em máquinas sem Node.js instalado. Ajuste o nome do arquivo conforme a versão que você gerou.
 
 ```sh
-./release/ArvoTsuki-0.22.0-rc.2.AppImage --importar-arvore exemplos/estrutura.json
+./release/ArvoTsuki-0.22.0-rc.3.AppImage --importar-arvore exemplos/estrutura.json
 ```
 
 Em uma tarefa agendada no Linux sem sessão gráfica, acrescente `--ozone-platform=headless` antes de `--importar-arvore`.
@@ -1191,7 +1259,7 @@ import json
 import subprocess
 import sys
 
-executavel = "./release/ArvoTsuki-0.22.0-rc.2.AppImage"
+executavel = "./release/ArvoTsuki-0.22.0-rc.3.AppImage"
 comando = [executavel]
 if sys.platform == "linux":
     comando.append("--ozone-platform=headless")
@@ -1215,7 +1283,7 @@ print(resultado["created"], resultado["items"][0]["id"])
 - Para acrescentar itens a um caderno existente, use o campo opcional `parentId` junto de `items`, com o UUID do caderno. Também é possível repetir o caminho de cadernos pelos nomes.
 - A saída do comando é um JSON com `created`, `reused` e `items`. Cada item traz seu UUID, pai, nome, tipo e posição. Os novos irmãos entram no final, na ordem declarada.
 - Reexecutar o mesmo arquivo preserva os UUIDs. O nome identifica o item dentro do mesmo caderno e diferencia maiúsculas de minúsculas. Se houver nomes ambíguos, tipos incompatíveis ou diferença entre o Markdown fornecido e o corpo da nota existente, a importação inteira é recusada. A comparação preserva a distinção entre quebras de linha e ignora a data de criação gerada pelo aplicativo. Omita `markdown` para referenciar uma nota independentemente do conteúdo atual. Em uma nota nova, a omissão cria um corpo vazio.
-- Em caso de erro, o comando termina com código diferente de zero e descreve a causa na saída de erro. Para experimentar em um [perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste), defina `FOLIO_LOCAL_DATA_DIR` antes de executar o comando.
+- Em caso de erro, o comando termina com código diferente de zero e descreve a causa na saída de erro. Para experimentar em um [perfil de teste](getting-started.pt-BR.md#usar-uma-biblioteca-de-teste), defina `ARVOTSUKI_DATA_DIR` antes de executar o comando.
 
 ## Exclusão e restauração
 
@@ -1355,7 +1423,7 @@ Alt+↑/↓ move uma linha ou seu ramo. Uma linha vazia encerra o ramo mesmo qua
 
 ## Arquitetura e dados
 
-**Folio** é a identidade técnica do aplicativo. O [guia de marca e compatibilidade](branding.pt-BR.md) explica como trocar o nome público, o ícone e os executáveis e testar a reabertura da mesma biblioteca.
+O [guia de marca e identidade técnica](branding.pt-BR.md) explica como trocar o nome público e o ícone, além de testar a reabertura da mesma biblioteca. O Electron usa `folio-asset`, `folio-media` e `folio-player` para acessar recursos durante a sessão.
 
 | Camada | Responsabilidade |
 | --- | --- |
@@ -1368,7 +1436,9 @@ Alt+↑/↓ move uma linha ou seu ramo. Uma linha vazia encerra o ramo mesmo qua
 | `src/editor/` | Esquema Tiptap/ProseMirror, conversão Markdown, comandos estruturais e sanitização |
 | `src/ui/` | Interface React, sessão da nota e fila de salvamento com controle de revisão |
 
-Para fazer backup, use **Arquivo → Backup da biblioteca…** em cada biblioteca. Para uma cópia manual do perfil, feche o aplicativo e copie o diretório de dados completo, incluindo pastas ocultas. Copie à parte as bibliotecas guardadas em outros locais. Em cada biblioteca, as notas ficam em `pages/` e os anexos locais em `assets/`. Em uma instalação nova, o caminho habitual do perfil é `~/.config/folio-local` no Linux ou `%APPDATA%\folio-local` no Windows. O aplicativo procura o perfil nas [pastas reconhecidas](storage.pt-BR.md#localização). A variável `FOLIO_LOCAL_DATA_DIR` seleciona o perfil. [Localizar o perfil e recuperar os dados](storage.pt-BR.md#localização)
+Cada biblioteca guarda as notas em `pages/`, os anexos locais em `assets/` e suas próprias preferências. No Linux, o perfil separa dados, configuração, estado e cache. A pasta padrão da biblioteca original é `~/.local/share/arvotsuki/libraries/original/` no Linux e `%APPDATA%\ArvoTsuki\` no Windows. Se você [escolher um perfil com `ARVOTSUKI_DATA_DIR`](storage.pt-BR.md#localização), a biblioteca original fica na raiz da pasta indicada.
+
+Use **Arquivo → Backup da biblioteca…** em cada biblioteca. Para uma cópia manual do perfil, feche o aplicativo e inclua as pastas de dados, configuração e estado, inclusive os arquivos ocultos. Preserve à parte as bibliotecas externas e os arquivos vinculados.
 
 O codec converte CommonMark/GFM em nós do editor e verifica a semântica antes de gravar. Tabelas simples com cabeçalho usam GFM. Tabelas redimensionadas e formatações como cor e fonte usam HTML controlado. Trechos de sintaxe incompatível permanecem como blocos literais preservados. O salvamento pode normalizar a grafia do Markdown. [Subconjunto Markdown e limites de interoperabilidade](markdown.pt-BR.md) · [Comandos de listas e recuo](lists.pt-BR.md)
 

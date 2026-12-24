@@ -6,24 +6,30 @@ O processo Main mantém uma biblioteca ativa de cada vez no perfil local. O bloq
 
 ## Localização
 
-Cada usuário do sistema tem seu próprio perfil local. A biblioteca original fica na pasta [`userData` do Electron](https://www.electronjs.org/docs/latest/api/app#appgetpathname). Essa pasta é separada da instalação do programa.
+Cada conta do sistema tem seu próprio perfil. A instalação, a execução pelo código-fonte e o importador de linha de comando seguem a mesma [configuração](../config/identity.json). O aplicativo usa os locais abaixo sem procurar pastas de perfis anteriores.
 
-| Sistema | Perfil novo | Perfis anteriores mantidos na atualização |
-| --- | --- | --- |
-| Linux | `~/.config/folio-local` | `~/.config/ArvoTsuki` ou `~/.config/Notarium` |
-| Windows | `%APPDATA%\folio-local` | `%APPDATA%\ArvoTsuki` ou `%APPDATA%\Notarium` |
+**Os perfis da RC2 ficam no lugar.** Somente `ARVOTSUKI_DATA_DIR` e `ARVOTSUKI_LANGUAGE` definem o perfil explícito e o idioma inicial. Atualize os scripts de inicialização antes de testar. Veja [Antes de abrir a RC3](your-files.pt-BR.md#antes-de-abrir-a-rc3).
 
-No Linux, se `XDG_CONFIG_HOME` estiver definido, use esse diretório no lugar de `~/.config`. O aplicativo procura automaticamente bibliotecas apenas nas pastas da tabela. Se outra versão usava uma pasta ou um protocolo diferente, guarde o original e confira os [links internos](markdown.pt-BR.md) em uma cópia da biblioteca antes de migrar.
+**Linux.** A biblioteca original fica em `~/.local/share/arvotsuki/libraries/original/` por padrão. Cada variável XDG substitui a pasta base correspondente se contiver um caminho absoluto. Valores vazios ou relativos mantêm o padrão.
 
-Para localizar o perfil ao abrir a janela ou importar pelo terminal, o aplicativo procura `library.sqlite` em `folio-local`, `ArvoTsuki` e `Notarium`, nessa ordem. Usa o primeiro perfil encontrado e consulta a lista de bibliotecas desse perfil. Se nenhum catálogo existir, procura nessas pastas, por ordem de preferência, `pages/` (incluindo a recuperação), `assets/`, `trash/` e `preferences.json`. Esse cuidado preserva o caminho do perfil, mas não reconstrói a hierarquia de uma biblioteca que perdeu o catálogo. Para recuperar a estrutura original, restaure uma cópia completa da biblioteca.
+| Finalidade | Pasta padrão | Variável da base | Conteúdo |
+| --- | --- | --- | --- |
+| Dados | `~/.local/share/arvotsuki/` | `XDG_DATA_HOME` | `libraries/`, `library-catalog.json`, `markdown-drafts/` e `markdown-recovery/` |
+| Configuração | `~/.config/arvotsuki/` | `XDG_CONFIG_HOME` | `userData` do Electron e planos em `backups/<chave>/backup-location.json` |
+| Estado | `~/.local/state/arvotsuki/` | `XDG_STATE_HOME` | Sessão do Chromium em `chromium/`, registros em `logs/`, falhas em `Crashpad/` e lembretes em `reminders/<chave>/backup-notice.json` |
+| Cache | `~/.cache/arvotsuki/` | `XDG_CACHE_HOME` | Por biblioteca, `libraries/<id>/ocr-cache/` e `libraries/<id>/code/` |
 
-Se nenhum desses dados existir, o programa cria a biblioteca em `folio-local`. Essa pasta usa a [identidade técnica do projeto](../config/identity.json) e independe do nome exibido na interface.
+As preferências e o estado que acompanham as notas, como abas e posições de leitura, ficam em cada biblioteca para a restauração completa. A chave do plano e dos lembretes identifica a pasta da biblioteca gerenciada, inclusive a original. Bibliotecas externas mantêm esses dois arquivos na própria raiz. A sessão do Chromium pode conter dados persistentes e caches internos.
 
-Para escolher um perfil específico, defina `FOLIO_LOCAL_DATA_DIR` antes de iniciar o programa. Isso tem prioridade sobre a busca automática. Os scripts existentes continuam funcionando com `ARVOTSUKI_DATA_DIR` e `NOTARIUM_DATA_DIR`, nessa ordem de preferência após a variável nova. Para testes, use uma pasta temporária vazia ou uma cópia de um perfil com o programa fechado.
+**Windows.** A biblioteca original fica na raiz do perfil, em `%APPDATA%\ArvoTsuki\`. Essa pasta contém `library.sqlite`, `pages\` e `assets\`.
+
+**Perfil explícito.** Defina `ARVOTSUKI_DATA_DIR` para escolher uma pasta única com a biblioteca original na raiz. Essa escolha tem prioridade sobre os caminhos padrão, inclusive as pastas XDG no Linux. Para testar com `npm run dev`, use uma [pasta temporária vazia](../CONTRIBUTING.md#use-a-test-library).
+
+Para abrir outra biblioteca, escolha a pasta que contém `library.sqlite` em **Arquivo → Bibliotecas → Abrir biblioteca…**. Se o banco estiver ausente, restaure um backup completo para recuperar a hierarquia dos cadernos.
 
 ## Bibliotecas no mesmo perfil
 
-A biblioteca original permanece onde já estava. As criadas pelo [seletor](manual.pt-BR.md#alternar-bibliotecas) começam vazias, no idioma atual. Cada uma ocupa uma subpasta de `libraries/` ou uma nova subpasta no local escolhido. Cada pasta tem suas próprias notas, preferências, anexos, índice de pesquisa, dados de OCR, plugins e plano de backup.
+A biblioteca original permanece onde já estava. As criadas pelo [seletor](manual.pt-BR.md#alternar-bibliotecas) começam vazias, no idioma atual. Cada uma ocupa uma subpasta de `libraries/` na área de dados ou uma nova subpasta no local escolhido. Cada biblioteca tem suas próprias notas, preferências, anexos, índice de pesquisa, dados de OCR, plugins e plano de backup.
 
 O arquivo `library-catalog.json` do perfil registra os nomes de exibição, caminhos absolutos, identificadores das pastas e a última biblioteca escolhida. O backup automático inclui somente os dados da biblioteca ativa. A lista e as demais bibliotecas ficam fora dessa cópia. Renomear uma entrada ou removê-la da lista preserva a pasta.
 
@@ -32,6 +38,8 @@ Na troca, o Main aguarda a confirmação de gravação das abas e verifica a pas
 Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e abre a original sem recriar a pasta ausente. A importação pelo terminal usa a biblioteca selecionada e interrompe a operação se ela estiver indisponível. Para importar em outra biblioteca, escolha-a primeiro e feche o aplicativo.
 
 ## Arquivos de cada biblioteca
+
+No Linux com pastas XDG separadas, consulte a [tabela de localização](#localização) para o cache de OCR e, nas bibliotecas gerenciadas, para o plano e o aviso de backup.
 
 | Entrada | Conteúdo |
 | --- | --- |
@@ -108,7 +116,7 @@ Se a última biblioteca estiver indisponível ao iniciar, o aplicativo avisa e a
 | `window.json` | Tamanho e posição da janela em modo normal e campo opcional `maximized`. A troca de biblioteca preserva essas três informações. Ao reiniciar, o aplicativo usa os dados salvos na biblioteca que abrir. |
 | `trash/<uuid>.md` | Markdown de notas removidas pelo usuário |
 
-Para restaurar uma biblioteca isolada, use uma [cópia completa do backup](your-files.pt-BR.md#conferir-um-backup-completo). Uma cópia manual da pasta do perfil pode incluir outras bibliotecas e uma lista com caminhos que ainda apontam para os originais. Ao testar uma cópia manual, feche o aplicativo, preserve os arquivos auxiliares do SQLite e deixe o arquivo de lista fora da cópia.
+Para restaurar uma biblioteca isolada, use uma [cópia completa do backup](your-files.pt-BR.md#conferir-um-backup-completo). Para testar uma cópia manual, feche o aplicativo e copie a pasta da biblioteca com os arquivos auxiliares do SQLite. Deixe `library-catalog.json` fora da cópia de teste, pois ele pode apontar para as bibliotecas originais.
 
 ## Largura e posição da nota
 
@@ -221,7 +229,7 @@ O editor calcula o recorte em pixels da origem e gera o PNG em memória. Ao conf
 
 O arquivo de origem continua em `assets/` quando já pertence à biblioteca, inclusive para desfazer, restaurar versões anteriores e atender a outras referências. O recorte não apaga dados da biblioteca nem dos backups anteriores. Ao inserir uma transcrição na nota, o texto passa a fazer parte do Markdown e continua disponível mesmo depois de limpar o cache de OCR.
 
-**Escanear novamente** refaz a leitura da imagem ou da página digitalizada. Se houver uma transcrição em cache, ela permanece disponível em caso de falha, cancelamento ou resultado vazio. O cache guarda a transcrição automática. A versão 0.21.1 identifica o processamento de imagens por `orders-v5` e o de PDFs por `layout-v3`. O aplicativo renova o cache antigo sob demanda e mantém as revisões salvas. Cada palavra pode incluir uma leitura alternativa com confiança própria. Uma leitura restrita a áreas escolhidas pelo usuário dispensa o cache da imagem inteira.
+**Escanear novamente** refaz a leitura da imagem ou da página digitalizada. Se houver uma transcrição em cache, ela permanece disponível em caso de falha, cancelamento ou resultado vazio. O cache guarda a transcrição automática. O ArvoTsuki identifica o processamento de imagens por `orders-v5` e o de PDFs por `layout-v3`. O aplicativo renova o cache antigo sob demanda e mantém as revisões salvas. Cada palavra pode incluir uma leitura alternativa com confiança própria. Uma leitura restrita a áreas escolhidas pelo usuário dispensa o cache da imagem inteira.
 
 Ao unir linhas, o OCR guarda em `breakBefore` da primeira palavra da linha seguinte a quebra removida, incluindo o hífen quando necessário. Assim a prévia pode recuperar as linhas físicas sem repetir a leitura nem modificar o índice de busca. A revisão de imagem pode guardar a escolha em `preserveLines`. Revisões antigas continuam legíveis. Para recuperar quebras que não foram registradas, é preciso repetir a leitura.
 
@@ -261,7 +269,7 @@ Cinco segundos após carregar um agendamento ativo, o processo principal confere
 
 A captura local mantém a ordem de gravação da biblioteca. A API de backup do SQLite inclui as transações confirmadas, inclusive as que permanecem no WAL. No sistema de arquivos, a captura separa as versões vigentes das notas, da lixeira, dos anexos e das configurações. Quando possível, usa links físicos temporários para manter as versões disponíveis durante a captura. A transferência para o destino lê blocos de dados fora da fila de gravações da biblioteca.
 
-Cada backup completo contém arquivos independentes. A transferência confere o espaço disponível quando o volume permite a consulta e reserva uma margem de 64 MiB. Cada arquivo é sincronizado e relido para comparar o SHA-256 com os dados de origem. Só depois das verificações a pasta temporária recebe o nome datado. Uma interrupção abrupta pode deixar uma pasta oculta `.folio-local-partial-…` no destino. Para recuperação, use apenas as pastas concluídas `folio-local-…` ou as cópias anteriores `ArvoTsuki-…` e `Notarium-…`. O agendamento fica no perfil original, e as pastas publicadas ficam sob controle do usuário.
+Cada backup completo contém arquivos independentes. A transferência confere o espaço disponível quando o volume permite a consulta e reserva uma margem de 64 MiB. Cada arquivo é sincronizado e relido para comparar o SHA-256 com os dados de origem. Só depois das verificações a pasta temporária recebe o nome datado. Uma interrupção abrupta pode deixar uma pasta oculta `.arvotsuki-partial-…` no destino. Para restaurar, selecione uma pasta datada completa, com nome no formato `arvotsuki-<data-e-hora>-<uuid>`. O agendamento permanece associado à biblioteca de origem.
 
 A verificação inclui os registros de documentos e de progresso no SQLite. Mesmo sem mudanças no Markdown, editar um comentário no PDF pode gerar um novo backup. Se o volume de destino suportar clonagem de arquivos por cópia na escrita, o ArvoTsuki tenta clonar um anexo da pasta anterior e confere o resultado com os bytes da captura atual. Caso contrário, copia o arquivo integralmente. Uma pasta datada concluída pode ser restaurada mesmo após a remoção das anteriores.
 
@@ -270,6 +278,8 @@ A verificação inclui os registros de documentos e de progresso no SQLite. Mesm
 Os novos backups incluem `arvotsuki-backup.json`, com a versão do formato, a data e uma soma de verificação calculada a partir dos caminhos relativos em ordem e do conteúdo conferido de cada arquivo. Ela permite detectar alterações desde a criação da cópia. Quem pode substituir os arquivos também pode trocar esse manifesto. Restaure apenas backups de origem conhecida.
 
 **Arquivo → Restaurar backup…** lê o catálogo sem escrever na origem. O aplicativo copia os dados para uma nova pasta, confere os arquivos e o banco e só então registra a biblioteca com outro identificador. As notas, os anexos e as leituras conservam seus identificadores. Nos backups anteriores ao manifesto, o aplicativo ainda confere a estrutura e a cópia, mas não tem uma soma de verificação da data original para comparar o conteúdo.
+
+A restauração copia os arquivos em `pages/` e `assets/` byte a byte. Preserva os atributos `data-notarium` e os endereços gravados, sem converter os protocolos. O aplicativo reconhece como links internos apenas os endereços `arvotsuki://`.
 
 O agendamento de backups e a instalação de plugins ficam separados. A primeira sessão adia a limpeza por idade de versões automáticas e cópias de recuperação. Os limites de espaço continuam valendo. Se ocorrer uma falha ao salvar as edições atuais depois do registro, a biblioteca atual continua aberta e a restaurada fica disponível em **Arquivo → Bibliotecas**.
 
@@ -327,7 +337,7 @@ Um PDF, Markdown ou TXT copiado para a biblioteca fica em `assets/` e abre offli
 
 Ao [editar um Markdown](manual.pt-BR.md#editar-um-arquivo-markdown) em `assets/`, o cartão salva automaticamente uma nova versão e atualiza apenas a sua referência. Desfazer na nota recupera a referência anterior. Para um arquivo vinculado, o cartão guarda um rascunho local até você usar **Salvar original** ou **Ctrl+S**, a menos que ative o salvamento automático no original. Na janela **Editar**, a gravação é sempre manual.
 
-O perfil mantém duas pastas fora dos backups da biblioteca. Mantenha também um backup próprio dos originais.
+A [pasta de dados do perfil](#localização) mantém duas pastas fora dos backups da biblioteca. Mantenha também um backup próprio dos originais.
 
 - `markdown-drafts/` guarda um rascunho por biblioteca e vínculo, com o texto editado, o texto original e um identificador da versão de origem. Ao reabrir o arquivo, mesmo após reiniciar, o programa compara os dois textos com o conteúdo atual. Se houver um conflito ou o original ficar indisponível, você pode recuperar o rascunho com **Transformar em nota**.
 - `markdown-recovery/` guarda a versão anterior à última gravação de cada original vinculado. O nome termina com um identificador do caminho e `.bak`. Para recuperar o texto, copie o arquivo para outro local e abra a cópia como `.md`.
@@ -364,9 +374,13 @@ Para o YouTube, a tabela `youtube_positions` guarda o último segundo assistido 
 
 Os [marcadores de tempo](header-media.pt-BR.md#vários-marcadores-de-tempo-para-a-mesma-mídia) ficam na tabela `media_bookmarks` da biblioteca. Cada registro tem um UUID, a identificação da mídia, o instante em segundos e um título opcional de até 200 caracteres. O YouTube e o Spotify usam segundos inteiros. Áudios, vídeos e animações GIF ou WebP anexados ou por link direto aceitam milissegundos. Ao abrir uma biblioteca que gravava `seconds` como `INTEGER`, o ArvoTsuki converte a coluna para `REAL` em uma transação, preservando os marcadores e a ordem dos que têm o mesmo instante.
 
+Em GIFs e WebPs animados, [marcar pelo número do quadro](manual.pt-BR.md#marcar-um-quadro-de-gif-ou-webp) grava o quadro em `frame`, a partir de 1, e mantém o instante em `seconds`. A coluna `frame` é opcional e fica nula nos marcadores antigos e nos criados por tempo. Ao copiar os marcadores para uma cópia independente da animação, o ArvoTsuki preserva os dois valores.
+
 A opção **Lembrar a velocidade de cada mídia** (`rememberMediaSpeed`) permite gravar a velocidade na tabela `media_speeds`, entre 0,10× e 4×, conforme o reprodutor. Desativar a opção suspende a leitura e a gravação das velocidades e preserva os valores anteriores.
 
-As duas tabelas compartilham a identificação da mídia entre notas e instantes iniciais diferentes. Para o YouTube e o Spotify, a chave usa o serviço e o ID do vídeo ou episódio. Para anexos, usa a referência ao arquivo em `assets`. Para arquivos externos, usa o SHA-256 da URL normalizada sem o fragmento, evitando guardar uma segunda cópia de endereços com parâmetros de acesso. Alterações nessas tabelas entram no backup da biblioteca e preservam o Markdown, as posições de reprodução e as marcas de abertura das propriedades.
+Nos anexos locais, a velocidade e os marcadores do original usam a referência ao arquivo em `assets`. Cada [cópia independente](manual.pt-BR.md#anexos-compartilhados-e-cópias-independentes) de áudio, vídeo ou animação compartilha a velocidade do arquivo e mantém os marcadores em uma chave própria, formada pelo tipo de mídia e pelo ID do documento. Ao atualizar a biblioteca, cada cópia que ainda compartilhava a lista recebe os marcadores que exibia até então. As listas já separadas ficam intactas, inclusive as vazias.
+
+Na web, as duas tabelas compartilham a identificação da mídia entre notas e instantes iniciais diferentes. Para o YouTube e o Spotify, a chave usa o serviço e o ID do vídeo ou episódio. Para arquivos externos, usa o SHA-256 da URL normalizada sem o fragmento, evitando guardar uma segunda cópia de endereços com parâmetros de acesso. Alterações nessas tabelas entram no backup da biblioteca e preservam o Markdown, as posições de reprodução e as marcas de abertura das propriedades.
 
 O arquivo `media-controls.json` também guarda os atalhos para mudar de quadro (`mediaFrameKeys`) e o sentido da roda do mouse (`mediaFrameWheel`, padrão `off`). Por padrão, após clicar em um vídeo ou animação, use `[` para voltar um quadro e `]` para avançar (`brackets`). As demais opções de teclado são `auto`, `shift`, `punctuation` e `off`.
 
