@@ -12,7 +12,7 @@ export const settingsGroups = {
     'pageZoom', 'fontFamily', 'fontSize', 'hidePageHeader', 'showPageName', 'showPageDate',
     'showPagePath', 'showPageTags', 'pageDateFormat', 'highlightCurrentPage', 'showCurrentPageIcon',
     'autoHideLibraryScrollbars', 'autoHideHorizontalScrollbars', 'treeIconStyle', 'showPageOutline',
-    'showHeadingFoldControls', 'showListFoldControls', 'foldControlsOnHover',
+    'showHeadingFoldControls', 'foldControlsOnHover',
     'restoreTabsOnStartup', 'showTabCount', 'tabCountMode', 'splitColors',
     'splitGlyphs', 'splitFirstColor', 'showSelectionIndicator', 'colorTabGroups', 'tabGroupBasis',
     'showRecentItemPaths', 'leafPagesCollapsed', 'showActionNotices', 'showLinkCounts', 'showTagCounts',
@@ -21,6 +21,7 @@ export const settingsGroups = {
   editing: [
     'tableColorPalette', 'showTableExpandButtons', 'showMoveHandles', 'autoLinkWebUrls',
     'linkSuggestionsExplicit', 'linkSuggestionsProse', 'reviewLinksOnRename', 'typedTags', 'linkNoteFolder',
+    'confirmPendingNoteCreation',
     'includePageDateInMarkdown', 'markdownTyping', 'markdownTrimSpaces', 'enableFootnotes', 'enableMath',
     'includeListDescendants', 'listMarkersByLevel', 'autoRenumberFollowing', 'applyNumericMarkerFormatToFollowing',
     'preventHeadingLeadingSpaces', 'preventBulletLeadingSpaces', 'preventNumberLeadingSpaces',
@@ -31,7 +32,8 @@ export const settingsGroups = {
     'enableConversationImport', 'includeImageSourceLink', 'showSelectedImageInfo', 'localAnimationMode',
     'localMediaMode', 'rememberMediaSpeed', 'mediaFrameKeys', 'mediaFrameWheel', 'showLocalVideoThumbnails',
     'showOpenMediaInDefaultApp', 'previewPdf', 'pdfColors', 'pdfResume', 'pdfExpand', 'pdfSelectionLinks', 'previewMarkdown',
-    'previewText', 'previewAseprite', 'projectImport', 'fileAssociations', 'storageIndicators', 'pastePdfCards',
+    // Permission to auto-save linked originals stays in its library.
+    'markdownAutoEdit', 'previewText', 'previewAseprite', 'projectImport', 'fileAssociations', 'storageIndicators', 'pastePdfCards',
     'includeYoutubeSourceLink', 'keepPdfOpen', 'keepVideoPlaying', 'keepAnimationPlaying',
   ],
   ocr: [

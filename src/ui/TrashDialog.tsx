@@ -15,6 +15,7 @@ interface Props extends ReferenceContext {
   focusEntryId?: string
   items: TreeItem[]
   close: () => void
+  onItemCountChange?: (count: number) => void
   onRestore: (item: TreeItem) => Promise<void>
   onNotice: (notice: LibraryNotice) => void
   notices?: ReactNode
@@ -41,8 +42,12 @@ function originalOrder(entries: TrashEntry[]) {
   return ordered
 }
 
-export function TrashDialog({ api, items, close, onRestore, onNotice, notices, focusEntryId, sessions, visit }: Props) {
+export function TrashDialog({ api, items, close, onItemCountChange, onRestore, onNotice, notices, focusEntryId, sessions, visit }: Props) {
   const [entries, setEntries] = useState<TrashEntry[] | null>(null)
+  const total = entries && itemCount(entries)
+  useEffect(() => {
+    if (total !== null) onItemCountChange?.(total)
+  }, [total, onItemCountChange])
   const [selected, setSelected] = useState(new Set<string>())
   const [refresh, setRefresh] = useState(0)
   const [action, setAction] = useState<Confirmation | null>(null)
@@ -207,7 +212,7 @@ export function TrashDialog({ api, items, close, onRestore, onNotice, notices, f
                   onChange={() => setSelected(allSelected ? new Set() : new Set(entries.map(entry => entry.id)))} />
                 {t('Selecionar todos')}</label>
               <span className="trash-count" aria-live="polite">
-                {describeTrashCounts(entries.length, itemCount(entries))}
+                {describeTrashCounts(entries.length, total ?? 0)}
               </span>
               <button type="button" className="trash-empty-action" disabled={busy}
                 onClick={() => confirm('empty', entries)}>{t('Esvaziar lixeira')}</button>

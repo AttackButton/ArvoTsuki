@@ -17,6 +17,8 @@ import { YoutubePlayback } from '../editor/youtube-playback'
 import { takeYoutubeLinks } from '../editor/youtube-title'
 import { titleInsertedCards } from './youtube-title-lookup'
 import { refreshMediaFileViews, savePlaybackPositions } from '../editor/media-file-view'
+import { flushMarkdown, markdownUpdate } from '../editor/markdown-session'
+import type { DocumentViewOptions } from '../editor/document-file'
 import { refreshAnimationPlayback } from '../editor/animated-image-view'
 import type { CopyControls } from '../editor/keep-copy-control'
 import { createMediaTransfer, isMediaTransferTransaction } from '../editor/media-transfer'
@@ -60,14 +62,15 @@ function blankDocument(doc: PMNode) {
 
 // Toolbar and asynchronous media commands can dispatch while a tab is saving
 // for navigation or close. setEditable(false) only disables direct input.
-const SessionEditing = Extension.create<{ readOnly: () => boolean }>({
+const SessionEditing = Extension.create<{ readOnly: () => boolean; ownerFrozen: () => boolean }>({
   name: 'sessionEditing',
   addProseMirrorPlugins() {
     return [new Plugin({
       // The exceptions for draining a pending transfer or applying a batch
       // write are only for temporary freezes, never for a protected note.
       filterTransaction: tr => !tr.docChanged || !!tr.getMeta(splitOrigin) || (!this.options.readOnly() &&
-        (this.editor.options.editable || isMediaTransferTransaction(tr) || tr.getMeta(alreadySaved) === true)),
+        (tr.getMeta(markdownUpdate) === true || !this.options.ownerFrozen() &&
+          (this.editor.options.editable || isMediaTransferTransaction(tr) || tr.getMeta(alreadySaved) === true))),
     })]
   },
 })
@@ -97,10 +100,11 @@ export async function loadSession(
   api: Pick<DesktopAPI, 'readPage' | 'savePage' | 'saveYoutubePositions' | 'openLink' | 'importImage' | 'importClipboardImages'>
     & Partial<Pick<DesktopAPI, 'fetchYoutubeTitle' | 'mediaSpeed' | 'videoFrameTimes' | 'saveHeadingFolds' | 'protectPage' | 'checkpointPage' | 'attachmentDocument'>>
     & Partial<Pick<DesktopAPI, 'importMedia' | 'importLocalFiles' | 'importClipboardFiles' | 'cacheMedia' | 'cancelMediaCache' | 'finishMediaCache'>>
-    & Partial<Pick<DesktopAPI, 'projectInfo' | 'openMediaInDefaultApp' | 'showInFolder' | 'copyAttachmentPath' | 'changeAttachmentFile'>>
+    & Partial<Pick<DesktopAPI, 'projectInfo' | 'pasteInNote' | 'openMarkdownFile' | 'onMarkdownFileChanged' | 'saveMarkdownFile' | 'readMarkdownDraft' | 'writeMarkdownDraft' | 'openMediaInDefaultApp' | 'showInFolder' | 'copyAttachmentPath' | 'changeAttachmentFile'>>
     & Partial<Pick<DesktopAPI, 'copyNoteImage' | 'readAnimation' | 'readDocument' | 'cancelDocumentRead' | 'exportNoteImage' | 'saveMedia' | 'prepareCompatibleVideo' | 'releaseCompatibleVideo'>>,
   id: string,
-  { markdownTyping, leadingSpacePreferences, listFormat, pageFont, listMarkersByLevel, autoRenumberFollowing, mediaPreferences, getHighlightColor, foldPreferences, openLinksOnClick, openDestination, editWebsiteLink, expandedCard, setExpandedCard, showPage, ...shortcuts }: ShortcutOptions & {
+  { markdownTyping, leadingSpacePreferences, listFormat, pageFont, listMarkersByLevel, autoRenumberFollowing, mediaPreferences, getHighlightColor, foldPreferences, openLinksOnClick, openDestination, editWebsiteLink, editMarkdown, expandedCard, setExpandedCard, showPage, ...shortcuts }: ShortcutOptions & {
+    editMarkdown?: DocumentViewOptions['editMarkdown']
     markdownTyping?: TypingPreferences
     leadingSpacePreferences?: () => LeadingSpacePreferences | undefined
     getHighlightColor?: () => string | undefined
@@ -112,7 +116,7 @@ export async function loadSession(
     mediaPreferences: () => Pick<Preferences, 'includeImageSourceLink' | 'resumeYoutubeOnReturn'> &
       Partial<Pick<Preferences, 'autoLinkWebUrls' | 'rememberMediaSpeed' | 'pasteWebsiteCards' | 'pastePdfCards' | 'pasteYoutubeCards' | 'fetchYoutubeTitleOnInsert' | 'localAnimationMode' | 'webAnimationMode' | 'localMediaMode' | 'webMediaMode'
         | 'showLocalVideoThumbnails' | 'showWebVideoThumbnails' | 'previewPdf' | 'previewMarkdown' | 'previewText' | 'previewAseprite'
-        | 'keepPdfOpen' | 'pdfResume' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'>>
+        | 'markdownAutoEdit' | 'markdownAutoSaveLinked' | 'shortcuts' | 'keepPdfOpen' | 'pdfResume' | 'keepWebsiteOpen' | 'keepVideoPlaying' | 'keepYoutubePlaying' | 'keepAnimationPlaying' | 'playAnimationsOnOpen'>>
     openLinksOnClick?: () => boolean
     editWebsiteLink?: WebsiteViewOptions['editLink']
     openDestination?: (target: LibraryDestination, pos: number) => void
@@ -264,6 +268,14 @@ export async function loadSession(
         }, api.readDocument && {
           ...copy,
           pdfReturns,
+          editMarkdown,
+          openMarkdownFile: api.openMarkdownFile,
+          markdown: api.openMarkdownFile && api.saveMarkdownFile && api.readMarkdownDraft && api.writeMarkdownDraft && {
+            onMarkdownFileChanged: api.onMarkdownFileChanged,
+            openMarkdownFile: api.openMarkdownFile, saveMarkdownFile: api.saveMarkdownFile,
+            readMarkdownDraft: api.readMarkdownDraft, writeMarkdownDraft: api.writeMarkdownDraft,
+            persist: () => writer.flush(), notify, pasteInNote: api.pasteInNote,
+          },
           projectInfo: api.projectInfo,
           copyAttachmentPath: api.copyAttachmentPath,
           changeAttachmentFile: api.changeAttachmentFile && ((pos, node, action) =>
@@ -285,7 +297,7 @@ export async function loadSession(
         FootnoteNumbering,
         media.extension,
         ImageResize,
-        SessionEditing.configure({ readOnly: () => readOnly || extra && !owner.editor.options.editable }),
+        SessionEditing.configure({ readOnly: () => readOnly, ownerFrozen: () => extra && !owner.editor.options.editable }),
         PreserveSelectionView,
         ListEditing.configure({ leadingSpacePreferences, listFormat, pageFont, listMarkersByLevel, autoRenumberFollowing, includeListDescendants: shortcuts.includeListDescendants }),
         SearchHighlights,
@@ -387,7 +399,10 @@ export async function loadSession(
         cursors.delete(id)
       }
     })
-    views.set(editor, media.flush)
+    views.set(editor, async () => {
+      await flushMarkdown(editor.view)
+      await media.flush()
+    })
     return { id, editor, writer, writeTransaction, playback, createdAt, flushMedia, flushVideoPositions, flushHeadingFolds,
       split: () => createView({ editor }),
       get readOnly() { return readOnly },

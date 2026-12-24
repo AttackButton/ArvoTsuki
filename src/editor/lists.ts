@@ -1952,6 +1952,54 @@ function swapSiblingLines(tr: Transaction, direction: -1 | 1): boolean {
   return true
 }
 
+// Portable Markdown has no outline gestures, folds or note numbering rules.
+// Only exchange siblings. A list item travels with its nested content, and
+// neither the first nor the last item can escape its list.
+export function moveMarkdownBlocks(tr: Transaction, direction: -1 | 1): boolean {
+  const { selection } = tr
+  if (!(selection instanceof TextSelection)) return false
+  const { $from, $to } = selection
+  const endAtNext = !selection.empty && !$to.parentOffset && !$from.sameParent($to)
+  const end = endAtNext ? Selection.findFrom(tr.doc.resolve($to.before()), -1, true)?.$head : $to
+  if (!end || end.pos < $from.pos) return false
+  let depth = $from.depth - 1
+  if (depth < 0) return false
+  if (depth && isList($from.node(depth - 1).type.name)) depth--
+  if (end.depth <= depth || $from.start(depth) !== end.start(depth)) return false
+  const parent = $from.node(depth)
+  if (depth && !isList(parent.type.name) && parent.type.name !== 'blockquote') return false
+  // A range ending partway into a different container must not silently
+  // take an entire table or list along with a paragraph.
+  if (!isList(parent.type.name) && end.depth !== depth + 1) return false
+  const first = $from.index(depth), last = end.index(depth)
+  const from = first - Number(direction < 0)
+  const to = last + 1 + Number(direction > 0)
+  if (from < 0 || to > parent.childCount) return false
+  const rows = parent.content.content.slice(from, to)
+  if (rows.some(row => row.type.name === 'rawMarkdown')) return false
+  const neighbor = direction < 0 ? rows.shift()! : rows.pop()!
+  if (direction < 0) rows.push(neighbor)
+  else rows.unshift(neighbor)
+  // Moving the paragraph between two lists or two quotes can turn them
+  // into one block when the Markdown is next read.
+  const joins = (left: PMNode | null, right: PMNode | null) =>
+    left && right && left.type === right.type && (isList(left.type.name) || left.type.name === 'blockquote')
+  if (joins(parent.maybeChild(from - 1), rows[0]) || joins(rows.at(-1)!, parent.maybeChild(to))) return false
+  const replacement = Fragment.fromArray(rows)
+  if (!parent.canReplace(from, to, replacement)) return false
+  tr.replaceWith($from.posAtIndex(from, depth), $from.posAtIndex(to, depth), replacement)
+  const offset = direction * neighbor.nodeSize
+  const start = $from.pos + offset
+  let finish = end.pos + offset
+  if (endAtNext && last + direction + 1 < parent.childCount) {
+    const after = $from.posAtIndex(last + 1, depth) + offset
+    finish = Selection.findFrom(tr.doc.resolve(after), 1, true)?.from ?? finish
+  }
+  const forward = selection.anchor <= selection.head
+  tr.setSelection(TextSelection.create(tr.doc, forward ? start : finish, forward ? finish : start))
+  return true
+}
+
 export function moveLine(editor: Editor, direction: -1 | 1, gesture?: OutlineGesture, target: IndentTarget = editor): boolean {
   const { state, view } = target
   if (hasPickedMarkers(state)) return false

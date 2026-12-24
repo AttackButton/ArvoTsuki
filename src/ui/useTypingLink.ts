@@ -18,10 +18,12 @@ export function useTypingLink(editor: Editor, choices: LinkChoice[], scope: Link
     let input = false, closing = false
     const dom = editor.view.dom
     const arm = (event: InputEvent) => {
+      if (event.target !== dom) return
       input = true
       closing = event.inputType.startsWith('insert') && !!event.data?.endsWith(']')
     }
     const key = (event: KeyboardEvent) => {
+      if (event.target !== dom) return
       input = event.key === 'Backspace' || event.key === 'Delete' ||
         (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1)
       closing = input && event.key === ']'
@@ -46,7 +48,7 @@ export function useTypingLink(editor: Editor, choices: LinkChoice[], scope: Link
       } else if (transaction.docChanged && input) { input = false; refresh() }
       else if (transaction.selectionSet) { dismissed.current = undefined; setQuery(undefined) }
     }
-    const composition = () => requestAnimationFrame(refresh)
+    const composition = (event: CompositionEvent) => { if (event.target === dom) requestAnimationFrame(refresh) }
     editor.on('transaction', changed)
     dom.addEventListener('beforeinput', arm, true)
     dom.addEventListener('keydown', key, true)

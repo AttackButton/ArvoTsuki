@@ -2,6 +2,60 @@ import { mediaPath } from '../synthetic/paths'
 import { expect, test } from './studyFixture'
 import { currentPdfPage } from './pdf'
 
+test('Nota atual navega pelo PDF aberto na ordem da nota sem ativar a busca interna', async ({ page }) => {
+  const state = await page.evaluate(async path => {
+    const api = window.desktop
+    const { src } = await api.importMedia(path)
+    const id = (await api.preferences()).lastPageId!
+    const figure = '<figure data-notarium="document"><a href="' + src + '">Apostila.pdf</a></figure>'
+    const text = ['Órbita inicial', figure, 'Órbita final', figure].join('\n\n')
+    await api.savePage(id, text, (await api.readPage(id)).revision)
+    return { id, snapshot: await api.readPage(id) }
+  }, mediaPath('duas-paginas.pdf'))
+  await page.reload()
+  const cards = page.locator('figure.pdf-card')
+  const card = cards.first()
+  const current = currentPdfPage(card)
+  await card.getByRole('button', { name: /^Abrir PDF na nota/ }).click()
+  await expect(current.locator('.pdf-text-layer')).toContainText('Orbita 1')
+  await page.getByRole('textbox', { name: 'Conteúdo da nota' }).press('Control+f')
+  const bar = page.getByRole('search')
+  const query = bar.getByRole('textbox', { name: 'Pesquisar', exact: true })
+  await query.fill('orbita')
+  await expect(bar).toContainText('1 de 4')
+  await expect(cards.last().locator('.document-preview')).toBeHidden()
+  for (const number of [1, 2]) {
+    await query.press('Enter')
+    await expect(current).toHaveAttribute('data-page', String(number))
+    await expect(current.locator('.pdf-search-hit').first()).toBeVisible()
+    await expect(card.locator('.pdf-search')).toBeHidden()
+    await expect(query).toBeFocused()
+  }
+  await card.getByRole('button', { name: 'Buscar neste PDF' }).click()
+  const inside = card.getByRole('searchbox', { name: 'Buscar neste PDF' })
+  await expect(inside).toBeFocused()
+  await expect(bar).toBeHidden()
+  await expect(page.locator('.search-hit')).toHaveCount(0)
+  await inside.fill('orbita 1')
+  await expect(current).toHaveAttribute('data-page', '1')
+  await inside.press('Escape')
+  await expect(inside).toBeHidden()
+  await expect(query).toHaveValue('orbita')
+  await expect(query).toBeFocused()
+  await expect(bar).toContainText('3 de 4')
+  await expect(current).toHaveAttribute('data-page', '2')
+  await expect(current.locator('.pdf-search-hit').first()).toBeVisible()
+  await query.press('Enter')
+  await expect(bar).toContainText('4 de 4')
+  await expect(card.locator('.pdf-search-hit')).toHaveCount(0)
+  await query.press('Shift+Enter')
+  await expect(current.locator('.pdf-search-hit').first()).toBeVisible()
+  await query.press('Escape')
+  await expect(card.locator('.pdf-search-hit')).toHaveCount(0)
+  await expect(card.locator('.document-preview')).toBeVisible()
+  expect(await page.evaluate(id => window.desktop.readPage(id), state.id)).toEqual(state.snapshot)
+})
+
 test('navega, busca e altera zoom e noite somente no PDF em foco', async ({ page }) => {
   const state = await page.evaluate(async path => {
     const api = window.desktop

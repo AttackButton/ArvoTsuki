@@ -42,11 +42,13 @@ import { exportNoteImage } from './image-export'
 import { AnnotatedPdfExporter } from './pdf-export'
 import { attachmentFilename, copyOpenedFile, exportMediaFile, mediaFilename, type MediaInput } from './av-file'
 import { DocumentReads, importAttachment, openDocumentAsset } from './document-file'
+import { MarkdownFiles } from './markdown-file'
 import { attachmentLocations, changeAttachmentFile, externalPath, importLocalFiles, localFilePath, projectInfo } from './project-file'
 import { fileChoices } from './file-choices'
 import { externalProjectPath, projectSource } from '../src/shared/project-file'
 import { documentAssetPath, documentExtension, documentFormat } from '../src/shared/document-file'
 import { attachmentDialog, selectedExtensions } from './attachment-picker'
+import type { AttachmentMode } from '../src/shared/attachment-formats'
 import { avFormats } from '../src/shared/av-media'
 import { mediaResponse } from './av-protocol'
 import { CompatibleVideos } from './mkv-compatibility'
@@ -309,24 +311,35 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   }
   const mediaCache = new MediaCache(dataRoot, fetch, fetchWebImage)
   const documentReads = new DocumentReads(dataRoot)
+  const markdownFiles = new MarkdownFiles(library, app.getPath('userData'))
   let externalOpens = new AbortController()
   function listen(channel: string, listener: (event: IpcMainEvent, ...args: unknown[]) => void) {
     ipcMain.on(channel, listener)
     release.push(() => ipcMain.off(channel, listener))
   }
+  listen('notes:watch-markdown', (event, src, subscribe) => {
+    if (!validSender(event) || typeof src !== 'string' || !externalProjectPath.test(src)) return
+    if (subscribe === false) { void markdownFiles.unwatch(src); return }
+    if (subscribe !== true || closing) return
+    const notify = () => {
+      if (!host.isDestroyed() && !host.isCrashed()) host.send('notes:markdown-file-changed', src)
+    }
+    void markdownFiles.watch(src, notify).catch(notify)
+  })
   listen('notes:begin-copy', event => {
     if (validSender(event)) {
       copyGeneration++
       imageTextCopy?.abort(Error(t('Leitura da imagem cancelada por uma cópia mais recente.')))
     }
   })
-  const clearMedia = () => {
+  const clearMedia = (keepRevisions = false) => {
     for (const task of pdfOcr.values()) task.abort()
     modelChange?.abort()
     documentReads.clear()
     externalOpens.abort()
     externalOpens = new AbortController()
-    return Promise.all([mediaCache.cancelAll(), frameTimes.clear().then(() => compatibleVideos.clear()), thumbnails.clear()])
+    return Promise.all([keepRevisions ? markdownFiles.idle() : markdownFiles.clear(),
+      mediaCache.cancelAll(), frameTimes.clear().then(() => compatibleVideos.clear()), thumbnails.clear()])
   }
   let pageWatcher: FSWatcher | undefined
   try {
@@ -385,8 +398,8 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     } catch (error) { console.warn(error) }
   }
   const chooseFiles = fileChoices(win)
-  const insertFiles = (files: MediaInput[], allowed?: string[]) =>
-    importLocalFiles(library, files, chooseFiles, notifyRules, allowed && new Set(allowed))
+  const insertFiles = (files: MediaInput[], allowed?: string[], mode?: AttachmentMode) =>
+    importLocalFiles(library, files, chooseFiles, notifyRules, allowed && new Set(allowed), mode)
   const pdfExporter = new AnnotatedPdfExporter(library, documentReads, async defaultPath => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: t('Exportar cópia anotada'), defaultPath, filters: [{ name: 'PDF', extensions: ['pdf'] }],
@@ -394,7 +407,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     })
     if (!canceled) return filePath
   })
-  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBeforeBackup' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
+  const ops: Omit<DesktopAPI, 'interfaceLanguage' | 'libraryReady' | 'onInlineTagsChanged' | 'onLinkFilesChanged' | 'onMarkdownFileChanged' | 'onCloseRequest' | 'onSuspend' | 'onYoutubeLink' | 'copyNoteImage' | 'readAnimation' | 'pickImage' | 'importMedia' | 'importLocalFiles' | 'onFileAssociationsChanged' | 'setSaveDelayed' | 'onBeforeBackup' | 'onBackupError' | 'onBackupStatus' | 'onPageVersionWarning'> = {
     libraryCatalog: async () => catalog.state(),
     libraryAction: libraryActions(catalog, {
       checkReady(switching) {
@@ -452,6 +465,7 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     createLinkedNote: (...args) => library.createLinkedNote(...args),
     linkTargetInfo: id => library.linkTargetInfo(id),
     createReplacementNote: (...args) => library.createReplacementNote(...args),
+    createMarkdownNote: (...args) => library.createMarkdownNote(...args),
     create: (...args) => library.create(...args),
     removeMany: (...args) => library.removeMany(...args),
     trashHistory: () => library.trashHistory(),
@@ -632,16 +646,24 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
       })
     },
     async cancelDocumentRead(id) { documentReads.cancel(id) },
+    openMarkdownFile(src) {
+      if (closing) throw Error(t('A janela está fechando.'))
+      return markdownFiles.open(src)
+    },
+    saveMarkdownFile: (src, revision, text) => markdownFiles.save(src, revision, text),
+    readMarkdownDraft: src => markdownFiles.readDraft(src),
+    writeMarkdownDraft: (src, draft) => markdownFiles.writeDraft(src, draft),
     cacheMedia: (url, id) => {
       if (closing) throw Error(t('A janela está fechando.'))
       return mediaCache.start(url, id)
     },
     finishMediaCache: id => mediaCache.finish(id),
     cancelMediaCache: id => mediaCache.cancel(id),
-    async pickFiles(formats) {
+    async pickFiles(formats, mode = 'copy') {
+      if (mode !== 'copy' && mode !== 'link' && mode !== 'rules') throw Error(t('Operação inválida.'))
       const extensions = formats === 'all' ? undefined : selectedExtensions(formats, (await library.projectPreferences()).fileAssociations)
       const { canceled, filePaths } = await dialog.showOpenDialog(win, attachmentDialog(app.getPath('home'), extensions ?? ['*']))
-      return canceled ? [] : insertFiles(filePaths, extensions)
+      return canceled ? [] : insertFiles(filePaths, extensions, mode)
     },
     async pickMedia() {
       const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -953,7 +975,9 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
   async function finishClose(id: number) {
     let next: LibrarySession | undefined
     try {
-      await clearMedia()
+      // A failed library switch resumes this renderer and its open files.
+      // Invalidate the revisions only when the old window actually goes away.
+      await clearMedia(!!transition)
       await library.idle()
       if (!interactive(id)) return
       if (transition) {
@@ -1020,7 +1044,9 @@ async function openWindow(catalog: LibraryCatalog, active: LibrarySession, inher
     if (shutdown.active) return shutdown.saved(saved === true)
     const attempt = generation
     if (saved === true) void finishClose(attempt)
-    else if (transition) resume()
+    // A file editor waiting for a user decision already has its own dialog.
+    // Do not offer to discard the entire session as a failed note save.
+    else if (transition || saved === 'cancel') resume()
     else {
       resume()
       void dialog

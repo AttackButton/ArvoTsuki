@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { useState } from 'react'
-import { availableFormats, type AttachmentFormat } from '../shared/attachment-formats'
+import { TriangleAlert } from 'lucide-react'
+import { availableFormats, type AttachmentFormat, type AttachmentMode } from '../shared/attachment-formats'
 import { Dialog } from './Controls'
 
 const formatNames: Partial<Record<AttachmentFormat, string>> = {
@@ -9,17 +10,40 @@ const formatNames: Partial<Record<AttachmentFormat, string>> = {
 
 export function InsertFilesDialog({ choose, close, rules }: {
   rules: Record<string, unknown>
-  choose: (formats: AttachmentFormat[] | 'all') => void
+  choose: (formats: AttachmentFormat[] | 'all', mode: AttachmentMode) => void
   close: () => void
 }) {
   const attachmentFormats = availableFormats(rules)
   const [formats, setFormats] = useState(attachmentFormats)
+  const [mode, setMode] = useState<AttachmentMode>('copy')
+  const modes = [
+    ['copy', t('Copiar para a biblioteca')],
+    ['link', t('Vincular ao original')],
+    ['rules', t('Usar regras por extensão')],
+  ] as const
   const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
   return <Dialog title={t('Inserir arquivos')} close={close}>
     <form onSubmit={event => {
       event.preventDefault()
-      if (formats.length) choose(formats)
+      if (formats.length) choose(formats, mode)
     }}>
+      <fieldset className="confirm-options attachment-mode">
+        <legend>{t('Como inserir estes arquivos')}</legend>
+        {modes.map(([value, label]) => <label key={value} className="pref-check">
+          <input type="radio" name="attachment-mode" value={value} checked={mode === value}
+            aria-describedby={mode === value ? 'attachment-mode-hint' : undefined}
+            onChange={() => setMode(value)} />
+          {label}
+        </label>)}
+        <p id="attachment-mode-hint" className="pref-note" data-mode={mode} aria-live="polite">
+          {mode === 'link' && <TriangleAlert aria-hidden="true" size={16} />}
+          {mode === 'link'
+            ? t('O backup guarda apenas o vínculo. Se mover, renomear ou excluir o original, o arquivo ficará indisponível.')
+            : mode === 'copy'
+            ? t('A cópia fica na biblioteca e funciona mesmo se o original mudar de lugar.')
+            : t('As preferências de cada extensão determinam se o aplicativo copia, vincula ou pergunta.')}
+        </p>
+      </fieldset>
       <fieldset className="confirm-options attachment-formats">
         <legend>{t('Formatos exibidos no seletor de arquivos')}</legend>
         <div className="attachment-format-actions">
@@ -43,7 +67,7 @@ export function InsertFilesDialog({ choose, close, rules }: {
       <p className="pref-note">{t('No seletor de arquivos, use')} {modifier}{t('+clique para escolher itens separados, Shift+clique para um intervalo ou')} {modifier}{t('+A para selecionar todos.')}</p>
       <div className="dialog-actions">
         <button type="button" className="cancel" onClick={close}>{t('Cancelar')}</button>
-        <button type="button" onClick={() => choose('all')}>{t('Outros arquivos…')}</button>
+        <button type="button" onClick={() => choose('all', mode)}>{t('Outros arquivos…')}</button>
         <button type="submit" className="primary" disabled={!formats.length}>{t('Escolher arquivos…')}</button>
       </div>
     </form>

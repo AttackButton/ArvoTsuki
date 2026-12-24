@@ -6,21 +6,13 @@ Press **Ctrl+.** to toggle a bullet or **Ctrl+;** to toggle numbering. To move t
 
 ArvoTsuki uses Tiptap’s `bulletList`, `orderedList` and `taskList` nodes. Each numbered list keeps its own `start` value. A nested list belongs to the item above it. The editor uses this tree, the starting value and each line’s indent to work out which marker to display.
 
-## Collapse a branch
+## Headings in lists
 
-Enable **Tools → Preferences → Expand or collapse lists and passages**. This option is off by default. If the item is a heading, it follows **Expand or collapse headings**, which is on by default. Hover over a line to see the arrow for an open branch. The arrow stays visible when the branch is collapsed.
+To make a list item the start of a section, apply a [heading style](manual.md#headings-and-lists). The item keeps its number or bullet. Click **▾** beside the heading to collapse the section and **▸** to expand it. With the arrow focused, press **Enter** or **Space**.
 
-Click **▾** to the left of a bullet or number to hide its descendants. Click **▸** to show them again. When the arrow has focus, **Enter** and **Space** also toggle the branch.
+For example, format **9. Plan** and **10. Delivery** as **Heading 2**. Collapsing **Plan** hides its text and subheadings up to **Delivery**, even if the indent changes. A plain list item at the same indent still belongs to the section. Only a heading of equal or higher rank ends it.
 
-For example, collapse **a. Steps** and then **9. Plan**. **10. Delivery** keeps its number. Reopen the note and expand **Plan**. Both **a. Steps** and **b. Deadline** reappear, with **Steps** still collapsed.
-
-- A branch includes continuation lines and deeper indents. A blank line or a marker at the same or a shallower indent ends it. Lists in quotes and table cells have separate boundaries.
-- If collapsing a branch would hide the caret, it moves to the end of the visible item. Press **Delete** there or **Backspace** at the start of the following line to reveal the contents before joining lines.
-- **Ctrl+T** selects the visible item. Press it again to include the whole branch. If the branch is collapsed, **Ctrl+C** includes its subitems as soon as you select the entire first line. **Shift+arrow keys** select across the branch without expanding it.
-- **Ctrl+X** cuts the whole branch without expanding it. Nested branches keep their folds when you paste in the same note or another one.
-- If you select the entire first line or include hidden lines, typing expands the branch and inserts text before the original. To delete or paste over it, check the selection after the branch opens and repeat the command. [Edit collapsed content](manual.md#edit-and-move-collapsed-content)
-- **Ctrl+F** expands the branches leading to the match. Heading level commands preserve the state of list items.
-- The library remembers collapsed branches for each note revision. Collapsing a branch preserves the Markdown, numbering and edit history.
+To select a list item, press **Ctrl+T** once. Press it again to include its branch. See [how to copy or move a collapsed section](manual.md#edit-and-move-collapsed-content).
 
 ## Prevent leading spaces
 
@@ -143,7 +135,7 @@ Paragraphs and headings store indentation as a nonnegative integer. **Shift+Tab*
 
 The editor lets you indent to level 16. A paragraph on the left margin is at level zero. Ordinary list text starts at level one. The limit applies to every line moving together, including hidden descendants. If any line would reach level 17, the whole branch stays in place and a message at the bottom explains the limit. You can still edit older notes with deeper indents and bring them back with **Shift+Tab**.
 
-In a collapsed section, list or passage, **Tab** and **Alt+→** also check the space available for the heading or first visible line. Hidden text can wrap onto several lines when you expand the content.
+In a collapsed section, **Tab** and **Alt+→** also check the space available for the heading. Hidden text can wrap onto several lines when you expand the content.
 
 Even in a narrow note, items keep enough space for about 24 characters. A horizontal scrollbar appears if an item needs more room and disappears once you reduce the indent or widen the note enough. Ordinary text still wraps, and you can scroll along long lines of code. Visual wrapping adds no line breaks to Markdown.
 
@@ -231,11 +223,11 @@ Under **Customize…**, select what to keep. The preview represents objects with
 
 ## Include subitems
 
-The **Include subitems** checkbox beside the indent buttons starts checked. **Tab**, **Shift+Tab**, **Alt+→**, **Alt+←** and the indent buttons use its current setting for expanded branches. In a collapsed branch or passage, hidden lines always move with the first line.
+The **Include subitems** checkbox beside the indent buttons starts checked. **Tab**, **Shift+Tab**, **Alt+→**, **Alt+←** and the indent buttons use its current setting. In a collapsed section, hidden lines always move with the heading.
 
 **With the box checked**, changing the indent of the first line moves its descendants up to the end of the branch or the first blank line. A series of more deeply indented paragraphs can belong to a branch even if Markdown stores them outside the list. The first line can have a number, bullet, text or media. To compare independent lines, the editor uses the marker column for list items and the text margin for paragraphs. The sequence ends when a line returns to the branch’s starting margin or farther left.
 
-**With the box unchecked** and the cursor on an expanded item, changing the indent moves just the first line and its marker. Children keep their positions, parents, order and task states. Numbering follows the visible indent according to the automatic renumbering preference.
+**With the box unchecked** and the cursor on a list item, changing the indent moves just the first line and its marker. Children keep their positions, parents, order and task states. Numbering follows the visible indent according to the automatic renumbering preference.
 
 ArvoTsuki stores this relative adjustment in the item’s `data-line-indent` HTML attribute. Positive values move the line to the right, negative values back toward the starting margin. The display respects that margin even if you later move the group.
 
@@ -368,7 +360,7 @@ To hide the handles, clear **Show handles for moving blocks in the note** in **T
 
 ## Move blocks with the keyboard
 
-With the cursor on a collapsed heading, **Alt+↑** or **Alt+↓** moves the section one visible line at a time. Moving a collapsed H2 brings its H3 headings and their text along. You can stop between paragraphs and blank lines. When crossing a list, the editor keeps items with their children. In a collapsed list or passage, the shortcut moves the whole branch even when **Include subitems** is off.
+With the cursor on a collapsed heading, **Alt+↑** or **Alt+↓** moves the section one visible line at a time. Moving a collapsed H2 brings its H3 headings and their text along. You can stop between paragraphs and blank lines. When crossing a list, the editor keeps items with their children.
 
 **Alt+↑** and **Alt+↓** let a line move past its own parent, another list, a paragraph or a heading while keeping its indent level. A single line moves past its neighbor. Two complete sibling branches at the same level can swap places as blocks. **Alt+↑** works regardless of the previous line’s indent.
 
@@ -382,7 +374,7 @@ To move an exact range, select from its first line to its last. **Alt+↑** and 
 
 **Move several times in a row**
 
-Hold **Alt** to move the same block through several positions. If an unrelated line ends up directly below the block along the way, you can pass it with the next arrow press. Release **Alt** and press it again to start a new move with the descendants at the new position. You can alternate vertical and horizontal arrows while holding **Alt**. In expanded branches, **Include subitems** controls whether children move with the horizontal arrows.
+Hold **Alt** to move the same block through several positions. If an unrelated line ends up directly below the block along the way, you can pass it with the next arrow press. Release **Alt** and press it again to start a new move with the descendants at the new position. You can alternate vertical and horizontal arrows while holding **Alt**. **Include subitems** controls whether children move with the horizontal arrows.
 
 For example, take three lines with `abc` at level 1, `def` at level 3 and `ghi` at level 2. Press **Alt+↓** on `def` and `ghi` moves ahead of it. All three keep their levels. With an image selected, the same shortcut moves its whole line. You can move a video card that way too. A multiline selection keeps its direction and you can undo its move in one step.
 

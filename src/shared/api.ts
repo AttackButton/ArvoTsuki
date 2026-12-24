@@ -9,7 +9,7 @@ import type { ImportedMedia } from './av-media'
 import type { MediaBookmark, MediaBookmarkAction } from './media-bookmarks'
 import type { DocumentPreview } from './document-file'
 import type { OcrRegion, OcrResult, OcrReviewPreferences } from './ocr'
-import type { AttachmentFormat } from './attachment-formats'
+import type { AttachmentFormat, AttachmentMode } from './attachment-formats'
 import type { ProjectImport, ProjectInfo } from './project-file'
 import type { FileLocation, FileLocationInfo } from './file-location'
 import type { AttachmentReference, AttachmentAction, AttachmentState } from './attachment-state'
@@ -102,6 +102,8 @@ export interface TrashBatch {
 }
 
 export interface TrashHistory {
+  /** All archived notebooks and pages, including descendants and items from earlier sessions. */
+  itemCount: number
   undo?: TrashBatch
   redo?: TrashBatch
   /** A still-visible notice can refer to an earlier batch. */
@@ -180,6 +182,7 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   linkTargetAliases: Record<string, string[]>
   /** 'current' appends in the source notebook, 'after' inserts next to the source, 'root' or a fixed notebook UUID appends there. */
   linkNoteFolder: string
+  confirmPendingNoteCreation: boolean
   /** Read-only snapshot of names reserved by Main, keyed by destination UUID. */
   pendingNoteLinks: Record<string, string>
   enableConversationImport: boolean
@@ -207,6 +210,8 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   pdfResume: boolean
   pdfExpand: boolean
   previewMarkdown: boolean
+  markdownAutoEdit: boolean
+  markdownAutoSaveLinked: boolean
   previewText: boolean
   previewAseprite: boolean
   projectImport: ProjectImport
@@ -249,7 +254,6 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   treeIconColors: Record<string, string>
   showPageOutline: boolean
   showHeadingFoldControls: boolean
-  showListFoldControls: boolean
   foldControlsOnHover: boolean
   enableFootnotes: boolean
   enableMath: boolean
@@ -302,6 +306,8 @@ export interface Preferences extends EmbedPreferences, PageLayout, OcrReviewPref
   expanded: string[]
   collapsedNotebooks: string[]
   lastPageId: string | null
+  /** The other member of the Ctrl+Tab pair, only while both tabs remain open. */
+  previousPageId: string | null
   lastPageByNotebook: Record<string, string>
   lastHighlight: string
   fontFamily: string
@@ -449,6 +455,7 @@ export interface DesktopAPI {
   createLinkedNote(id: string, sourceId: string, template?: TemplateUse): Promise<TreeItem>
   linkTargetInfo(id: string): Promise<LinkTargetInfo>
   createReplacementNote(missingId: string, sourceId: string, name: string, template?: TemplateUse): Promise<TreeItem>
+  createMarkdownNote(sourceId: string, name: string, text: string): Promise<TreeItem>
   create(
     kind: TreeItem['kind'],
     parentId: string | null,
@@ -519,7 +526,7 @@ export interface DesktopAPI {
   pickImage(): Promise<ImportedImage | null>
   pickImages(): Promise<(ImportedImage | ImportedMedia)[]>
   pickMedia(): Promise<(ImportedImage | ImportedMedia)[]>
-  pickFiles(formats: AttachmentFormat[] | 'all'): Promise<(ImportedImage | ImportedMedia)[]>
+  pickFiles(formats: AttachmentFormat[] | 'all', mode?: AttachmentMode): Promise<(ImportedImage | ImportedMedia)[]>
   importMedia(file: File | string): Promise<ImportedMedia>
   importLocalFiles(files: (File | string)[]): Promise<(ImportedImage | ImportedMedia)[]>
   onFileAssociationsChanged(callback: (rules: Preferences['fileAssociations']) => void): () => void
@@ -531,6 +538,14 @@ export interface DesktopAPI {
   attachmentDocument(ref: AttachmentReference, action?: AttachmentAction): Promise<AttachmentState>
   exportAnnotatedPdf(ref: AttachmentReference, includeComments: boolean): Promise<boolean>
   readDocument(src: string, id?: string): Promise<DocumentPreview>
+  /** Only linked Markdown documents. Notifications are hints to reread the authorized reference. */
+  onMarkdownFileChanged(src: string, listener: () => void): () => void
+  /** Only revision authorizes a save. The fingerprint identifies the version across sessions. */
+  openMarkdownFile(src: string): Promise<{ text: string; revision: string; fingerprint: string }>
+  saveMarkdownFile(src: string, revision: string, text: string): Promise<{ src: string; revision: string; fingerprint: string }>
+  /** A draft stores the original fingerprint in revision, never the window's save authorization. */
+  readMarkdownDraft(src: string): Promise<{ text: string; revision: string; original: string } | null>
+  writeMarkdownDraft(src: string, draft: { text: string; revision: string; original: string } | null): Promise<void>
   cancelDocumentRead(id: string): Promise<void>
   canPasteInNote(): Promise<boolean>
   pasteInNote(plain?: boolean): Promise<void>
@@ -571,7 +586,7 @@ export interface DesktopAPI {
   onYoutubeLink(callback: (url: string) => void): () => void
   onSuspend(callback: () => void): () => void
   setSaveDelayed(delayed: boolean): void
-  onCloseRequest(callback: () => Promise<boolean>, cancelled: () => void): () => void
+  onCloseRequest(callback: () => Promise<boolean | 'cancel'>, cancelled: () => void): () => void
 }
 
 declare global {

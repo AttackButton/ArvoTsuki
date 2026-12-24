@@ -1,0 +1,77 @@
+.document-file .markdown-reading-bar {
+  display: flex;
+  gap: .45rem .9rem;
+  align-items: center;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: .35rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: .8rem/1.5 Inter, sans-serif;
+}
+.markdown-reading-bar [role=alert]:empty { display: none }
+.markdown-reading-bar [role=alert] { color: var(--danger, var(--text)) }
+.markdown-reading-bar > button { color: var(--accent); font-weight: 600 }
+.markdown-reading-bar > button:disabled { opacity: .65 }
+.markdown-reading-bar > button:hover { text-decoration: underline }
+.markdown-reading-bar .markdown-external-update button {
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: .2em;
+}
+.markdown-reading-bar .markdown-external-update button:is(:hover, :focus-visible) {
+  text-decoration-style: solid;
+}
+.document-file .markdown-inline { position: relative }
+.markdown-changed-line {
+  position: absolute;
+  inset-inline: .35em;
+  pointer-events: none;
+  scroll-margin-block: 15vh;
+  border-inline-start: 3px solid light-dark(#226342, var(--green));
+  background: color-mix(in srgb, var(--green) 24%, transparent);
+  border-radius: 3px;
+}
+.document-file .markdown-more { min-width: 2rem; font-weight: 600 }
+.markdown-reading-bar .markdown-options {
+  margin: 0;
+  inset: auto;
+  padding: .25rem;
+  max-width: 95vw;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 6px 22px #0002;
+  background: var(--panel);
+  color: var(--text);
+  font: .9rem/1.5 Inter, sans-serif;
+}
+.markdown-options > button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  border-radius: 4px;
+  padding: .35rem .8rem;
+}
+.markdown-options > button:disabled { opacity: .5 }
+.markdown-options > button:hover:enabled { background: var(--hover) }
+.document-file .document-preview:has(.markdown-inline) { scroll-padding-top: 3rem }
+.document-file .markdown-inline:focus-within { box-shadow: inset 3px 0 var(--accent) }
+.document-file .markdown-inline [data-markdown-visual] {
+  padding: 0;
+  min-height: 2em;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.markdown-inline :is(.markdown-link, .markdown-image) { text-decoration: underline; color: var(--accent) }
+.markdown-inline [aria-readonly=true] .markdown-link { cursor: pointer }
+@media print {
+  .markdown-reading-bar { display: none }
+}

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
+import { returnToSource } from './navigation'
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const link = (page: Page, name: string) => editor(page).getByRole('link', { name, exact: true })
@@ -53,7 +54,7 @@ test('o link de uma nota excluída com o caderno localiza o grupo na Lixeira e r
   expect(items).toContainEqual(data.sibling)
   expect(items.some(item => item.id === data.group.id)).toBe(true)
   expect(await read(page, data.source)).toEqual(data.before)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(reference).toHaveAttribute('href', data.href)
   await expect(reference.locator('[data-link-state]')).toHaveCount(0)
 })

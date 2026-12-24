@@ -46,7 +46,8 @@ async function copyNote(page: Page, app: ElectronApplication) {
 async function openOptions(page: Page) {
   await note(page).locator('p').first().click({ button: 'right' })
   const menu = page.getByRole('group', { name: 'Opções da nota', exact: true })
-  await expect(menu.getByRole('button').first()).toHaveAccessibleName('Colar')
+  for (const [index, label] of ['Copiar', 'Colar', 'Opções de colagem'].entries())
+    await expect(menu.getByRole('button').nth(index)).toHaveAccessibleName(label)
   await menu.getByRole('button', { name: 'Opções de colagem' }).click()
   await expect(options(page)).toBeVisible()
 }

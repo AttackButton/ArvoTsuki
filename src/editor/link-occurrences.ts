@@ -97,16 +97,20 @@ function badges(doc: PMNode, counts: BadgeCounts, autoLinkWebUrls: boolean) {
   const widgets: Decoration[] = []
   const global = typeof counts === 'number'
   const title = global ? t('Todos os links da biblioteca') : t('Quem cita este destino')
+  let cardNumber = 0
   for (const link of documentLinks(doc)) {
+    const node = doc.nodeAt(link.from)
+    const card = node?.isBlock
+    // A position-dependent node decoration can cause ProseMirror to replace
+    // a live player when the paragraph before it is deleted. Only the button
+    // needs to track the exact document offset for its click handler.
+    const titleAnchor = card ? '--link-card-' + ++cardNumber : ''
     const count = global ? counts : counts[destinationKey(link.href)]
     // A new destination may appear in the editor before the batched query returns.
     if (count === undefined) continue
-    const node = doc.nodeAt(link.from)
-    const card = node?.isBlock
     // A plain address can still be found in the library index. Don't leave
     // a clickable counter beside it when literal URL recognition is off.
     if (!autoLinkWebUrls && !card && !node?.marks.some(mark => mark.type.name === 'link') && webAddress(link.href)) continue
-    const titleAnchor = '--link-card-at-' + link.from
     if (card) widgets.push(Decoration.node(link.from, link.to, {
       class: 'link-counted-card', style: '--link-card-title: ' + titleAnchor + '; --link-card-count-space: ' + (String(count).length + 1) * .8 + 'rem',
     }))
@@ -130,7 +134,7 @@ function badges(doc: PMNode, counts: BadgeCounts, autoLinkWebUrls: boolean) {
       })
       return button
     }, { side: -1, marks: [], ignoreSelection: true, stopEvent: () => true,
-      key: JSON.stringify([link.from, link.to, link.label, link.href, card, global, count]) }))
+      key: JSON.stringify([link.from, link.to, link.label, link.href, titleAnchor, global, count]) }))
   }
   return DecorationSet.create(doc, widgets)
 }

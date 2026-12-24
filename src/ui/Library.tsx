@@ -26,7 +26,7 @@ import { nameInPath, namesakeLabels, notebookDepthLimitMessage, selectionRoots, 
 import { MenuItem, Popup, Tool, anchorAt, type Anchor } from './Controls'
 import type { SiblingSortTarget } from './SiblingSortDialog'
 import { CurrentPageIcon, LibraryIcon } from './LibraryIcon'
-import { describeItemCounts } from './library-action-summary'
+import { describeItemCounts, describeTrashItems } from './library-action-summary'
 import { useTreeDrag, type DragPhase } from './tree-drag'
 import { listenToTreeWheel, treeScrollPorts } from './tree-scroll'
 import type { sidebarPanels } from '../plugins/sidebar'
@@ -98,6 +98,7 @@ type Props = {
   collapse: () => void
   panels: ReturnType<typeof sidebarPanels>
   openTrash: () => void
+  trashItemCount: number
   openRecent: (item: TreeItem, newTab: boolean) => void
   onRestoreLastSession: () => void
   canRestoreLastSession: boolean
@@ -235,6 +236,7 @@ export function Library({
   step,
   collapse,
   openTrash,
+  trashItemCount,
   panels,
   openRecent,
   onRestoreLastSession,
@@ -256,6 +258,7 @@ export function Library({
   rename,
   move,
 }: Props) {
+  const trashLabel = t('Lixeira') + ' · ' + describeTrashItems(trashItemCount)
   const ariaKey = (name: ShortcutId) =>
     shortcutValue(name, prefs.shortcuts).replace(/^Ctrl\+/, 'Control+')
       .replace(/\+[a-z]$/, letter => letter.toUpperCase())
@@ -798,9 +801,16 @@ export function Library({
       </div>
       {panels.map(({ id, content }) => content && <div className="library-panel" key={id} id={id}>{content}</div>)}
       <div className="library-bottom">
-        <button type="button" className="library-trash" onClick={openTrash}>
-          <Trash2 aria-hidden="true" />
-          {t('Lixeira')}</button>
+        <button type="button" className="library-trash" onClick={openTrash} title={trashLabel} aria-label={trashLabel}>
+          {trashItemCount > 0 ? <Trash2 aria-hidden="true" /> : (
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18M8 6V4q0-2 2-2h4q2 0 2 2v2M5 6v14q0 2 2 2h10q2 0 2-2V6" />
+            </svg>
+          )}
+          <span className="library-trash-name">{t('Lixeira')}</span>
+          {trashItemCount > 0 && <span className="library-trash-count" aria-hidden="true">{trashItemCount}</span>}
+        </button>
         {panels.map(({ id, name, icon, toggle, content }) => (
           <button key={id} type="button" className={'tool' + (content ? ' active' : '')} id={id + '-toggle'}
             aria-label={name} aria-expanded={!!content} aria-controls={content ? id : undefined}

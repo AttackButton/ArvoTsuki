@@ -2,6 +2,28 @@ import { prepareMixedPdf } from './mixedPdf'
 import { expect, test } from './studyFixture'
 import { currentPdfPage } from './pdf'
 
+test('Nota atual usa o OCR do PDF aberto e destaca o trecho sem editar o arquivo', async ({ page, dataDir }) => {
+  const verifyOriginal = await prepareMixedPdf(page, dataDir)
+  const card = page.locator('figure.pdf-card')
+  await card.getByRole('button', { name: /^Abrir PDF na nota/ }).click()
+  const current = currentPdfPage(card)
+  await expect(current.locator('.pdf-text-layer')).toContainText('Camada digital')
+  await page.getByRole('textbox', { name: 'Conteúdo da nota' }).press('Control+f')
+  const bar = page.getByRole('search')
+  const query = bar.getByRole('textbox', { name: 'Pesquisar', exact: true })
+  await query.fill('auto layout')
+  await expect(bar).toContainText('1 de 1', { timeout: 15000 })
+  await expect(current).toHaveAttribute('data-page', '2')
+  await expect(current.locator('.pdf-search-hit')).toHaveCount(2)
+  await expect(query).toBeFocused()
+  await query.fill('camada digital')
+  await expect(current).toHaveAttribute('data-page', '1')
+  await expect(current.locator('.pdf-search-hit').first()).toBeVisible()
+  await query.press('Escape')
+  await expect(card.locator('.pdf-search-hit')).toHaveCount(0)
+  await verifyOriginal()
+})
+
 test('busca o texto da imagem e da legenda selecionável no corpo do PDF, sem repetições', async ({ page, dataDir }) => {
   const verifyOriginal = await prepareMixedPdf(page, dataDir, 'DOCUMENTO', 'Legenda digital')
   const card = page.locator('figure.pdf-card')

@@ -59,6 +59,7 @@ export const defaults: Preferences = {
   linkColors: defaultLinkColors,
   linkTargetAliases: {},
   linkNoteFolder: 'current',
+  confirmPendingNoteCreation: true,
   pendingNoteLinks: {},
   enableConversationImport: false,
   enableImageOCR: false,
@@ -94,6 +95,8 @@ export const defaults: Preferences = {
   pdfResume: true,
   pdfExpand: false,
   previewMarkdown: true,
+  markdownAutoEdit: true,
+  markdownAutoSaveLinked: false,
   previewText: true,
   previewAseprite: true,
   projectImport: 'ask',
@@ -139,7 +142,6 @@ export const defaults: Preferences = {
   treeIconColors: {},
   showPageOutline: true,
   showHeadingFoldControls: true,
-  showListFoldControls: false,
   foldControlsOnHover: true,
   enableFootnotes: true,
   enableMath: true,
@@ -190,6 +192,7 @@ export const defaults: Preferences = {
   expanded,
   collapsedNotebooks: [],
   lastPageId: firstPage,
+  previousPageId: null,
   lastPageByNotebook: {},
   lastHighlight: '#ffe082',
   fontFamily: 'Inter',
@@ -238,6 +241,13 @@ function validReadingPosition(value: unknown) {
     'revision' in anchor && typeof anchor.revision === 'string' && /^[a-f0-9]{64}$/.test(anchor.revision)
 }
 
+// Only migrate saved data. New IPC requests and malformed values must still fail validation.
+export function removeLegacyListFoldControl(saved: Partial<Preferences> & { showListFoldControls?: unknown }) {
+  if (typeof saved.showListFoldControls !== 'boolean') return false
+  delete saved.showListFoldControls
+  return true
+}
+
 export function validatePrefs(patch: Partial<Preferences>) {
   if (!patch || Array.isArray(patch) || typeof patch !== 'object') throw Error(t('Preferências inválidas.'))
   const checks: Record<keyof Preferences, (value: unknown) => boolean> = {
@@ -270,6 +280,7 @@ export function validatePrefs(patch: Partial<Preferences>) {
     linkCountMode: v => v === 'destination' || v === 'library',
     linkColors: validLinkColors,
     linkNoteFolder: v => v === 'current' || v === 'after' || v === 'root' || isId(v),
+    confirmPendingNoteCreation: v => typeof v === 'boolean',
     pendingNoteLinks: v => itemMap(v, isItemName),
     linkTargetAliases: v => itemMap(v, names => Array.isArray(names) &&
       names.every(name => typeof name === 'string' && !!name.trim()) && new Set(names).size === names.length),
@@ -308,6 +319,8 @@ export function validatePrefs(patch: Partial<Preferences>) {
     pdfResume: v => typeof v === 'boolean',
     pdfExpand: v => typeof v === 'boolean',
     previewMarkdown: (v) => typeof v === 'boolean',
+    markdownAutoEdit: v => typeof v === 'boolean',
+    markdownAutoSaveLinked: v => typeof v === 'boolean',
     previewText: (v) => typeof v === 'boolean',
     previewAseprite: v => typeof v === 'boolean',
     projectImport: isImportMode,
@@ -360,7 +373,6 @@ export function validatePrefs(patch: Partial<Preferences>) {
     treeIconColors: (v) => itemMap(v, color => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)),
     showPageOutline: (v) => typeof v === 'boolean',
     showHeadingFoldControls: (v) => typeof v === 'boolean',
-    showListFoldControls: (v) => typeof v === 'boolean',
     foldControlsOnHover: (v) => typeof v === 'boolean',
     enableFootnotes: (v) => typeof v === 'boolean',
     enableMath: (v) => typeof v === 'boolean',
@@ -411,6 +423,7 @@ export function validatePrefs(patch: Partial<Preferences>) {
     expanded: (v) => Array.isArray(v) && v.every(isId),
     collapsedNotebooks: (v) => Array.isArray(v) && v.every(isId),
     lastPageId: (v) => v === null || isId(v),
+    previousPageId: (v) => v === null || isId(v),
     lastPageByNotebook: (v) =>
       !!v &&
       typeof v === 'object' &&

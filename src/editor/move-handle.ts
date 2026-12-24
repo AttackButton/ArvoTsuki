@@ -168,7 +168,7 @@ export function mountMoveHandle(editor: Editor, includeDescendants: () => boolea
       dismiss = 0
       return
     }
-    if (event.buttons) return hide()
+    if (event.buttons || element.closest('[data-markdown-visual]')) return hide()
     let next: MoveTarget | undefined
     if (view.editable && root.contains(element) && !element.closest('.object-handle, .table-edge-select, .table-expand, .table-copy-button')) {
       if (lastSelection !== view.state.selection) {

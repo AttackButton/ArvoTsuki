@@ -1,12 +1,21 @@
 import { t } from '../i18n'
-import type { Nodes } from 'mdast'
+import type { Nodes, RootContent } from 'mdast'
+import { frontMatterEnd } from '../shared/markdown-frontmatter'
 import { webAddress } from '../shared/web-links'
-import { markdownBlocks } from './codec'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import { markdownSyntax } from '../shared/math-markdown-syntax'
 
-// Build a read-only projection of the Markdown tree. Remote images are captions
-// and raw HTML is literal text, so opening a document never loads its embeds.
-export function renderMarkdownPreview(root: HTMLElement, source: string, base: string | undefined, openLink: (url: string) => void) {
-  const blocks = markdownBlocks(source)
+// The document card is part of the editor schema. Do not import the note
+// codec from here, as that would instantiate the schema before it is ready.
+const syntax = markdownSyntax()
+
+// Never interpret raw HTML. Only the editor's paired highlight delimiters
+// become a newly created mark element, without copying any attributes.
+export function renderMarkdownPreview(root: HTMLElement, source: string, base: string | undefined, openLink: (url: string) => void,
+  parsed?: RootContent[]) {
+  const front = frontMatterEnd(source)
+  const body = source.slice(front)
+  const blocks = parsed ?? fromMarkdown(body, syntax).children
   const definitions = new Map<string, string>()
   function collect(node: Nodes) {
     if (node.type === 'definition') definitions.set(node.identifier, node.url)
@@ -16,7 +25,17 @@ export function renderMarkdownPreview(root: HTMLElement, source: string, base: s
 
   const doc = root.ownerDocument
   function children(node: Nodes, element: HTMLElement) {
-    if ('children' in node) for (const child of node.children) element.append(render(child))
+    if (!('children' in node)) return element
+    let highlight: HTMLElement | undefined
+    for (const child of node.children) {
+      if (child.type === 'html' && !highlight && /^<mark(?: style="background-color:#[\da-f]{6}")?>$/i.test(child.value)) {
+        highlight = doc.createElement('mark')
+      } else if (child.type === 'html' && highlight && /^<\/mark>$/i.test(child.value)) {
+        element.append(highlight)
+        highlight = undefined
+      } else (highlight ?? element).append(render(child))
+    }
+    if (highlight) element.append('<mark>', ...Array.from(highlight.childNodes))
     return element
   }
   function render(node: Nodes): globalThis.Node {
@@ -76,10 +95,11 @@ export function renderMarkdownPreview(root: HTMLElement, source: string, base: s
       case 'image': case 'imageReference':
         return doc.createTextNode(node.alt || t('Imagem'))
       case 'definition': return doc.createDocumentFragment()
-      default: return doc.createTextNode(source.slice(node.position?.start.offset, node.position?.end.offset))
+      default: return doc.createTextNode(body.slice(node.position?.start.offset, node.position?.end.offset))
     }
   }
   const content = doc.createDocumentFragment()
+  if (front) content.appendChild(doc.createElement('pre')).textContent = source.slice(0, front)
   for (const block of blocks) content.append(render(block))
   root.replaceChildren(content)
 }

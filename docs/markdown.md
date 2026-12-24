@@ -55,14 +55,14 @@ Horizontal scrolling for deeply nested branches affects only the screen. It leav
 | Highlight color | `<mark style="background-color:#ffe082">text</mark>` |
 | Font, size and color | `<span style="font-family:Georgia;font-size:18pt;color:#664422">text</span>` |
 | Indentation and alignment | `<p data-indent="2" style="text-align:center">text</p>` and equivalent heading attributes. |
-| Collapsible passage | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Topic</p>` and the consecutive paragraphs with the same UUID, even without indentation. |
+| Paragraph group from an older version | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Topic</p>`. Consecutive paragraphs can share the same UUID. |
 | Indented list item without a preceding sibling | `<li data-item-indent="1"><p>Text</p></li>` inside a supported HTML list. |
 | Indenting only the first line of an item with descendants | `<li data-line-indent="1"><p>Topic</p><ul><li><p>Detail</p></li></ul></li>` inside a supported HTML list. |
 | Explicit empty paragraph | `<p></p>` |
 
-When you collapse a passage, its first paragraph stays visible. The file retains the text and formatting of every paragraph in the group. The library remembers which passages are closed. Other readers can display the full text even if they ignore `data-fold-group`.
+ArvoTsuki still reads and saves valid `data-fold-group` attributes on paragraphs. The group stays visible in full unless it belongs to a [collapsed heading section](manual.md#headings-and-lists).
 
-For headings, the library records each collapsed heading's position for that revision of the note and, when needed, the end of its hidden content. Text added between closed sections stays visible when you reopen the note. Markdown preserves explicit blank paragraphs and all text in reading order.
+The library records each collapsed heading’s position for that revision of the note and, when needed, the end of its hidden content. Text added between closed sections stays visible when you reopen the note. Markdown preserves explicit blank paragraphs and all text in reading order.
 
 Font names and sizes match the toolbar options. Text colors accept hexadecimal RGB. Highlights use the ten toolbar colors and seven soft OCR shades in the [allowed colors](../src/shared/highlights.ts). OCR uses the same `mark` element for paragraphs and cell text. **Remove highlight** keeps cell backgrounds and other formatting. Alignment can be `left`, `center`, `right` or `justify`. The `data-indent` attribute stores an integer number of visual steps. Other Markdown readers need explicit support to display this indentation.
 
@@ -164,9 +164,11 @@ When you [repair a link](storage.md#recovering-links-and-renaming-notes) by choo
 
 A conversation copied as HTML may include labeled links and clickable images. ArvoTsuki keeps each destination and saves the image as a local attachment if the clipboard supplies its data or a reachable image address. Pasting a reply as Markdown preserves the label and address for both `[Manual](https://example.org/guide)` and references such as `[Manual][1]` with a matching definition.
 
-Images supplied as files go into `assets`. Pasting, dragging or selecting multiple files with **Insert image** preserves image order. GIF and WebP files retain their original bytes and work offline. To move attachments with Markdown, keep `assets` beside `pages`.
+Images copied to the library go into `assets`. Pasting, dragging or selecting multiple files with **Insert image** preserves image order. GIF and WebP files retain their original bytes and work offline. To move attachments with Markdown, keep `assets` beside `pages`.
 
 To insert images, audio and video together, right-click the insertion point or press **Shift+F10**, then choose **Insert files…**. All formats start checked. Uncheck the ones you want to hide and click **Choose files…** to select one or more files. The JPEG filter includes `.jpg` and `.jpeg`. Extensions registered in Preferences also appear. To include a new format, use **Other files…**.
+
+[**Insert files…**](manual.md#insert-files-in-a-note) defaults to copying files. If you choose **Link to original**, Markdown stores the filename and a reference with an ID and extension. The local path stays in the library catalog. The library backup includes only the link.
 
 For MP4, MKV or WebM video and MP3 or M4A audio, paste the files, drag them into the note or use **More formatting → Insert audio or video…**. The note records the name and relative path of each local copy. Pasting a direct address with one of these extensions preserves the URL, including query parameters. Each item gets its own card. Under **Tools → Preferences → Audio and video files**, choose click-to-play, autoplay or display as a file or link.
 
@@ -211,6 +213,16 @@ The [speed and frame controls](manual.md#playback-speed-and-frame-stepping) affe
 **Bookmarks for this media** are stored in the library database and included in backups. Adding, editing or deleting a bookmark preserves the note’s Markdown. ArvoTsuki groups bookmarks by YouTube video, Spotify episode, library file or direct file URL without its time fragment. Two cards for the same video can start at different times and share the list. Exporting just Markdown retains the card’s start time and omits the bookmarks.
 
 A thumbnail on its own line can identify a video through the link around the image or the ID in an official thumbnail URL such as `https://i.ytimg.com/vi/VIDEO_ID/hqdefault.jpg`. With **Show a thumbnail when pasting YouTube links** on, it becomes a card. With the option off, a linked image keeps both the image and destination, and a video address pasted alone becomes a text link.
+
+## Markdown files in cards
+
+When you [edit a Markdown file](manual.md#edit-a-markdown-file), the text stays in the file. The note stores a reference. Saving a library copy updates only the edited card’s address. For a linked file, the address stays the same. **Convert to note** creates an independent document from the current text.
+
+The card and **Visual** mode in the **Edit** window preserve front matter and the syntax of untouched blocks. Content the editor cannot safely represent appears as source text. For simple edits, the editor tries to replace just the changed text and preserve the surrounding markup. For example, checking a task can change just `[ ]` to `[x]` while leaving the other list items intact.
+
+When you move list items with **Alt+↑** or **Alt+↓** in the visual editor, numbers stay in their original positions. For example, a list written with `3)`, `4)` and `5)` keeps those numbers in that order. Formatting and nested items move with the text. Inside a code block, lines stay within the fences.
+
+For larger edits, the editor may standardize spacing and delimiters or use HTML for a highlight or an empty paragraph. Before saving, it reads back the generated Markdown and checks that its structure matches the edit. If conversion fails, undo the change. For precise control over syntax, open **Edit** and change the text in **Source** or **Side by side**.
 
 ## PDF citations
 

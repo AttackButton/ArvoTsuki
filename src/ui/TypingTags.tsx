@@ -93,9 +93,11 @@ export function TypingTags({ editor, tags, pageId, prefs, ensure, notify }: Prop
       }
     }
     const beforeInput = (e: InputEvent) => {
+      if (e.target !== dom) return
       input = e.inputType === 'insertText' || e.inputType === 'insertCompositionText' || e.inputType.startsWith('delete')
     }
     const key = (e: KeyboardEvent) => {
+      if (e.target !== dom) return
       input = false
       if (e.isComposing || editor.view.composing || e.ctrlKey || e.altKey || e.metaKey || !editor.isEditable) return
       input = e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete'
@@ -117,7 +119,7 @@ export function TypingTags({ editor, tags, pageId, prefs, ensure, notify }: Prop
       stop()
       choose(q, chosen)
     }
-    const compose = () => requestAnimationFrame(refresh)
+    const compose = (e: CompositionEvent) => { if (e.target === dom) requestAnimationFrame(refresh) }
     const outside = (e: Event) => {
       if (latest.current.query && e.target !== dom && !panel.current?.contains(e.target as Node)) dismiss()
     }

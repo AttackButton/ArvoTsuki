@@ -8,6 +8,8 @@ ArvoTsuki is free software. You may redistribute it and modify it under the term
 
 This covers the original application, its interface text and translations, tests, build scripts, examples, and code snippets in the guides. It also covers the project’s own interface drawings and the Folio Bullets font. Its editable source is `scripts/build-bullets.py`.
 
+The pending link icon (`src/editor/pending-link.svg`) was generated with ChatGPT and enlarged by 32% for the editor.
+
 The program comes without warranty, including any implied warranty of merchantability or fitness for a particular purpose, to the extent permitted by law.
 
 When sharing a modified version, keep the notices, identify your changes and their dates, and follow the license. For binary downloads, make the complete corresponding source available as described in section 6, including the scripts needed to build and install that version. If your modified version supports remote interaction over a network, section 13 requires a prominent offer of its corresponding source to those users, free of charge.

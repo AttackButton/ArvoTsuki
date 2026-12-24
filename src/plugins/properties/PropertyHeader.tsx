@@ -30,6 +30,7 @@ export interface HeaderProps {
   selectors: boolean
   toggleSelectors(): void
   open(field: PropertyField, direct?: boolean): void
+  editLinkedMarkdown?(src: string, name: string): void
   values: HeaderValue[]
   editor: Editor
   hidden?: boolean
@@ -43,7 +44,7 @@ export interface HeaderProps {
 }
 
 export function PropertyHeader({ handle, state, values, pageId, hidden, visible, actions, editor, builtin, update, notify, search,
-  api, items, selectors, toggleSelectors, open: openReader, readOnly = false }: HeaderProps) {
+  api, items, selectors, toggleSelectors, open: openReader, editLinkedMarkdown, readOnly = false }: HeaderProps) {
   const [mode, setMode] = useState<DialogMode>()
   const [menu, setMenu] = useState<{ key?: string; at: Anchor; trigger?: HTMLElement }>()
   const [picker, setPicker] = useState<string>()
@@ -89,6 +90,8 @@ export function PropertyHeader({ handle, state, values, pageId, hidden, visible,
     }
     if (isMaterial(field.kind) && (field.value || !readOnly)) {
       return <MaterialValue field={field} api={api} items={items} selectors={!readOnly && selectors}
+        editLinkedMarkdown={!readOnly ? editLinkedMarkdown : undefined}
+        showInFolder={() => void api.showInFolder(field.value).catch(notify)}
         setDisplay={display => setDisplay(field, display)} open={() => field.value ? open(field) : setMode(index)} />
     }
     const value = propertyDisplay(field) || <em>{t('Sem valor')}</em>

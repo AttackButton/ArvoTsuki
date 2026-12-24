@@ -55,14 +55,14 @@ A rolagem horizontal de um ramo profundo é um recurso da tela. Ela não altera 
 | Cor de marca-texto | `<mark style="background-color:#ffe082">texto</mark>` |
 | Fonte, tamanho e cor | `<span style="font-family:Georgia;font-size:18pt;color:#664422">texto</span>` |
 | Recuo e alinhamento | `<p data-indent="2" style="text-align:center">texto</p>` e atributos equivalentes para títulos |
-| Trecho recolhível | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Tema</p>` e os parágrafos consecutivos com o mesmo UUID, mesmo sem recuo |
+| Grupo de parágrafos de uma versão anterior | `<p data-fold-group="0edba6a3-d4bf-499e-8791-000000000009">Tema</p>`. Parágrafos consecutivos podem usar o mesmo UUID. |
 | Recuo de um item sem irmão anterior | `<li data-item-indent="1"><p>Texto</p></li>` dentro de uma lista HTML controlada |
 | Recuo apenas da linha de um item com descendentes | `<li data-line-indent="1"><p>Tema</p><ul><li><p>Detalhe</p></li></ul></li>` dentro de uma lista HTML controlada |
 | Parágrafo vazio explícito | `<p></p>` |
 
-Ao recolher o trecho, o primeiro parágrafo continua visível. O arquivo conserva o texto e a formatação de todos os parágrafos do grupo. A biblioteca guarda quais trechos estão fechados. Outros leitores podem exibir o texto completo mesmo sem interpretar `data-fold-group`.
+O ArvoTsuki continua lendo e gravando o atributo `data-fold-group` válido nos parágrafos. O grupo fica visível por inteiro, exceto quando faz parte de uma [seção recolhida pelo título](manual.pt-BR.md#títulos-e-listas).
 
-Para títulos, a biblioteca registra a posição do título recolhido por revisão da nota e, quando necessário, onde termina o conteúdo oculto. Assim, escrever no espaço entre seções fechadas mantém o novo texto visível ao reabrir a nota. O Markdown conserva os parágrafos vazios explícitos e todo o texto na ordem de leitura.
+A biblioteca registra a posição de cada título recolhido por revisão da nota e, quando necessário, onde termina o conteúdo oculto. Assim, escrever no espaço entre seções fechadas mantém o novo texto visível ao reabrir a nota. O Markdown conserva os parágrafos vazios explícitos e todo o texto na ordem de leitura.
 
 Os valores de fonte e de tamanho seguem as opções da barra do editor. As cores de texto aceitam RGB hexadecimal. O marca-texto aceita as dez cores da barra e os sete tons suaves de OCR da [lista de cores permitidas](../src/shared/highlights.ts). A extração de imagens usa o mesmo elemento `mark` para parágrafos e textos de células. O comando **Remover marca-texto** preserva o fundo da célula e as demais formatações. O alinhamento pode ser `left`, `center`, `right` ou `justify`. O atributo `data-indent` guarda um número inteiro de incrementos visuais. Outros leitores de Markdown precisam de suporte próprio para exibir esse recuo.
 
@@ -164,9 +164,11 @@ Ao [recuperar um link](storage.pt-BR.md#recuperação-de-links-e-renomeação) e
 
 Uma conversa copiada em HTML pode incluir links com nomes e imagens clicáveis. O ArvoTsuki mantém o destino de cada link e guarda a imagem como anexo local quando a área de transferência inclui seus dados ou um endereço de imagem acessível. Ao colar a resposta em Markdown, tanto `[Manual](https://exemplo.org/guia)` quanto uma referência como `[Manual][1]` com a definição correspondente conservam o rótulo e o endereço.
 
-As imagens fornecidas como arquivos ficam na pasta `assets`. Ao colar, arrastar ou selecionar vários arquivos em **Inserir imagem**, a nota conserva a ordem das imagens. GIF e WebP mantêm os bytes originais e funcionam offline. Para transportar os anexos junto com o Markdown, conserve a pasta `assets` ao lado de `pages`.
+As imagens copiadas para a biblioteca ficam na pasta `assets`. Ao colar, arrastar ou selecionar vários arquivos em **Inserir imagem**, a nota conserva a ordem das imagens. GIF e WebP mantêm os bytes originais e funcionam offline. Para transportar os anexos junto com o Markdown, conserve a pasta `assets` ao lado de `pages`.
 
 Para inserir imagens, áudio e vídeo juntos, clique com o botão direito no ponto desejado da nota e escolha **Inserir arquivos…**. Todos os formatos começam marcados. Desmarque os que quiser ocultar e clique em **Escolher arquivos…** para selecionar um ou vários arquivos. O filtro JPEG inclui as extensões `.jpg` e `.jpeg`. A lista também inclui as extensões cadastradas nas preferências. Para incluir um formato novo, use **Outros arquivos…**. Pelo teclado, use **Shift+F10** no ponto de inserção.
+
+Em [**Inserir arquivos…**](manual.pt-BR.md#inserir-arquivos-na-nota), a cópia é o padrão. Se escolher **Vincular ao original**, o Markdown guarda o nome do arquivo e uma referência com identificador e extensão. O caminho local fica no catálogo da biblioteca. O backup da biblioteca inclui apenas o vínculo.
 
 Para acrescentar vídeo MP4, MKV ou WebM e áudio MP3 ou M4A, cole os arquivos, arraste-os para a nota ou use **Mais formatação → Inserir áudio ou vídeo…**. A nota guarda o nome e o caminho relativo da cópia local. Colar um endereço direto com uma dessas extensões conserva a URL, incluindo os parâmetros de consulta. Cada item tem seu próprio cartão. Em **Ferramentas → Preferências → Arquivos de áudio e vídeo**, você pode escolher a reprodução ao clicar, a reprodução automática ou a exibição como arquivo ou link.
 
@@ -209,6 +211,16 @@ Os [controles de velocidade e precisão](manual.pt-BR.md#velocidade-e-quadros) s
 Os **Marcadores desta mídia** ficam no banco de dados da biblioteca e acompanham o backup. Adicionar, editar ou excluir um marcador preserva o Markdown da nota. O ArvoTsuki agrupa os marcadores pelo vídeo do YouTube, pelo episódio do Spotify, pelo arquivo da biblioteca ou pelo endereço do arquivo direto sem o fragmento de tempo. Dois cartões do mesmo vídeo podem começar em momentos diferentes e compartilhar a lista. Exportar apenas o Markdown leva o início do cartão, sem a lista de marcadores.
 
 Uma miniatura em linha própria pode identificar o vídeo pelo link que envolve a imagem ou pelo ID presente no endereço oficial da miniatura, como `https://i.ytimg.com/vi/ID_DO_VIDEO/hqdefault.jpg`. Com **Mostrar miniatura ao colar links do YouTube** ativada, ela entra como cartão. Com a opção desativada, uma imagem fornecida com hiperlink conserva a imagem e o destino. Um endereço de vídeo fornecido sozinho entra como link de texto.
+
+## Arquivos Markdown em cartões
+
+Ao [editar um arquivo Markdown](manual.pt-BR.md#editar-um-arquivo-markdown), o texto continua no arquivo. A nota guarda a referência. Salvar uma cópia da biblioteca atualiza só o endereço do cartão editado. Para um arquivo vinculado, o endereço permanece o mesmo. **Transformar em nota** cria um documento independente com o texto atual.
+
+O cartão e o modo **Visual** da janela **Editar** conservam os metadados iniciais e a sintaxe dos blocos intactos. Trechos que o editor não consegue representar com segurança aparecem como código. Em mudanças simples, o editor tenta substituir só o texto alterado, preservando a marcação ao redor. Por exemplo, ao marcar uma tarefa, pode trocar apenas `[ ]` por `[x]` sem reescrever os demais itens da lista.
+
+Ao mover itens com **Alt+↑** ou **Alt+↓** no editor visual, a numeração permanece em cada posição. Por exemplo, uma lista escrita com `3)`, `4)` e `5)` mantém esses números nessa ordem. As marcações e os subitens acompanham o texto. Dentro de um bloco de código, o movimento fica entre os delimitadores.
+
+Em alterações mais amplas, o editor pode padronizar espaços e delimitadores ou usar HTML para um destaque ou parágrafo vazio. Antes de salvar, ele lê o Markdown gerado e verifica se a estrutura corresponde à edição. Se a conversão falhar, desfaça a alteração. Para controlar a sintaxe exata, abra **Editar** e altere o texto em **Código-fonte** ou **Lado a lado**.
 
 ## Citações de PDF
 

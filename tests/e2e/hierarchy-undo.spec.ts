@@ -17,6 +17,7 @@ async function historyKey(page: Page, key: 'Control+z' | 'Control+y' | 'Control+
 test('excluir a nota aberta mantém o foco na árvore e permite desfazer e refazer sem perder a última edição', async ({ page }) => {
   const name = 'Artigo 5º'
   const row = treeRow(page, name)
+  const trash = page.getByRole('button', { name: /^Lixeira · / })
   const id = (await row.getAttribute('data-id'))!
   await openTreeNoteInNewTab(page, 'ArcoVerde')
   await page.getByRole('tab', { name, exact: true }).click()
@@ -24,15 +25,19 @@ test('excluir a nota aberta mantém o foco na árvore e permite desfazer e refaz
   await page.keyboard.insertText(' Última revisão.')
   await trashViaContextMenu(page, name)
   await expect(row).toHaveCount(0)
+  await expect(trash).toHaveAccessibleName('Lixeira · 1 item')
   // Moving the pointer to the replacement note does not hand it the shortcut.
   await expect(editor(page)).toContainText('Ideias para')
   await editor(page).hover()
   for (const redo of ['Control+y', 'Control+Shift+z'] as const) {
     await historyKey(page, 'Control+z')
     await expect(row).toHaveAttribute('data-id', id)
+    await expect(trash).toHaveAccessibleName('Lixeira · 0 itens')
     expect(await page.evaluate(async id => (await window.desktop.readPage(id)).markdown, id)).toContain('Última revisão.')
     await historyKey(page, redo)
     await expect(row).toHaveCount(0)
+    await expect(trash).toHaveAccessibleName('Lixeira · 1 item')
+    await expect(trash.locator('.library-trash-count')).toHaveText('1')
     expect(await page.evaluate(async () => (await window.desktop.listTrash()).map(item => item.id))).toEqual([id])
   }
 })

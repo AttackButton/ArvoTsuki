@@ -27,7 +27,7 @@ type ClipboardProps = {
   close: () => void; notify: (error: unknown) => void
 }
 
-export function NotePasteActions({ api, view, at, close, notify, options }: ClipboardProps & {
+function NotePasteActions({ api, view, at, close, notify, options }: ClipboardProps & {
   options?: (preview: PastePreview) => void
 }) {
   const [canPaste, setCanPaste] = useState(false)
@@ -66,20 +66,18 @@ export function NotePasteActions({ api, view, at, close, notify, options }: Clip
   return <>
     <MenuItem label={t('Colar')} shortcut={shortcutLabel('paste', view && editorBindings(view.state)) || undefined}
       icon={<ClipboardPaste />} disabled={disabled} onClick={() => paste()} />
-    {options && <>
-      <button type="button" className="menu-item" aria-haspopup="true"
-        disabled={disabled || !!view?.state.selection.$from.parent.type.spec.code || view?.state.selection instanceof CellSelection}
-        onKeyDown={event => { if (event.key === 'ArrowRight') { event.preventDefault(); paste(true) } }}
-        onClick={() => paste(true)}>
-        <ClipboardPenLine aria-hidden="true" />{t('Opções de colagem')}<ChevronRight aria-hidden="true" className="favorite-menu-arrow" />
-      </button>
-      <hr />
-    </>}
+    {options && <button type="button" className="menu-item" aria-haspopup="true"
+      disabled={disabled || !!view?.state.selection.$from.parent.type.spec.code || view?.state.selection instanceof CellSelection}
+      onKeyDown={event => { if (event.key === 'ArrowRight') { event.preventDefault(); paste(true) } }}
+      onClick={() => paste(true)}>
+      <ClipboardPenLine aria-hidden="true" />{t('Opções de colagem')}<ChevronRight aria-hidden="true" className="favorite-menu-arrow" />
+    </button>}
   </>
 }
 
-export function NoteClipboardActions({ api, view, at, copyTarget, copyTable, editMenu, close, notify }: ClipboardProps & {
+export function NoteClipboardActions({ api, view, at, copyTarget, copyTable, editMenu, pasteOptions, close, notify }: ClipboardProps & {
   copyTarget?: RefObject<SelectionBookmark | null>; copyTable?: () => void; editMenu?: boolean
+  pasteOptions?: (preview: PastePreview) => void
 }) {
   function copySelection() {
     return view && (copyTarget?.current?.resolve(view.state.doc) ?? view.state.selection)
@@ -88,7 +86,7 @@ export function NoteClipboardActions({ api, view, at, copyTarget, copyTable, edi
   const cell = selection && cellCopyTarget(selection)
   const cells = selection instanceof CellSelection
   const object = cells && view && tablePick.getState(view.state)?.axis === 'table'
-  const ref = view && (cells || cell) && tableReference(view.state)
+  const ref = selection && (cells || cell) && tableReference({ selection })
   const area = view && ref ? tableArea(view.state, ref) : undefined
   const empty = area && emptyCellArea(area)
   const copyLabel = !copyTable ? t('Copiar') : cell ? t('Copiar conteúdo da célula') :
@@ -122,8 +120,11 @@ export function NoteClipboardActions({ api, view, at, copyTarget, copyTable, edi
   }
   const indentAction = alternative && <MenuItem label={alternative.label}
     icon={alternative.choice.include ? <IndentIncrease /> : <IndentDecrease />} onClick={() => copy('indent')} />
+  const paste = (pasteOptions || (editMenu && view?.editable !== false)) &&
+    <NotePasteActions api={api} view={view} at={at} close={close} notify={notify} options={pasteOptions} />
+  // Cell menus and Edit keep their specialized copy commands together.
+  const pasteAfterCopy = pasteOptions && !copyTable
   return <>
-    {!editMenu && !copyTable && <hr />}
     {editMenu && view?.editable !== false && <MenuItem label={t('Recortar')} shortcut={shortcutLabel('cut', view && editorBindings(view.state)) || undefined} icon={<Scissors />} disabled={!view || !canCutNoteSelection(view)}
       onClick={() => {
         if (view && !cutNoteSelection(view)) notify(Error(t('Não foi possível recortar a seleção.')))
@@ -133,14 +134,15 @@ export function NoteClipboardActions({ api, view, at, copyTarget, copyTable, edi
       title={area && (!object || copyTable) ? t('Manter formatação, recuos e marcadores, sem a grade.') : undefined}
       icon={<Copy />} disabled={!view || (object && !copyTable ? false : empty)}
       onClick={() => copy(object && copyTable ? 'content' : 'default')} />
+    {pasteAfterCopy && paste}
     {area && <MenuItem label={t('Copiar conteúdo sem marcadores')} icon={<TextAlignStart />} disabled={empty}
       title={t('Manter os recuos e retirar marcadores, números e caixas de tarefa.')} onClick={() => copy('unmarked')} />}
     {cells && !object && <MenuItem label={t('Copiar seleção como tabela')} icon={<Table2 />} onClick={() => copy('grid')} />}
     {copyTable && <MenuItem label={t('Copiar tabela inteira')} shortcut={object ? shortcut : undefined}
       icon={<Table2 />} onClick={() => { close(); copyTable() }} />}
     {indentAction}
+    {!pasteAfterCopy && paste}
     {editMenu && <>
-      {view?.editable !== false && <NotePasteActions api={api} view={view} at={at} close={close} notify={notify} />}
       <MenuItem label={t('Selecionar tudo')} shortcut={shortcutLabel('selectAll', view && editorBindings(view.state)) || undefined} icon={<SquareDashed />} disabled={!view}
         onClick={() => {
           if (view) {

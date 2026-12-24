@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './electronFixture'
 import { treeRow } from './tree'
+import { openSourceAction, returnToSource } from './navigation'
 
 const content = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const targetName = 'Medidas <A> & B'
@@ -60,7 +61,7 @@ test('o link copiado da árvore segue a nota renomeada e movida e volta ao trech
   await expect(editor).toHaveText('Medidas do destino original')
   await expect(page.getByRole('tab', { name: 'Medidas revisadas' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tab')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(link).toBeInViewport()
   await expect.poll(() => area.evaluate(el => el.scrollTop)).toBeCloseTo(top, 0)
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.closest('p')?.textContent))
@@ -104,7 +105,7 @@ test('copiar de uma aba inativa, colar como texto e abrir por teclado depois de 
   await expect(editor).toHaveText('Medidas do destino original')
 })
 
-test('Voltar percorre na ordem inversa os links seguidos entre três notas', async ({ page }) => {
+test('Voltar ao trecho de origem percorre na ordem inversa os links seguidos entre três notas', async ({ page }) => {
   await page.evaluate(async () => {
     const api = window.desktop
     const first = (await api.preferences()).lastPageId!
@@ -117,13 +118,14 @@ test('Voltar percorre na ordem inversa os links seguidos entre três notas', asy
   const editor = content(page)
   const firstLink = editor.getByRole('link', { name: 'medidas' })
   const nextLink = editor.getByRole('link', { name: 'resultados' })
-  const back = page.getByRole('button', { name: 'Voltar à nota de origem', exact: true })
   await firstLink.click()
   await nextLink.click()
   await expect(editor).toHaveText('Resultado final')
-  await back.click()
+  const origin = await openSourceAction(page)
+  await expect(origin).toContainText('Medidas')
+  await origin.press('Enter')
   await expect(nextLink).toBeVisible()
-  await back.click()
+  await returnToSource(page)
   await expect(firstLink).toBeVisible()
 })
 

@@ -61,3 +61,6 @@
 .project-card .media-file-actions button:hover { background: var(--accent-soft) }
 .project-card [role=status] { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere }
 .project-card [role=status]:empty { display: none }
+.document-file.project-card:has(.document-preview) { width: min(100%, 44rem); flex-wrap: wrap }
+.document-file.project-card:has(.document-preview:not([hidden])) { width: 100% }
+.project-card > .document-preview, .project-card > .media-file-status { flex: 1 0 100%; min-width: 0 }

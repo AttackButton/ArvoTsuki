@@ -1,4 +1,5 @@
 import { getLanguage, t } from '../src/i18n'
+import { convertMarkdown } from './import-markdown'
 import { createHash, randomUUID } from 'node:crypto'
 import { updateAttachment } from './attachment-documents'
 import { readHeaders, updateHeaders } from './header-store'
@@ -38,7 +39,7 @@ import { pageStamps, planRestore, TrashSession, type ArchivedGroup, type Restora
 import { childrenByParent, normalizeName, selectionRoots, siblingStepOrders, validateMove, validateMoveMany, validateSelection } from '../src/shared/tree'
 import { examples } from './example'
 import { baseLanguage, type Language } from '../src/i18n/languages'
-import { defaults, isId, validatePrefs, type WindowBounds } from './preferences'
+import { defaults, isId, removeLegacyListFoldControl, validatePrefs, type WindowBounds } from './preferences'
 import { serializeSettings, settingsFileName } from './settings-file'
 import { projectAssociations } from '../src/shared/file-associations'
 import { withPageDate, withoutPageDate } from './page-date-header'
@@ -104,7 +105,7 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 // Previously released versions reject unknown keys in preferences.json and
 // library-icons.json. Keep each file readable by the version that created it.
-const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
+const sidecars = ['library-icons', 'current-page-icon', 'scrollbars', 'media-paste', 'youtube-title-lookup', 'image-playback', 'selected-image-info', 'media-playback', 'media-controls', 'playback-continuity', 'video-thumbnails', 'external-media', 'document-previews', 'markdown-editing', 'pdf-reader', 'pdf-selection-links', 'project-files', 'file-associations', 'embed-preferences', 'table-colors', 'table-editing', 'media-editing', 'single-media-removal', 'text-colors', 'library-notices', 'backup-reminders', 'task-appearance', 'task-shape', 'task-markers', 'links', 'conversation-import', 'image-ocr', 'ocr-options', 'ocr-review', 'ocr-layout', 'ocr-lines', 'search-preferences', 'heading-folds', 'fold-controls', 'recent-items', 'favorites', 'footnotes', 'tab-session', 'tab-count', 'split-preferences', 'selection-indicator', 'move-handles', 'link-preferences', 'link-aliases', 'link-count-mode', 'web-url-linking', 'external-link-confirmation', 'markdown-spaces', 'leading-spaces', 'list-numbering', 'list-format', 'numeric-marker-dialog', 'list-levels', 'plugin-settings', 'calendar-dates', 'link-note-folder', 'pending-link-confirmation', 'link-rename-review', 'tag-preferences', 'tag-style', 'read-only-pages', 'night-mode', 'night-scope', 'version-history', 'page-layout', 'language', 'youtube-starts'] as const
 function preferenceFiles(prefs: Preferences) {
   const {
     language, plugins, calendarDates, showTagCounts, showPageTags, typedTags, tagStyle, treeIconStyle, treeIconColors, showCurrentPageIcon, pasteYoutubeCards, showActionNotices,
@@ -115,7 +116,8 @@ function preferenceFiles(prefs: Preferences) {
     rememberMediaSpeed, mediaFrameKeys, mediaFrameWheel,
     tableColorPalette, confirmTableDeletion, showTableExpandButtons, confirmMediaDeletion, confirmSingleMediaDeletion, recentTextColors,
     previewPdf, previewMarkdown, previewText, previewAseprite, projectImport, fileAssociations, storageIndicators, showHeadingFoldControls, readOnlyPageIds,
-    showListFoldControls, foldControlsOnHover,
+    markdownAutoEdit, markdownAutoSaveLinked,
+    foldControlsOnHover,
     pdfColors, pdfConfirmDelete, pdfResume, pdfExpand, pdfSelectionLinks,
     nightMode, nightPreserveImages, nightMonochrome, nightScope,
     versionHistoryEnabled, versionIntervalMinutes, versionRetentionDays, versionStorageMB,
@@ -127,7 +129,7 @@ function preferenceFiles(prefs: Preferences) {
     recentItemIds, showRecentItemPaths, favorites, restoreTabsOnStartup, showTabCount, tabCountMode, showSelectionIndicator, showMoveHandles,
     splitColors, splitGlyphs, splitFirstColor,
     linkSuggestionsExplicit, linkSuggestionsProse, showLinkCounts, linkCountMode, linkColors, linkTargetAliases, confirmExternalLinks,
-    linkNoteFolder, reviewLinksOnRename, autoLinkWebUrls, pendingNoteLinks: _reservations,
+    linkNoteFolder, confirmPendingNoteCreation, reviewLinksOnRename, autoLinkWebUrls, pendingNoteLinks: _reservations,
     taskCheckboxPosition, taskCheckboxShape, taskMarkerReplacement, openLinksOnClick, enableConversationImport, downloadConversationImages,
     enableImageOCR, enablePdfOCR, autoImageOCR, ocrLanguages, highlightOcrTitles, highlightOcrParagraphs, ocrTableHighlight,
     ocrReadingOrder, ocrCompactTable, ocrBulletPerParagraph, ocrBlankLine, ocrListMode, ocrPreserveLines, ...general
@@ -160,6 +162,7 @@ function preferenceFiles(prefs: Preferences) {
     'video-thumbnails': { showLocalVideoThumbnails, showWebVideoThumbnails },
     'external-media': { showOpenMediaInDefaultApp },
     'document-previews': { previewPdf, previewMarkdown, previewText },
+    'markdown-editing': { markdownAutoEdit, markdownAutoSaveLinked },
     'pdf-reader': { pdfColors, pdfConfirmDelete, pdfResume, pdfExpand },
     'pdf-selection-links': { pdfSelectionLinks },
     'project-files': { previewAseprite, projectImport },
@@ -182,6 +185,7 @@ function preferenceFiles(prefs: Preferences) {
     'external-link-confirmation': { confirmExternalLinks },
     'link-aliases': { linkTargetAliases },
     'link-note-folder': { linkNoteFolder },
+    'pending-link-confirmation': { confirmPendingNoteCreation },
     'link-rename-review': { reviewLinksOnRename },
     'conversation-import': { enableConversationImport, downloadConversationImages },
     'image-ocr': { enableImageOCR },
@@ -191,7 +195,7 @@ function preferenceFiles(prefs: Preferences) {
     'ocr-layout': { ocrReadingOrder, ocrCompactTable, ocrBulletPerParagraph, ocrBlankLine, ocrListMode },
     'search-preferences': { searchScope },
     'heading-folds': { showHeadingFoldControls },
-    'fold-controls': { showListFoldControls, foldControlsOnHover },
+    'fold-controls': { foldControlsOnHover },
     'read-only-pages': { readOnlyPageIds },
     'night-mode': { nightMode, nightPreserveImages, nightMonochrome, nightScope },
     'night-scope': { nightScope: nightScope === 'pdf' ? nightScope : undefined },
@@ -229,6 +233,19 @@ const settingNames = new Set([...sidecars, 'preferences', 'window'].map(name => 
 export const isSettingFile = (name: string) => settingNames.has(name)
 const captureMarker = '.notarium-capture'
 const activeCaptures = new Set<string>()
+
+// An immutable attachment can temporarily have one extra hard link for each
+// running backup. No other aliases are expected while editing a Markdown copy.
+export async function onlyBackupLinks(name: string, entry: BigIntStats) {
+  let links = 1n
+  for (const staging of activeCaptures) {
+    const pinned = await lstat(join(staging, 'library', 'assets', name), { bigint: true }).catch(error => {
+      if (!missing(error)) throw error
+    })
+    if (pinned?.isFile() && pinned.dev === entry.dev && pinned.ino === entry.ino) links++
+  }
+  return entry.nlink === links
+}
 
 async function cleanInterruptedCaptures(root: string) {
   for (const entry of await readdir(root, { withFileTypes: true })) {
@@ -499,6 +516,7 @@ export class Library {
         delete typing.renumberPreviousItems
       const hadRecentFilter = 'recentItemFilter' in saved
       if (hadRecentFilter) delete saved.recentItemFilter
+      const hadListFolds = removeLegacyListFoldControl(saved)
       const mode = legacyTaskMarkerMode(saved)
       if (mode && saved.taskMarkerReplacement === undefined) saved.taskMarkerReplacement = mode
       readNightScope(saved)
@@ -515,7 +533,7 @@ export class Library {
           (key !== 'pageAlignment' || saved.pageAlignment === 'right') &&
           (key !== 'pageDateFormat' || extendedDate(saved.pageDateFormat!)))) sidecarsToWrite.add(name)
       }
-      rewriteGeneral = hadRecentFilter || sidecarsToWrite.size > 0
+      rewriteGeneral = hadRecentFilter || hadListFolds || sidecarsToWrite.size > 0
       this.prefs = { ...this.prefs, ...saved }
       this.prefs.markdownTyping = { ...defaults.markdownTyping, ...saved.markdownTyping }
       if (typing?.orderedList !== undefined) {
@@ -528,12 +546,13 @@ export class Library {
         const saved = JSON.parse(data) as Partial<Preferences>
         const hadRecentFilter = name === 'recent-items' && 'recentItemFilter' in saved
         if (hadRecentFilter) delete saved.recentItemFilter
+        const hadListFolds = name === 'fold-controls' && removeLegacyListFoldControl(saved)
         const legacyMode = name === 'task-appearance' ? legacyTaskMarkerMode(saved) : undefined
         if (name === 'night-mode') readNightScope(saved)
         validatePrefs(saved)
         if (Object.keys(saved).some(key => !Object.hasOwn(groups[name], key))) throw Error(t('Preferência inválida.'))
         if (saved.fileAssociations !== undefined) hasFileAssociations = true
-        if (hadRecentFilter) sidecarsToWrite.add(name)
+        if (hadRecentFilter || hadListFolds) sidecarsToWrite.add(name)
         // A previous build may have since turned PDF processing off.
         if (name === 'night-scope' && saved.nightScope === 'pdf' && this.prefs.nightScope === 'notes') {
           sidecarsToWrite.add(name)
@@ -1210,6 +1229,19 @@ export class Library {
       { reservedId: this.reservedNoteId(name) }))
   }
 
+  createMarkdownNote(sourceId: string, name: string, text: string) {
+    return this.run(() => {
+      const source = this.snapshot().find(item => item.id === sourceId && item.kind === 'page')
+      if (!source) throw Error(t('A nota de origem não está disponível.'))
+      if (typeof text !== 'string' || text.includes('\0') || text.length > 2 * 1024 * 1024)
+        throw Error(t('Conteúdo inicial inválido.'))
+      // Only the Markdown was selected. Never infer permission to read its
+      // neighbors or interpret private references as existing library files.
+      const { markdown } = convertMarkdown(text, () => undefined, () => {})
+      return this.createItem('page', source.parentId, name, markdown, { after: source.position })
+    })
+  }
+
   create(kind: TreeItem['kind'], parentId: string | null, name: string, initialMarkdown = '') {
     return this.run(() => {
       const reservedId = kind === 'page' ? this.reservedNoteId(name) : undefined
@@ -1449,8 +1481,13 @@ export class Library {
     return this.run(() => this.removeBatch(ids, useTrash))
   }
 
+  private trashSnapshot() {
+    const row = this.db.prepare('SELECT COUNT(*) AS total FROM trash_items').get()!
+    return this.trashSession.history(this.prefs.useTrash, Number(row.total))
+  }
+
   trashHistory() {
-    return this.run(() => this.trashSession.history(this.prefs.useTrash))
+    return this.run(() => this.trashSnapshot())
   }
 
   undoTrash(token: string): Promise<TrashHistoryResult> {
@@ -1458,7 +1495,7 @@ export class Library {
       const { batch, entries } = this.trashSession.undo(token, id => this.archivedEntry(id))
       const { usedRecovery } = await this.restoreBatch(entries, undefined, batch)
       return { ...batch, ids: [...batch.ids], recovered: usedRecovery, pendingFiles: 0,
-        history: this.trashSession.history(this.prefs.useTrash) }
+        history: this.trashSnapshot() }
     })
   }
 
@@ -1467,7 +1504,7 @@ export class Library {
       if (!this.prefs.useTrash) throw Error(t('Não é possível refazer uma exclusão com a Lixeira desativada.'))
       const redo = await this.trashSession.redo(token, pageStamps(this.db, id => this.pagePath(id)))
       const pendingFiles = await this.removeBatch(redo.batch.ids, true, redo)
-      const history = this.trashSession.history(true)
+      const history = this.trashSnapshot()
       return { ...history.undo!, recovered: false, pendingFiles, history }
     })
   }
@@ -2198,8 +2235,8 @@ export class Library {
       const legacyTab = this.hasSavedLastPage && lastPageId ? [lastPageId] : []
       const pageIds = this.activePageIds(openPageIds ?? legacyTab)
       const activePageId = lastPageId && pageIds.includes(lastPageId) ? lastPageId : pageIds[0] ?? null
-      if (!restoreTabsOnStartup && (openPageIds?.length !== 0 || lastPageId !== null)) {
-        const prefs = { ...this.prefs, openPageIds: [], lastPageId: null }
+      if (!restoreTabsOnStartup && (openPageIds?.length !== 0 || lastPageId !== null || this.prefs.previousPageId !== null)) {
+        const prefs = { ...this.prefs, openPageIds: [], lastPageId: null, previousPageId: null }
         await this.writeSettings('preferences', preferenceFiles(prefs).preferences)
         this.commitSettingBackups()
         this.prefs = prefs

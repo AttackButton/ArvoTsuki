@@ -4,6 +4,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import identity from '../../config/identity.json' with { type: 'json' }
 import { closeTestApp, expect, launch, test } from './electronFixture'
 import { treeRow } from './tree'
+import { returnToSource } from './navigation'
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const protocols = [
@@ -39,7 +40,7 @@ test('Ctrl+K preserva os três protocolos da mesma nota e cada retorno à origem
       await expect(link).toHaveAttribute('href', href)
       await link.click({ modifiers: ['Control'] })
       await expect(area).toHaveText('Conteúdo do destino')
-      await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+      await returnToSource(page)
       await expect(link).toBeInViewport()
       await expect.poll(() => page.evaluate(() =>
         getSelection()?.anchorNode?.parentElement?.closest('p')?.textContent)).toBe(label)

@@ -49,14 +49,14 @@
     anchor-scope: --fold-line;
     anchor-name: --fold-line;
   }
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle) {
+  .tiptap .heading-fold-toggle {
     /* Keep room to drag the page border even at the zoom limits. */
     --fold-gutter: calc(12px / var(--page-zoom, 1));
     position: fixed;
     position-visibility: anchors-visible;
-    position-anchor: --fold-line;
+    position-anchor: --fold-column;
     z-index: 1;
-    inset-block-start: anchor(top);
+    inset-block-start: anchor(--fold-line top);
     inset-inline-start: calc(anchor(left) - var(--fold-gutter));
     inline-size: var(--fold-gutter);
     block-size: 1lh;
@@ -71,71 +71,50 @@
     cursor: pointer;
     user-select: none;
   }
-  .tiptap .paragraph-fold-section {
-    anchor-scope: --fold-line;
-    anchor-name: --fold-line;
-  }
   /* All headings share the pane's left column, regardless of the marker,
      nesting depth or horizontal scroll. Adjacent cells need separate columns. */
   .tiptap, .tiptap :is(td, th) {
     anchor-scope: --fold-column;
     anchor-name: --fold-column;
   }
-  .tiptap .heading-fold-toggle {
-    position-anchor: --fold-column;
-    inset-block-start: anchor(--fold-line top);
-  }
-  .tiptap p .paragraph-fold-toggle {
-    inset-inline-start: calc(anchor(left) + var(--folio-indent-step) * var(--folio-paragraph-indent, 0) - var(--fold-gutter));
-  }
-  /* Ordinary list branches keep their control beside the marker. */
-  .tiptap li:has(> .list-fold-toggle) {
-    anchor-name: --list-item;
-  }
-  .tiptap li > .list-fold-toggle {
-    position-anchor: --list-item;
-    inset-inline-start: calc(anchor(left) - var(--folio-marker-gutter) - var(--fold-gutter));
-    inset-block-start: calc(anchor(--marker-object center, calc(anchor(top) + var(--folio-head-line) / 2)) - .5lh);
-  }
   .tiptap :is(li[data-marker-heading], li[data-marker-heading] > label + div) > .heading-fold-section:first-child .heading-fold-toggle {
     inset-block-start: calc(anchor(--marker-object center, calc(anchor(--marker-head top) + .5lh)) - .5lh);
   }
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle)::before {
+  .tiptap .heading-fold-toggle::before {
     content: '';
     zoom: calc(1 / var(--page-zoom, 1));
     border-block: 4px solid transparent;
     border-inline-start: 6px solid currentColor;
   }
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle)[aria-expanded='true']::before {
+  .tiptap .heading-fold-toggle[aria-expanded='true']::before {
     transform: rotate(90deg);
   }
   /* Opacity keeps keyboard access and the hit area in the margin. A
      descendant row must not reveal every ancestor's control. */
   .tiptap[data-fold-on-hover='true'] {
     @media not ((hover: none) and (pointer: coarse)) {
-      & :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle)[aria-expanded='true'] {
+      & .heading-fold-toggle[aria-expanded='true'] {
         opacity: 0;
       }
     }
-    & :is(.heading-fold-section, .paragraph-fold-section):hover :is(.heading-fold-toggle, .paragraph-fold-toggle),
-    & li:hover:not(:has(> :not(:first-child, .list-fold-toggle, .list-task-checkbox, .task-marker-gap):hover)) > .list-fold-toggle,
+    & .heading-fold-section:hover .heading-fold-toggle,
     & li[data-marker-heading]:hover:not(:has(> :not(:first-child, .list-task-checkbox, .task-marker-gap):hover)) > .heading-fold-section:first-child .heading-fold-toggle,
-    & :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):is(:hover, :focus-visible) {
+    & .heading-fold-toggle:is(:hover, :focus-visible) {
       opacity: 1;
     }
   }
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):hover,
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):focus-visible {
+  .tiptap .heading-fold-toggle:hover,
+  .tiptap .heading-fold-toggle:focus-visible {
     color: var(--accent);
     background: var(--accent-soft);
   }
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle):focus-visible {
+  .tiptap .heading-fold-toggle:focus-visible {
     outline: calc(var(--fold-gutter) / 6) solid var(--accent);
     outline-offset: calc(var(--fold-gutter) / -6);
   }
 }
 @media print {
-  .tiptap :is(.heading-fold-toggle, .list-fold-toggle, .paragraph-fold-toggle) {
+  .tiptap .heading-fold-toggle {
     display: none;
   }
 }

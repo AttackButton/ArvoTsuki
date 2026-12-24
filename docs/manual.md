@@ -11,7 +11,7 @@ Each note is a Markdown file on your computer. Group notes in notebooks, search 
 | Topic | Jump to |
 | --- | --- |
 | Organizing | [Notes and notebooks](#use-your-library) · [Templates](#note-templates) · [Tags](#tags-in-notes) · [Calendar](#calendar) · [Sorting](#sort-notes-and-notebooks) |
-| Writing | [Format text](#select-and-format-text) · [Collapsible passages](#make-a-passage-collapsible) · [Headings and lists](#headings-and-lists) · [Tasks](#task-lists) · [Tables](#tables) · [Links and footnotes](#links-and-footnotes) · [Code](#code-blocks) |
+| Writing | [Format text](#select-and-format-text) · [Collapsed sections](#edit-and-move-collapsed-content) · [Headings and lists](#headings-and-lists) · [Tasks](#task-lists) · [Tables](#tables) · [Links and footnotes](#links-and-footnotes) · [Code](#code-blocks) |
 | Math | [Formulas](#math-formulas) · [Interactive graphs](#interactive-graphs) |
 | Files | [Attachments](#files-and-attachments) · [Images, audio, and video](#images-audio-and-video) · [Websites](#websites-and-documents) · [Aseprite and LDtk](#aseprite-and-ldtk-projects) |
 | Reading | [PDF reader](#pdf-reader) · [Citations](#cite-a-passage-and-return-to-it) · [Read-only mode](#read-only-mode) · [Night mode](#night-mode) |
@@ -149,9 +149,10 @@ The active tab matches the note’s background and has a colored line along its 
 
 Use **Back** (**Alt+Shift+↑**) and **Forward** (**Alt+Shift+↓**) to the left of the tabs to retrace your steps during this session. The history includes notes you visited in the same tab and notes whose tabs you’ve closed. Visiting a different note after going back clears the forward history.
 
-Click the small arrow for **Recently visited tabs**. The list starts with **Current** and the note **Back** would open, if any. The remaining notes appear once each, most recent first. Hover over a note for its full path, such as *Studies › Law › Constitutional law › Article 5*.
+Click the down arrow for **Recently visited tabs**. The list of notes starts with **Current** and the note **Back** would open, if any. The remaining notes appear once each, most recent first. Hover over a note for its full path, such as *Studies › Law › Constitutional law › Article 5*.
 
-- **Ctrl+Tab** switches between your last two notes, even if you read both in the same tab. A tab opened in the background counts only once you visit it.
+- Click the curved arrow **Switch to last visited note** or press **Ctrl+Tab** to switch between the last two notes you visited, even if you read both in the same tab. Hover over the arrow to see the destination and your assigned shortcut. After a restart, you can switch immediately if both notes reopen in the same library. If either is missing, the arrow stays disabled until you visit another note. A tab opened in the background counts only once you visit it.
+- **Return to source passage** takes you back to the link or PDF citation that brought you to the current note. When there’s a source passage to return to, the command appears in **Recently visited tabs** and in the [command palette](#command-palette) (**Ctrl+P**).
 - Outside a table, **Ctrl+Shift+T** reopens the last closed tab. Under **Tab menu → Recently closed tabs**, choose from the last 20 by library path, even after closing all tabs. If you closed a group that included the active tab, that one reopens first.
 - By default, ArvoTsuki restores tabs in their previous order and returns to the active note at startup. To start with no tabs, clear **Reopen tabs from the last session at startup** in **Tools → Preferences**.
 - With that setting off, use **Recent → Open notes from last session** to reopen notes still in your library without closing any current tabs. **Remember reading position** brings each note back to where you left off, even when you reopen it on its own.
@@ -255,7 +256,7 @@ New notes have independent content and fields. Links keep their destinations, an
 **Select a word, line or section**
 
 - Press **Ctrl+T** to select the current line. Press it again to include its subitems and continuation lines, or the whole section if it’s a heading. The next press selects the entire note, like **Ctrl+A**. The shortcut skips steps that would select the same text twice.
-- Use **Shift+arrow keys** or drag the mouse to select in either direction. When you cross a collapsed branch, the selection includes the entire branch and leaves it collapsed. To select specific lines inside it, expand it first.
+- Use **Shift+arrow keys** or drag the mouse to select in either direction. When you cross a collapsed section, the selection includes the entire section and leaves it collapsed. To select specific lines inside it, expand it first.
 - **Ctrl+↓** moves to the start of the next paragraph or top-level branch. **Ctrl+↑** returns to the start of the current one, or the previous one if you’re already there. Navigation skips blank lines, subitems, cells and collapsed content.
 - **Ctrl+Home** moves the caret to the start of the note and **Ctrl+End** to the end of the visible text. If the last section is collapsed, the caret stops at the end of its heading. If the note ends with a table, it moves to the end of the bottom-right cell. Inside a table, the first press goes to the edge of the table and the next to the edge of the note.
 - Double-click a word to select it. Triple-click to select the line’s text without the marker, task checkbox or indent. With text already selected, **Ctrl+click** toggles words and **Ctrl+double-click** toggles lines. To keep just one word from a selected line, **Ctrl+click** that word.
@@ -276,6 +277,7 @@ Select two or more lines or objects to see a count beside the tabs. When you sel
 
 The toolbar formats the selection or the text you type next. **More formatting** includes quotes, code, horizontal rules, YouTube cards and an option to clear formatting.
 
+- If you select only images, videos, or other objects, the **Text color** and **Highlighter** buttons and arrows turn gray and their palettes become unavailable. Click in text or on a blank line to use them again. If you select text and an image together, only the text gets formatted.
 - Click the **T** beside the font size to reuse your last text color. Its arrow shows six distinct swatches, recent colors from this library first. Under **More colors…**, click the swatch to open the picker or enter a hex code and click **Apply**. **Theme color** restores the light or dark theme’s text color, preserving other formatting.
 - Right-click in the note or press **Shift+F10** and choose **Text color** or **Highlighter**. Either applies to selected words or lines, even across separate ranges. Without a selection, the color applies to the clicked line up to the line break. On an empty line it applies to your next text. Check the palette title to see what will change.
 - **Highlighter** offers the same ten colors as the toolbar arrow. The toolbar button and **Ctrl+Shift+H** use the last color from either palette. Applying the same color to a fully highlighted passage removes the highlight. Otherwise it covers the whole selection. **Remove highlight** clears highlighting across colors and preserves other formatting.
@@ -309,7 +311,7 @@ As you type, ArvoTsuki turns addresses starting with `http://` or `https://` int
 
 Right-click the destination note in the tree or right-click its tab, then choose **Copy note link**. Paste in the source note to insert its title as a link. For a custom label, select text before pasting.
 
-**Ctrl+click** or **Open linked note** takes you to the destination. Use **Back to source note** beside the tabs to pick up where you left off. The button stays in place and is disabled when there’s no source note to return to. The link follows the note when you move or rename it, and you can edit its label.
+**Ctrl+click** or **Open linked note** takes you to the destination. To go back to the link, choose **Recently visited tabs → Return to source passage**. The link follows the note when you move or rename it, and you can edit its label.
 
 - Type `[[` and part of a name to search for notes and notebooks. Check the path to tell identical names apart. Use **↑/↓** to choose, **Enter** to insert, or **Esc** to keep what you typed.
 - By default, link suggestions are on for `[[` and off during ordinary typing. To get suggestions after three characters without typing `[[`, enable **Suggest notes and notebooks while typing** in **Tools → Preferences → Links**. In this mode, press **↓** to enter the list and **Enter** to confirm.
@@ -324,6 +326,10 @@ With explicit link suggestions enabled, type `[[Note name]]`. A single matching 
 If there’s no match, ArvoTsuki marks the pending link with a **dashed underline** and a button showing two separated chain links. Pending links with the same title point to the same future note. You can also choose **Insert pending link** in suggestions or in the **Ctrl+K** search.
 
 Hover over a pending link to check the destination. To create the note and open it in a new tab, **Ctrl+click** the text (**Cmd+click** on macOS), click the button beside the link or press **Shift+F10** and choose **Create and open note**. A plain click on the text always places the cursor for editing, even with single-click opening enabled.
+
+By default, ArvoTsuki asks for confirmation. Check the title and destination, then choose **Create and open**. To skip this step next time, select **Don’t ask again** before confirming. **Cancel** keeps the link pending and leaves the setting unchanged, even if you selected the checkbox.
+
+To restore the prompt, turn on **Ask before creating a note from a pending link** in **Tools → Preferences → Links**.
 
 New notes from pending links go at the end of the source notebook by default. Under **Tools → Preferences → Links → Destination for notes created from pending links**, you can choose a position just below the source, the library root or a specific notebook. If that notebook is unavailable, the source notebook takes its place.
 
@@ -372,21 +378,9 @@ Click **Insert**. The number appears after the selected text. Click it to read t
 
 In **Tools → Preferences**, change the shortcut or press **Delete** in its field to clear it. You can also disable footnote creation. Existing footnotes remain available to read and navigate.
 
-### Make a passage collapsible
-
-First, enable **Tools → Preferences → Expand or collapse lists and passages**.
-
-1. Select two or more consecutive paragraphs of ordinary text, with or without indentation. The paragraphs must be outside lists and other collapsible passages.
-2. Choose **Edit → Make passage collapsible** or right-click the selection and choose **Make passage collapsible**. The passage starts expanded.
-3. Click **▾** beside the first paragraph to collapse the passage or **▸** to expand it. With the arrow focused, press **Enter** or **Space**.
-
-The first paragraph stays visible. The arrow hides the text from the second paragraph through the end of the last selected paragraph. To keep writing outside the passage, press **Enter** at the end of its last paragraph.
-
-When you reopen the note, each passage stays as you left it. **Ctrl+F** finds hidden text and opens only the passage and headings needed to show the match.
-
-To remove the arrow and keep the text and formatting, place the cursor in the passage and choose **Remove folding from passage** from **Edit** or the right-click menu. **Ctrl+Z** undoes adding or removing the fold.
-
 ### Edit and move collapsed content
+
+Only [headings](#headings-and-lists) can collapse a section, including headings with numbers or bullets. To group several paragraphs, add a heading above them. Lists and paragraphs that were collapsed on their own in older notes are visible unless they sit inside a collapsed section.
 
 Blank lines after the last block of a section stay visible, including at the end of the note. On a blank line between two collapsed headings, press **Enter** as many times as you like to push the second heading down. Blank lines between paragraphs in the body collapse with them.
 
@@ -396,15 +390,15 @@ Blank lines after the last block of a section stay visible, including at the end
 - To drag a collapsed section, select the whole heading and use the move handle. Two orange guides frame the preview. The thicker line marks the drop position. The counter includes only visible lines. Include blank lines in your selection to move them with the heading.
 - You can drop the heading between paragraphs or within a series of blank lines. The hidden content moves with the heading. Expanding it pushes the following lines down to make room. Headings and body text use the same indent width regardless of font size.
 
-The editor protects the original text when you select the entire heading of a collapsed section or include hidden lines in a selection. The same protection applies to the entire first line of a collapsed list branch or passage.
+The editor protects the original text when you select the entire heading of a collapsed section or include hidden lines in a selection.
 
 - **Ctrl+C** copies and **Ctrl+X** cuts the entire section in one step without expanding it. **Ctrl+Z** restores the cut section with the same folds.
-- **Ctrl+V** keeps headings and nested branches expanded or collapsed, even when you paste into another ArvoTsuki note. Expand the pasted section to see the same subheadings that were visible in the original. Existing text below the paste stays visible.
+- **Ctrl+V** keeps headings and subheadings expanded or collapsed, even when you paste into another ArvoTsuki note. Expand the pasted section to see the same subheadings that were visible in the original. Existing text below the paste stays visible.
 - On a blank line, the destination indent adds to each pasted line's indent. Automatic markers adjust to the new level. Manual markers keep their chosen style.
 - **Delete**, **Backspace** and **Ctrl+V** over a selection containing hidden content first reveal and select the entire section. The clipboard stays intact. Release the keys and repeat the command to delete or paste.
 - Typing reveals the content and inserts your text at the start of the selection. The original text follows it. **Ctrl+Z** undoes the typing.
 - If you select part of the heading text, typing, deleting or cutting affects only those characters. The section stays collapsed.
-- With the cursor on a collapsed heading, **Alt+↑** or **Alt+↓** moves the section one visible line at a time. Another collapsed heading counts as one line. List items stay with their children when moving past the section. In collapsed lists and passages, the hidden lines move with the first line even when **Include subitems** is off.
+- With the cursor on a collapsed heading, **Alt+↑** or **Alt+↓** moves the section one visible line at a time. Another collapsed heading counts as one line. List items stay with their children when moving past the section.
 - **Tab** and **Alt+→** indent the whole group. The 16-level limit includes hidden subitems. The space available for the visible line may limit the indent sooner. Hidden text wraps to fit when you expand the group.
 
 ### Headings and lists
@@ -413,7 +407,7 @@ Click the arrow beside the style button on the toolbar and choose **Heading 1** 
 
 Right-click a heading to see its level at the top of the menu. This also works in read-only mode.
 
-If the section has subheadings, choose **Expand subheadings** or **Collapse subheadings** just below the level. Each command opens the heading you clicked and adjusts all levels of subheadings in that section. A command is disabled when its result is already in effect. Lists and collapsible passages keep their own state.
+If the section has subheadings, choose **Expand subheadings** or **Collapse subheadings** just below the level. Each command opens the heading you clicked and adjusts all levels of subheadings in that section. A command is disabled when its result is already in effect.
 
 At the start of a numbered or bulleted heading, the first **Backspace** removes the marker and keeps the heading style and text position. The second shows the level with no space before the text, as in `##Plan`. If the heading has no marker, the first press opens the preview.
 
@@ -423,19 +417,17 @@ This sequence applies only to **Backspace**. Choosing a style such as **Heading 
 
 Click **▾** beside a heading to collapse its section or **▸** to expand it. The arrow stays under the pointer so you can click it again. Near the end of a note, any extra space below the text shrinks as you scroll up. With the arrow focused, press **Enter** or **Space**. The section ends just before the next heading of equal or higher rank or at the end of the note. Subheadings keep their own state when you reopen the parent. Jumping to a search result expands the headings that contain it.
 
-To use a numbered, lettered or bulleted heading, type `1. `, `a. ` or `- ` at the start of a line and apply a style such as **Heading 2**. The heading level determines the section boundary, even beyond the list. An H2 hides text and subheadings up to the next H2 or H1, with or without a marker. Adding, changing or removing a marker keeps the section collapsed.
+To use a [numbered, lettered or bulleted heading](lists.md#headings-in-lists), type `1. `, `a. ` or `- ` at the start of a line and apply a style such as **Heading 2**. The heading level determines the section boundary, even beyond the list. An H2 hides text and subheadings up to the next H2 or H1, with or without a marker. Adding, changing or removing a marker keeps the section collapsed.
 
 Under **Tools → Preferences → [Prevent leading spaces](lists.md#prevent-leading-spaces)**, choose **Headings**, **Bulleted items** or **Numbered items**. All three options are off by default. For a numbered heading, for example, either **Headings** or **Numbered items** is enough. The editor removes leading spaces only on lines you create, edit, convert or paste. Opening and saving a note leaves unedited lines intact.
 
-On the toolbar, choose **Collapse or expand headings** next to the paragraph style. This panel is also available in reading mode. **Collapse all** and **Expand all** affect all headings in the current note, including nested headings. Lists and passages keep their own state.
+On the toolbar, choose **Collapse or expand headings** next to the paragraph style. This panel is also available in reading mode. **Collapse all** and **Expand all** affect all headings in the current note, including nested headings.
 
 Click a level to change just that level. Only levels with collapsible content appear. If H2 shows **1 / 3**, one of the three H2 sections is collapsed. Click **Collapse** to close all three, then **Expand** to open them. If an H2 is inside a collapsed H1, you will see the change when you expand the H1. The panel stays open until you click outside it or press **Esc**.
 
-Use **View → Expand or collapse headings** to adjust several levels at once. For example, **Collapse from H2** expands H1 sections and collapses H2 through H6 wherever they have content. **Expand all sections** opens the headings and preserves collapsed list branches and passages.
+Use **View → Expand or collapse headings** to adjust several levels at once. For example, **Collapse from H2** expands H1 sections and collapses H2 through H6 wherever they have content. **Expand all sections** reveals the entire note.
 
-In a [bulleted or numbered list](lists.md#collapse-a-branch), click the arrow beside the marker or focus it and press **Enter** or **Space**. The item stays visible. Siblings keep their numbers and nested branches retain their state, even after you reopen the note. **Ctrl+F** reveals the path to a match.
-
-Under **Tools → Preferences**, **Expand or collapse headings** is on by default and includes headings with list markers. **Expand or collapse lists and passages** is off by default. Turning either option off reveals the content in that category. Turning it back on restores the collapsed blocks.
+Under **Tools → Preferences**, **Expand or collapse headings** is on by default. Turn it off to show every section and hide the arrows. Turning it back on restores the collapsed sections.
 
 **Show folding arrows on hover** is on by default. Hover over the line or focus its arrow with the keyboard. A **▸** stays visible whenever content is hidden. Clear the option to show all available arrows.
 
@@ -606,6 +598,10 @@ Wide tables scale to fit the note, keeping the supplied proportions. In a simple
 
 ### Paste excerpts from notes
 
+Right-click text to find **Copy**, **Paste**, and **Paste options** together, in that order. An option to copy with or without indentation appears next when available.
+
+In read-only mode, **Copy** uses the current selection. If nothing is selected, it copies the line or cell you right-clicked. The paste commands are hidden.
+
 On an empty line, **Ctrl+V** and **Paste** add the line's indentation to the outline you copied or cut in ArvoTsuki. Automatic markers adjust and manual choices stay in place. Right-click and open **Paste options**. Choose **Paste as copied** to keep the original indentation and markers or **Match cursor indentation** to align the first line with the destination.
 
 Under **Paste options**, you can remove just the highlighting, keep indents without markers, or paste only objects. Choose **Customize…** to combine filters, preview the result, and save a preset. These choices apply only to the current paste. **Ctrl+Z** undoes it in one step.
@@ -698,13 +694,13 @@ To shrink a website or PDF preview, right-click the card and choose **Resize →
 
 For one note, open **Note options → Website and PDF embeds…**. For each format, you can follow the default, embed automatically, or keep the link. To embed an existing PDF link, right-click it and choose **Show document in note**.
 
-**Read a document.** Paste or drag in a file, choose **Insert files…**, or paste a direct link on a line of its own. Use the button on the card to open the preview.
+**Read a document.** Choose [**Insert files… → Copy to library**](#insert-files-in-a-note). You can also paste or drag in a file if its rule is set to copy, or paste a direct web link on a line of its own. Use the button on the card to open the preview.
 
 - **Open PDF in note** displays the [PDF reader](#pdf-reader) with page controls and **Full screen**.
-- **Open Markdown in note** shows the formatted document.
+- **Open Markdown in note** lets you [edit directly in the card](#edit-a-markdown-file), including files linked from your computer.
 - **Open TXT in note** preserves spaces and line breaks.
 
-All three formats are enabled under **Tools → Preferences → Documents in notes**. A linked document downloads only when you open the preview or request a copy. To read it offline, choose **Save a copy in the note**.
+All three formats are enabled under **Tools → Preferences → Documents in notes**. A document linked from the web downloads only when you open the preview or request a copy. To read it offline, choose **Save a copy in the note**.
 
 **Open a file elsewhere.** Right-click a document or media card and choose **Open in default app**. This option is on by default under **Tools → Preferences → Images and videos**. For images, documents, and web media, ArvoTsuki opens a temporary copy. Use **Save As** in the other app to keep your edits. Attached audio and video files open directly from disk.
 
@@ -731,7 +727,7 @@ Copying keeps your selection. Moving removes the originals after ArvoTsuki saves
 
 By default, a media link stores its address. To use it offline, choose **Save a copy in the note** on the card. You can still right-click to open or copy the original address. To turn an existing direct link into a card, right-click the link in its own paragraph and choose **Show media in note**.
 
-**Insert several files.** Right-click where you want them and choose **Insert files…**. To limit the formats, click **Deselect all** and check the ones you want. **Select all** restores the full list. **Choose files…** opens the file picker in your home folder. On Windows and Linux, **Ctrl+click** selects individual files, **Shift+click** selects a range, and **Ctrl+A** selects all files shown.
+**Insert several files.** Right-click where you want to add images, audio and videos together and choose [**Insert files…**](#insert-files-in-a-note). You can copy the batch to the library, link to the originals or use the rules for each extension.
 
 **Copy from other apps**
 
@@ -854,9 +850,11 @@ To keep watching a YouTube video while taking notes elsewhere, open the other no
 
 ### Playback speed and frame stepping
 
-Drag or paste an MP4, MKV, WebM, GIF, or animated WebP file into the note, or choose **Insert files…**. By default, ArvoTsuki saves a copy in the library so you can work offline.
+To use the playback controls in the note, choose [**Insert files… → Copy to library**](#insert-files-in-a-note) and select an MP4, MKV, WebM, GIF or animated WebP file. With the default rules, you can also drag or paste the file into the note.
 
-Drag the slider on the video timeline to seek. Click the picture to pause or resume. To move the card, use the handle in its footer. To select the video along with other lines, start dragging in the text above or below it and drag across the card.
+The white line ends at the current playback position. Hover over the video timeline to reveal the handle centered on that point. The gray bar ahead shows how much video has loaded.
+
+Drag the handle to seek. Click the picture to pause or resume. To move the card, use the handle in its footer. To select the video along with other lines, start dragging in the text above or below it and drag across the card.
 
 1. Open **⋯ → Precision controls** on the card. The bar shows the time down to milliseconds, speed, and playback controls. For GIFs and WebPs it also shows the current frame and frame count. With the bar open, pixel art GIFs stay sharp when you zoom in.
 2. With the video or animation in focus, press `[` to step back one frame and `]` to step forward. The first press pauses playback and moves one frame. For video, this works right after you click the thumbnail, **Play video**, the picture or the player's play button. You can also press **Tab** to focus the media or **Ctrl+click** to select a single card. If you select several items together, the brackets leave the group intact. With the cursor in text, they type as usual.
@@ -883,7 +881,84 @@ Changing the speed, pausing, or stepping through frames leaves the Markdown and 
 
 ### Files and attachments
 
-Under **Tools → Preferences → Files and attachments**, choose how to insert each file type in this library. You can still open the file in the system’s default app.
+#### Insert files in a note
+
+Right-click where you want the files or press **Shift+F10**. Choose **Insert files…** and decide how to store this batch. You can also search for **Insert files** in the command palette to insert at the cursor.
+
+- **Copy to library** starts selected every time you open the dialog, even if the extension’s rule is set to link. The copy goes into `assets/` and travels with your backup. For images, audio, videos, PDFs, Markdown and TXT files, ArvoTsuki [reuses the copy](#shared-attachments-and-independent-copies) if the library already has identical content in a compatible format.
+- **Link to original** adds a card that opens the file in the system’s default application. You can also [read and edit Markdown in ArvoTsuki](#edit-a-markdown-file). Choose a copy to read PDFs and TXT files or play media inside a note. The library backup includes only the link. Keep the original accessible and back it up separately. Use the card menu to [repair the link or save a copy](#repair-a-link-or-copy-the-file).
+- **Use rules by extension** follows the [library’s preferences](#rules-by-extension). If an extension has no rule or its rule is **Ask when inserting**, you choose how to store those files before inserting them.
+
+Your choice applies only to this batch and works with either button.
+
+- **Choose files…** shows the checked formats. To limit the list, click **Deselect all** and check the formats you want. **Select all** restores the full selection.
+- **Other files…** lets you browse for files outside that filter.
+
+The file picker opens in your home folder. On Windows and Linux, **Ctrl+click** selects individual files, **Shift+click** selects a range and **Ctrl+A** selects all files shown.
+
+#### Edit a Markdown file
+
+Click **Open Markdown in note** and type directly in the card for a local `.md` or `.markdown` file. This works with both library copies and links to files on your computer. For a document linked from the web, choose **Save a copy in the note** before editing. The file size limit is 2 MiB.
+
+**Search this Markdown file**
+
+Click the magnifying glass on the card or press **Ctrl+F** inside the Markdown file. Select a word first to start with that word. Press **Enter** to move forward, **Shift+Enter** to go back and **Esc** to close the search. Temporary highlights update as you type or when the linked file changes.
+
+The card and **Visual** mode search the formatted text, including in reading mode. In the editor window, **Source** and **Side by side** search the Markdown source. Each match counts once, even with the preview open.
+
+**Edit in the card**
+
+Click the text to use the Markdown formatting toolbar. **Ctrl+A** selects the contents of the file. **Ctrl+Home** and **Ctrl+End** move to the beginning and end of the file. Hold **Shift** as well to extend the selection. **Ctrl+Z** and **Ctrl+Y** undo and redo edits within that file. To follow a web link, **Ctrl+click** it while editing or click it once in reading mode.
+
+Press **Alt+↑** or **Alt+↓** to move the current line. Select parts of several lines to move them together. A selection ending at the start of the next line leaves that line in place. In the card and in **Visual** mode, list items move with their children and keep their nesting level. In **Source** and **Side by side**, the shortcut moves entire source lines, including indentation and markers. These shortcuts work independently of the note shortcuts.
+
+| File location | What happens when you pause or leave the text |
+| --- | --- |
+| Library copy | ArvoTsuki saves your changes and updates only this card. Other cards using the same file keep the previous version. **Ctrl+S** saves immediately. |
+| Linked file | By default, ArvoTsuki saves a draft on this device. Collapse and reopen the card to continue. To update the original, click **Save original** or press **Ctrl+S** with the cursor in the card’s text. |
+
+If the same file link is open in several cards, only the first card allows editing. Collapse it to continue editing in another card.
+
+Under **Tools → Preferences → Documents in notes**, keep **Allow opening Markdown in notes** enabled. The following two settings control editing in the card.
+
+- **Open Markdown files in editing mode** is on by default. Turn it off to start in reading mode. On the open card, use **⋯ → Enable editing** or **⋯ → Disable editing**. A read-only note also protects its cards.
+- **Automatically save linked Markdown files** is off by default. Turn it on to save edits made in the card directly to the original files linked in this library.
+
+**Follow a linked file**
+
+When another app saves the file, open cards and the editor window show the changes after a pause of about half a second. This works even with autosave off. ArvoTsuki listens for file notifications from the operating system and checks the file again when you return to the app. A shared folder may take additional time to deliver changes.
+
+The **green circled check** in the card toolbar and the editor footer means the text matches the last verified version of the original. Hover over it to see **Synced with the original file**. The check disappears while edits are pending, a local draft exists, a save is in progress, a conflict is unresolved or the file is unavailable.
+
+When ArvoTsuki applies new text from another app, **External edit received at** appears in green with the local time. It stays visible until you edit the text or close the document. The time updates with each external edit. Saving in ArvoTsuki or saving identical text in another app leaves this notice unchanged.
+
+In the reader inside a note, click the underlined notice to jump to the first visible change in the latest update. The line is briefly highlighted and your selection stays intact. If a passage was deleted, the reader shows where it was. Changes to hidden metadata alone leave the notice without an underline. In the separate editor window, the notice only shows the time.
+
+The editor tries to keep your scroll position, cursor and selection. Loading new external text resets the file’s undo history to prevent **Ctrl+Z** from reverting someone else’s work. Saving your own edits keeps this history.
+
+If you also have changes, ArvoTsuki keeps your text and suspends writes to the original. It checks again when it detects a change or when you return to the app.
+
+- If the original returns to the text you started editing, you can continue editing or save your changes.
+- If the original matches your version, the warning disappears and your text is already saved.
+- If the versions still differ, use **Convert to note** to keep your work separately. To drop the card’s draft and reload the original, choose **⋯ → Discard draft…** and confirm.
+
+Your profile keeps [card drafts and one previous version of each original you save](storage.md#attached-and-linked-documents) outside library backups.
+
+**Edit in a separate window**
+
+Click **Edit** on the card or **Edit Markdown** beside a linked file property in the header. The window opens the local draft if one exists. Use **Save** or **Ctrl+S** to write changes made in this window, even when autosave is enabled for the card. For a linked file, this updates the original. When you close the window with unsaved changes, you can save, discard or keep editing.
+
+- **Side by side** shows the source on the left and a live preview on the right. The preview follows your typing and scrolling. On narrow windows, it appears below the source.
+- **Source** shows the file as plain text. Use this mode to edit metadata, HTML or syntax from other editors.
+- **Visual** lets you edit formatted text. If a change would affect content the editor cannot represent, undo it and edit that section in Source.
+
+In both the card and the window, the Markdown toolbar supports bold, italic, strikethrough, headings, lists, tasks, quotes, code, links, images by URL and simple tables. Highlighting uses `<mark>`. The editor displays alt text for images and keeps their addresses in the source. See [how visual editing preserves Markdown syntax](markdown.md#markdown-files-in-cards).
+
+**Convert to note** creates a separate note immediately below the current one and opens it in a new tab. Check the suggested name and click **Create note**. The note receives the current text, including unsaved changes. The source file and its card stay intact. Conversion skips neighboring files and external images.
+
+#### Rules by extension
+
+Under **Tools → Preferences → Files and attachments**, choose the rules for the current library. They also apply when you paste or drag files into a note or use **Insert image** or **Insert audio or video**.
 
 - **Copy to ArvoTsuki** stores a copy in the library. Images, audio, videos, PDFs, Markdown, and TXT files use this option and the built-in viewers by default.
 - **Link to original** adds a card that opens the file in its working folder. The library backup includes the link. Back up the source files separately.
@@ -891,14 +966,16 @@ Under **Tools → Preferences → Files and attachments**, choose how to insert 
 
 To add a rule, enter one or more extensions, such as `.xcf, .dwg`, or select, paste, or drag files into this panel. Only the extensions go on the list. Use the checkboxes to change several rules at once. The trash button removes a rule and leaves existing attachments alone. **Restore default** replaces custom rules.
 
-In a note, drag or paste files or choose **Insert files… → Other files…**. For new extensions and those set to ask, choose once for the whole batch or click **Choose by extension…**. For example, you could link ten drawings and copy two spreadsheets with one choice per extension. Check the association box to remember your choice.
+When ArvoTsuki asks how to store the files, choose once for the whole batch or click **Choose by extension…**. For example, you could link ten drawings and copy two spreadsheets with one choice per extension. Check the association box to remember your choice.
 
 Canceling at any stage leaves the note and rules unchanged. Files without a source path can only be copied. ArvoTsuki blocks known executable, script, and shortcut extensions.
 
-To change a linked file, click **⋯** on its card or right-click the card.
+#### Repair a link or copy the file
+
+Click **⋯** on the linked file’s card or right-click the card.
 
 - **Copy only this file to the library** keeps your current rule.
-- **Associate .psd and copy to the library**, for example, also sets future PSDs to copy. Both options preserve the original file and all other links.
+- **Associate .psd and copy to the library**, for example, also sets the rule for future PSDs to copy. Both options preserve the original file and all other links.
 - If you move the original, use **Locate file…** or **Change link…** and choose a file with the same extension.
 
 #### Where a file is stored
@@ -913,7 +990,7 @@ Press **Ctrl+F** and open **Filters → Location** to find files in a note or li
 
 ### Aseprite and LDtk projects
 
-Paste or drag an `.aseprite`, `.ase`, or `.ldtk` file into the note, use **Insert files…**, or choose the project in a **File** property in the header. By default, ArvoTsuki asks once per selection how to store external files.
+To add an `.aseprite`, `.ase` or `.ldtk` file to a note, use [**Insert files…**](#insert-files-in-a-note). The dialog starts with **Copy to library** selected. To decide by extension, select **Use rules by extension**. The default rule for these projects is **Ask when inserting**. You can also paste or drag the file into a note or select it in a **File** property in the header.
 
 - **Link to original** keeps the file in its working folder. This works best for LDtk projects with separate images, tilesets, or level files. Moving or renaming the source breaks the link. Include the project folder in your own backup.
 - **Copy to ArvoTsuki** creates an editable, independent copy of each selected file. Other resources in the folder stay behind. The copy goes into library backups and note exports that include attachments.
@@ -926,11 +1003,11 @@ Aseprite previews are on by default under **Tools → Preferences → Documents 
 
 ### Show in folder
 
-Right-click a local attachment or a link to a note and choose **Show in folder**. Your file manager opens the location of the library file or linked original. Project cards have this button too. Web links without a local file and virtual notebooks have no folder to open.
+External file cards and properties have a **Show in folder** button. The linked Markdown editor has one too. Your file manager opens the location of the original. For other local attachments or links to notes, right-click and choose **Show in folder**. Web links without a local file and virtual notebooks have no folder to open.
 
 ### Shared attachments and independent copies
 
-When you [copy a file into the library](#files-and-attachments), the original on your computer stays independent. If you attach identical content in a compatible format, ArvoTsuki reuses the library copy, even if the filename differs. Each occurrence of an image can have its own size.
+When you [copy a file into the library](#insert-files-in-a-note), the original on your computer stays independent. For images, audio, videos, PDFs, Markdown and TXT files, attaching identical content in a compatible format reuses the library copy, even if the filename differs. Each occurrence of an image can have its own size. Editable projects such as Aseprite and LDtk files get separate copies.
 
 Copying and pasting a document between notes in the same library with **Ctrl+C** and **Ctrl+V** keeps both notes linked to that document. This also applies to an independent copy.
 
@@ -979,7 +1056,7 @@ When you cut a PDF card and paste it into another note, the citation follows it.
 
 After you cut or delete the last card, the citation becomes unavailable unless an active note still includes that copy as a file property. Notes in Trash do not count. Paste the card, undo the removal, or restore the note to reconnect the citation.
 
-To look up several passages in a row, keep your references in a separate pane. **Back to source note** returns focus to the citation in that pane and keeps the PDF on the page you were reading. If you close the references pane, the button takes you back to the citation in a tab.
+To look up several passages in a row, keep your references in a separate pane. **Recently visited tabs → Return to source passage** returns focus to the citation in that pane and keeps the PDF on the page you were reading. If you close the references pane, the command takes you back to the citation in a tab.
 
 Under **… → Bookmarks and highlights**, click an item to locate it on the page. **Cited by** lists references and takes you to each passage in its note. Right-click an annotation to see just its references. Expand entries for details and use the controls to send, move, or remove links.
 
@@ -1266,6 +1343,12 @@ With a note open, the first search defaults to **Current note**. Choose **Entire
 
 In a note, press **Enter** for the next highlighted match or **Shift+Enter** for the previous one. Matches can span changes in formatting. Search ignores case and accents, so `cafe` finds “Café”.
 
+**Current note** searches the note text and open Markdown and PDF cards in reading order. If the file name also contains your search term, it counts as a separate match. You can still find collapsed cards by name without opening the files.
+
+You can browse matches while the reader searches PDF pages. When you reach a PDF match, the reader opens the page and highlights the passage. Search on scanned pages follows your OCR settings.
+
+To look for something else within a document, click the magnifying glass on the card or press **Ctrl+F** inside it. This pauses the note search and hides its highlights. Press **Esc** in the document search to return to your previous term and position in the note.
+
 If you followed the [book club example](getting-started.md), press **Ctrl+Shift+F** and search for `train station`. The result shows the words around the match.
 
 [![A library search for “train station” shows the matching question in Reading → Book club.](media/result.png)](media/result.png)
@@ -1507,6 +1590,8 @@ Check the preview, name the new library, and confirm that you trust the backup. 
 On the first opening, you can review older automatic versions and recovery copies before the usual age limits apply again. Save anything you want to keep before switching libraries or closing the app.
 
 ## Delete and restore notes
+
+When the **Trash** contains items, its sidebar icon shows lines inside the bin and a count appears beside the label. A notebook with three notes counts as **4**. The lines and count disappear when the Trash is empty. The tooltip and screen readers report the total even when it’s zero.
 
 In **Notebooks**, select the notes or notebooks you want to remove. Right-click the selection or press **Shift+F10** and choose **Move to trash…**. For the open note, the **Note options** button (⋯) offers the same command. Pressing **Delete** in the notebook tree leaves the selection in place.
 
@@ -1778,7 +1863,7 @@ To move a line with its subitems, put the cursor on the first line and press **A
 
 To move just the lines you want, select the range first. It can include images, videos, and blank lines. For a group of images or videos, click the first image or video footer, then **Shift+click** the last one. Use **Alt+←** and **Alt+→** to change the indent. See [Move blocks with the keyboard](lists.md#move-blocks-with-the-keyboard) for examples.
 
-**Include subitems** appears as **Subitems** in narrower windows. It starts checked and remembers your choice. When you indent a line or selected list markers, their subitems move too, even those without markers. In expanded branches, uncheck it to leave those subitems in place or select text to limit the change to the selected lines. [Collapsed content](#edit-and-move-collapsed-content) moves with its first line.
+**Include subitems** appears as **Subitems** in narrower windows. It starts checked and remembers your choice. When you indent a line or selected list markers, their subitems move too, even those without markers. Uncheck it to leave those subitems in place or select text to limit the change to the selected lines. [Collapsed content](#edit-and-move-collapsed-content) moves with its heading.
 
 With **Include subitems** on, **Tab** nests an item under the preceding item when possible. On the first item, it shifts the branch one step. Each step is `4ch`, up to 16 levels. Scroll horizontally to read deeply indented lines. At the left margin, **Shift+Tab** leaves the marker in place. Press **Ctrl+.** or **Ctrl+;** to remove it.
 

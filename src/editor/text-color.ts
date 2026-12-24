@@ -1,11 +1,11 @@
-import type { Editor } from '@tiptap/core'
+import type { Command, Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Mark, Node as PMNode } from '@tiptap/pm/model'
-import type { EditorState } from '@tiptap/pm/state'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { pickedLinePositions } from './line-selection'
 import { finishHighlight } from './highlight-selection'
 import { HIGHLIGHTS } from '../shared/highlights'
-import { hexColor } from './schema'
+import { normalizeTextColor as hexColor } from '../shared/text-colors'
 import { logicalLineAt } from './text-lines'
 
 type Scope = 'selection' | 'line' | 'typing'
@@ -52,8 +52,13 @@ function visitTextColor(state: EditorState, contextLine: boolean, kind: ColorMar
 /** A null color means no explicit color. A null target has no editable text. */
 export function textColorTarget(editor: Editor, contextLine = false, kind: ColorMark = 'textStyle'): TextColorTarget | null {
   if (editor.isDestroyed || !editor.isEditable) return null
+  return selectionColorTarget(editor.state, contextLine, kind)
+}
+
+/** Read the selection without treating a temporary write lock as a change of formatting. */
+export function selectionColorTarget(state: EditorState, contextLine = false, kind: ColorMark = 'textStyle'): TextColorTarget | null {
   let color: string | null | undefined
-  const scope = visitTextColor(editor.state, contextLine, kind, mark => {
+  const scope = visitTextColor(state, contextLine, kind, mark => {
     if (color === 'mixed') return
     const current = hexColor(mark?.attrs.color ?? '') || null
     color = color === undefined || color === current ? current : 'mixed'
@@ -66,21 +71,39 @@ export function applyTextColor(editor: Editor, color: string | null, contextLine
     color = hexColor(color)
     if (!color) return false
   }
-  return applyColor(editor, color, contextLine, 'textStyle')
+  if (editor.isDestroyed || !editor.isEditable) return false
+  const { state } = editor
+  const tr = state.tr
+  const supported = applyColor(state, tr, color, contextLine, 'textStyle')
+  if (tr.docChanged || tr.storedMarksSet) editor.view.dispatch(closeHistory(tr))
+  return supported
 }
 
 export function applyContextHighlight(editor: Editor, color: string | null): boolean {
-  if (color !== null && !HIGHLIGHTS.some(entry => entry.color === color)) return false
-  const target = textColorTarget(editor, true, 'highlight')
-  if (!target) return false
-  // As in the toolbar, only toggle off if every eligible run has this color.
-  return applyColor(editor, target.color === color ? null : color, true, 'highlight')
+  return applyHighlight(editor, color, true)
 }
 
-function applyColor(editor: Editor, color: string | null, contextLine: boolean, kind: ColorMark) {
+export function applyHighlight(editor: Editor, color: string | null, contextLine = false): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false
-  const { state } = editor
-  const { tr, selection } = state
+  return editor.commands.command(highlightCommand(color, contextLine))
+}
+
+// The toolbar and keyboard must skip inline objects even in a mixed selection.
+export function highlightCommand(color: string | null, contextLine = false): Command {
+  return ({ state, tr, dispatch }) => {
+    if (color !== null && !HIGHLIGHTS.some(entry => entry.color === color)) return false
+    const target = selectionColorTarget(state, contextLine, 'highlight')
+    if (!target || !dispatch) return !!target
+    const firstStep = tr.steps.length
+    applyColor(state, tr, target.color === color ? null : color, contextLine, 'highlight')
+    finishHighlight(tr, state.selection, firstStep)
+    if (contextLine) closeHistory(tr)
+    return true
+  }
+}
+
+function applyColor(state: EditorState, tr: Transaction, color: string | null, contextLine: boolean, kind: ColorMark) {
+  const { selection } = state
   const style = state.schema.marks[kind]
   // Color shares a mark with font family and size. Merge each text run separately.
   const scope = visitTextColor(state, contextLine, kind, (current, from, to) => {
@@ -93,7 +116,5 @@ function applyColor(editor: Editor, color: string | null, contextLine: boolean, 
     else tr.removeMark(from, to, style)
   })
   if (tr.docChanged && pickedLinePositions(state).length) tr.setSelection(selection.getBookmark().resolve(tr.doc))
-  if (kind === 'highlight') finishHighlight(tr, selection)
-  if (tr.docChanged || tr.storedMarksSet) editor.view.dispatch(closeHistory(tr))
   return scope !== null
 }

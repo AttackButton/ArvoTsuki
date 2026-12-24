@@ -54,7 +54,7 @@ import { ImageTextDialog } from './ImageTextDialog'
 import { OcrManager } from './OcrManager'
 import { ocrNoteIds, selectedOcrFiles, type OcrScope } from './ocr-management'
 import { extractedParagraph } from '../editor/image-text'
-import { NoteClipboardActions, NotePasteActions } from './NoteClipboardActions'
+import { NoteClipboardActions } from './NoteClipboardActions'
 import { PasteOptionsDialog, PasteOptionsMenu } from './PasteOptions'
 import type { PasteOptions } from '../editor/paste-settings'
 import { requestPaste } from '../editor/paste-request'
@@ -83,7 +83,7 @@ import { linkNoteParent } from '../shared/link-note-folder'
 import { linkFeedback, setLinkTargets, type LinkTargets } from '../editor/link-availability'
 import { resolveOccurrence, type LibraryOccurrence } from '../shared/link-occurrences'
 import { documentLinks, linkDraftRevision } from '../editor/link-occurrences'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { cloneElement, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EditorContent } from '@tiptap/react'
 import { NodeSelection, Selection, TextSelection, type SelectionBookmark, type Transaction } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
@@ -190,9 +190,9 @@ import { ShortcutDialog } from './ShortcutDialog'
 import { keyboardAction, runDocumentHistory, runEditorAction } from '../editor/shortcuts'
 import { selectionHistoryAction } from '../editor/selection-history'
 import { editorMatches } from '../editor/search'
-import { closedNonHeadingFolds, headingSectionsFromLevel, readHeadingFolds, restoreHeadingFolds, revealHeadingPosition,
+import { closeInternalSearch } from '../editor/document-search'
+import { headingSectionsFromLevel, readHeadingFolds, restoreHeadingFolds, revealHeadingPosition,
   setHeadingFoldingEnabled, setSubheadingFolds, subheadingFolds } from '../editor/heading-fold'
-import { applyParagraphFold, paragraphFoldAction } from '../editor/paragraph-fold'
 import { copySelectedImage } from '../editor/copy-image'
 import { copyWholeTable } from '../editor/copy-table'
 import { videoURL, youtubeCardAttrs, youtubeId } from '../editor/schema'
@@ -241,6 +241,9 @@ import { PageEmbedDialog } from './PageEmbedDialog'
 import { WorkspaceDialog, type Form, type DialogValues } from './WorkspaceDialog'
 import { LinkComposer, type LinkForm } from './LinkComposer'
 import { Toolbar } from './Toolbar'
+import { MarkdownToolbarHost } from './MarkdownToolbarHost'
+import { flushMarkdown } from '../editor/markdown-session'
+import { MarkdownFileEditor, type MarkdownGuard, type MarkdownTarget } from './MarkdownFileEditor'
 import { HighlightMenu, TextColorMenu } from './TextColorMenu'
 import { InsertTableDialog, TableActions, TableExpandActions, TableMergeActions, TableParagraphActions, editorContextAt, type ContextMarker } from './TableControls'
 import { tableExpandAt, type TableExpansion } from '../editor/table-expand'
@@ -295,6 +298,7 @@ type FootnoteDraft = {
 }
 type AppForm = Form | LinkForm | { type: 'linkRecovery'; request: RecoveryRequest } | { type: 'linkReview'; rename?: RenameReview } | { type: 'orphanNotes' } | { type: 'pluginCommands' } | { type: 'shortcuts' } | { type: 'insertTable' } | { type: 'insertFiles'; pageId: string } |
   { type: 'guide' } |
+  { type: 'createPendingNote'; name: string; destination: string; skipNext?: boolean; confirm(skipNext: boolean): void } |
   { type: 'about' } |
   { type: 'commandPalette'; origin: Element | null; current(): boolean } |
   { type: 'versions'; source: VersionsSource; naming: boolean } |
@@ -339,7 +343,7 @@ type OpenPageOptions = {
   /** Only user visits count towards the history of recently opened notes. */
   recordVisit?: boolean
   newTab?: boolean
-  historyTarget?: { index: number; occupant?: string }
+  historyTarget?: { index: number | undefined; occupant?: string }
   tabIds?: string[]
   closed?: string[]
   focusEditor?: boolean
@@ -564,7 +568,9 @@ export function App({ api }: { api: DesktopAPI }) {
   const anchorOnMount = useRef<LibraryAnchor | undefined>(undefined)
   const returnOnMount = useRef<LinkVisit | undefined>(undefined)
   const locked = useRef(false)
-  const [busy, setBusy] = useState(false)
+  const [activity, setActivity] = useState<'busy' | 'navigation' | null>(null)
+  const busy = activity !== null
+  const switchingPage = activity === 'navigation'
   const [selected, setSelected] = useState<string[]>([])
   function followPage(id: string | null) {
     setSelected(current => current.length > 1 ? [...current] : id ? [id] : [])
@@ -623,6 +629,8 @@ export function App({ api }: { api: DesktopAPI }) {
   const favoriteWrites = useRef(Promise.resolve())
   const [outlinePage, setOutlinePage] = useState<string | null>(null)
   const [form, setForm] = useState<AppForm | null>(null)
+  const [markdownTarget, setMarkdownTarget] = useState<MarkdownTarget>()
+  const markdownGuard = useRef<MarkdownGuard>(null)
   const [renamedNote, setRenamedNote] = useState<RenamedNote>()
   const attachmentPosition = useRef<number | null>(null)
   const contextCopyTarget = useRef<SelectionBookmark | null>(null)
@@ -632,7 +640,10 @@ export function App({ api }: { api: DesktopAPI }) {
   const findBar = useRef<FindBarHandle>(null)
   const [findApply, setFindApply] = useState<(FindApplyInitial & { serial: number }) | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
-  const [trashHistory, setTrashHistory] = useState<TrashHistory>({ undoTokens: [] })
+  const [trashHistory, setTrashHistory] = useState<TrashHistory>({ undoTokens: [], itemCount: 0 })
+  const updateTrashCount = useCallback((itemCount: number) => {
+    setTrashHistory(history => history.itemCount === itemCount ? history : { ...history, itemCount })
+  }, [])
   const { libraryNotices, notifyLibraryAction } = useLibraryNotices(prefs?.showActionNotices ?? false,
     trashOpen ? null : trashHistory.undoTokens, token => runTrashHistory('undo', token), trashOpen ? undefined : showInTree)
   const [trashFocus, setTrashFocus] = useState<string>()
@@ -696,7 +707,7 @@ export function App({ api }: { api: DesktopAPI }) {
     if (prefs) {
       for (const tab of [...sessions.current.values(), ...panels.map(pane => pane.tab)]) setHeadingFoldingEnabled(tab.editor.view, prefs)
     }
-  }, [prefs?.showHeadingFoldControls, prefs?.showListFoldControls, prefs?.foldControlsOnHover])
+  }, [prefs?.showHeadingFoldControls, prefs?.foldControlsOnHover])
   useLayoutEffect(() => {
     if (!prefs) return
     for (const tab of [...sessions.current.values(), ...panels.map(pane => pane.tab)])
@@ -737,7 +748,7 @@ export function App({ api }: { api: DesktopAPI }) {
   useLayoutEffect(() => {
     if (primary) refreshDocumentViews(primary.editor.view)
     for (const pane of panels) refreshDocumentViews(pane.tab.editor.view)
-  }, [primary, panels, prefs?.previewPdf, prefs?.previewMarkdown, prefs?.previewText, prefs?.previewAseprite,
+  }, [primary, panels, prefs?.readOnlyPageIds, prefs?.previewPdf, prefs?.previewMarkdown, prefs?.markdownAutoEdit, prefs?.markdownAutoSaveLinked, prefs?.previewText, prefs?.previewAseprite,
     prefs?.keepPdfOpen, prefs?.pdfResume, prefs?.pdfSelectionLinks, prefs?.pdfColors, prefs?.enablePdfOCR, prefs?.ocrLanguages])
   useLayoutEffect(() => {
     for (const tab of sessions.current.values()) {
@@ -844,6 +855,8 @@ export function App({ api }: { api: DesktopAPI }) {
     const folderId = id ? latestTree.current.find(node => node.id === id)?.parentId ?? null : fallbackFolder ?? null
     setMenu(null)
     setFindApply(null)
+    if (active.current) closeInternalSearch(active.current.editor)
+    if (scope !== 'library' && findBar.current?.paused) return
     if (scope === 'preferred' && findBar.current?.collapsed) {
       findBar.current.expand()
       return
@@ -882,6 +895,7 @@ export function App({ api }: { api: DesktopAPI }) {
     // Handle workspace navigation before the tree extends its selection
     // with Shift+arrows or the editor moves its caret.
     function onNavigationKeyDown(event: KeyboardEvent) {
+      if (event.target instanceof Element && event.target.closest('[data-markdown-visual], .markdown-options')) return
       const resumed = resumedFromTree.current
       if (resumed && !['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) resumedFromTree.current = null
       if (event.defaultPrevented || !prefRef.current) return
@@ -1489,6 +1503,10 @@ export function App({ api }: { api: DesktopAPI }) {
       patch.recentItemIds = [id, ...current.recentItemIds.filter(pageId => pageId !== id)].slice(0, MAX_RECENT_ITEMS)
     }
     if (id !== current.lastPageId) patch.lastPageId = id
+    // A change to the tab strip alone (e.g. opening a background tab) is not a visit.
+    const prior = id === current.lastPageId ? current.previousPageId : navigationTab.current?.id
+    const previous = id && prior && id !== prior && (tabIds ?? current.openPageIds)?.includes(prior) ? prior : null
+    if (previous !== current.previousPageId) patch.previousPageId = previous
     if (owner && id && current.lastPageByNotebook[owner] !== id) {
       patch.lastPageByNotebook = { ...current.lastPageByNotebook, [owner]: id }
     }
@@ -1533,6 +1551,12 @@ export function App({ api }: { api: DesktopAPI }) {
         getHighlightColor: () => prefRef.current?.lastHighlight,
         foldPreferences: () => prefRef.current ?? undefined,
         mediaPreferences: () => ({ ...prefRef.current!, ...embedPreferences(prefRef.current!, id) }),
+        editMarkdown: (pos, node, convert) => {
+          const tab = sessions.current.get(id)
+          if (locked.current || !tab?.editor.isEditable || tab.readOnly || document.querySelector('dialog[open]')) return
+          setMenu(null)
+          setMarkdownTarget({ pageId: id, pos, node, convert })
+        },
         editWebsiteLink: (pos, visitedUrl) => {
           const tab = active.current
           if (tab?.id !== id || !tab.editor.isEditable) return
@@ -1725,7 +1749,7 @@ export function App({ api }: { api: DesktopAPI }) {
   }
   function discardClosedSessions(ids: string[]) {
     const open = new Set(ids)
-    pageHistory.current.syncTabs(open)
+    if (pageHistory.current.syncTabs(open)) setNavigation(pageHistory.current.snapshot())
     for (const [id, cached] of sessions.current) {
       if (open.has(id) || hasPanel(id)) continue
       cached.editor.destroy()
@@ -1735,6 +1759,9 @@ export function App({ api }: { api: DesktopAPI }) {
   }
   function openPage(id: string | null, tree: TreeItem[], options: OpenPageOptions = {}) {
     const old = navigationTab.current
+    // Keep the outgoing note's controls steady during the write and read.
+    // The exclusive action still owns the lock and queues further navigation.
+    if (old && old.id !== id && locked.current) setActivity('navigation')
     // Include the initial flush when a split pane has focus.
     const finishSwitch = old && old.id !== id ? old.playback.beginTabSwitch() : undefined
     return loadPage(old, id, tree, options).finally(finishSwitch)
@@ -1859,7 +1886,7 @@ export function App({ api }: { api: DesktopAPI }) {
   async function exclusive(task: () => Promise<void>, modal = false) {
     if (locked.current) return
     locked.current = true
-    setBusy(true)
+    setActivity('busy')
     try {
       await task()
     } catch (e) {
@@ -1867,7 +1894,7 @@ export function App({ api }: { api: DesktopAPI }) {
       else notify(e)
     } finally {
       locked.current = false
-      setBusy(false)
+      setActivity(null)
       const next = queuedActions.current.shift()
       if (next) void exclusive(next)
     }
@@ -2479,15 +2506,30 @@ export function App({ api }: { api: DesktopAPI }) {
       openLinkedDestination({ kind: 'note', id: item.id }, request.source.pos, request.source.pageId)
     }, true)
   }
-  function openLinkedDestination(target: LibraryDestination, pos?: number, sourceId = active.current?.id, row?: LibraryOccurrence) {
+  function openLinkedDestination(target: LibraryDestination, pos?: number, sourceId = active.current?.id,
+    row?: LibraryOccurrence, confirmation?: { skipNext: boolean }) {
     enqueueAction(async () => {
       let tree = latestTree.current
       let item = tree.find(item => item.id === target.id &&
         item.kind === (target.kind === 'notebook' ? 'notebook' : 'page'))
-      if (!item && target.kind === 'note' && sourceId && prefRef.current?.pendingNoteLinks[target.id]) {
+      const current = prefRef.current
+      if (!item && target.kind === 'note' && sourceId && current?.pendingNoteLinks[target.id]) {
+        if (current.confirmPendingNoteCreation && !confirmation) {
+          const source = tree.find(node => node.id === sourceId && node.kind === 'page')
+          if (!source) throw Error(t('A nota de origem não está disponível.'))
+          const parent = linkNoteParent(source, tree, current.linkNoteFolder)
+          const path = notebookPath(tree, trail(tree, parent), ' › ')
+          showForm({
+            type: 'createPendingNote', name: current.pendingNoteLinks[target.id],
+            destination: current.linkNoteFolder === 'after' ? path + ' · ' + t('Logo abaixo da nota de origem') : path,
+            confirm: skipNext => openLinkedDestination(target, pos, sourceId, row, { skipNext }),
+          })
+          return
+        }
         await flush()
         await pendingPrefs.current
         item = await api.createLinkedNote(target.id, sourceId, await linkedTemplate(sourceId))
+        if (confirmation?.skipNext) await commitPreferences({ confirmPendingNoteCreation: false }).catch(notify)
         tree = await api.list()
         replaceTree(tree)
         const location = item.parentId ? t('em “{0}”', notebookPath(tree, trail(tree, item.parentId), ' › ')) : t('na raiz da biblioteca')
@@ -2663,6 +2705,8 @@ export function App({ api }: { api: DesktopAPI }) {
       let needsRecovery = false
       try {
         await openPage(id, tree, { tabIds: tabIds ?? [], recordVisit: false })
+        pageHistory.current.restorePair(last, initial.previousPageId)
+        setNavigation(pageHistory.current.snapshot())
       } finally {
         // A missing or unreadable last note must not hide the rescue dialog.
         if (!disposed) {
@@ -2690,6 +2734,7 @@ export function App({ api }: { api: DesktopAPI }) {
     const flushNotes = () => Promise.all([...sessions.current.values()].map(tab => tab.writer.flush()))
     const checkpoint = () => {
       if (active.current) pauseMathGraphs(active.current.editor)
+      void flushMarkdown().catch(notify)
       void flushNotes().catch(() => {})
     }
     const onVisibility = () => { if (document.hidden) checkpoint() }
@@ -2702,7 +2747,11 @@ export function App({ api }: { api: DesktopAPI }) {
       const saved = await Promise.all([flushPropertyPlayback(), ...tabs])
       return !saved.includes(false)
     }
-    const offBackup = api?.onBeforeBackup(() => flushPlayback('backup'))
+    const offBackup = api?.onBeforeBackup(async () => {
+      await flushMarkdown()
+      await flushNotes()
+      return flushPlayback('backup')
+    })
     let closing: symbol | undefined
     function resumeEditing() {
       if (!closing) return
@@ -2720,6 +2769,7 @@ export function App({ api }: { api: DesktopAPI }) {
       }
     }
     const off = api?.onCloseRequest(async () => {
+      if (markdownGuard.current && !markdownGuard.current.allowClose()) return 'cancel' as const
       if (locked.current || savingFootnotes.current || pendingLinkEdits.current || tagLibrary.pending.current || headers.pending.current) {
         checkpoint()
         return false
@@ -2730,6 +2780,7 @@ export function App({ api }: { api: DesktopAPI }) {
       if (active.current) pauseMathGraphs(active.current.editor)
       for (const tab of displayedViews()) tab.editor.setEditable(false, false)
       try {
+        await flushMarkdown()
         await flushNotes()
         if (closing !== attempt) return false
         rememberView(active.current, true)
@@ -2893,6 +2944,7 @@ export function App({ api }: { api: DesktopAPI }) {
     if (expanded.length !== current.expanded.length) patch.expanded = expanded
     if (collapsed.length !== current.collapsedNotebooks.length) patch.collapsedNotebooks = collapsed
     if (current.lastPageId && !nodes.has(current.lastPageId)) patch.lastPageId = null
+    if (current.previousPageId && !nodes.has(current.previousPageId)) patch.previousPageId = null
     const recent = current.recentlyClosedPageIds.filter(id => nodes.has(id))
     if (recent.length !== current.recentlyClosedPageIds.length) patch.recentlyClosedPageIds = recent
     const recentItems = current.recentItemIds.filter(id => nodes.get(id)?.kind === 'page')
@@ -3316,6 +3368,18 @@ export function App({ api }: { api: DesktopAPI }) {
   }
   const mediaMenu = menu?.name === 'Opções da nota' || menu?.name === 'Exibição da mídia'
   const tableMenu = menu?.name === 'Opções da tabela' || (menu?.name === 'Opções da nota' && editor?.isActive('table'))
+  const contextClipboard = menu && (menu.name === 'Opções da nota' || tableMenu) && editor?.isEditable && <>
+    <NoteClipboardActions api={api} view={editor.view} at={menu.at} close={() => setMenu(null)} notify={notify}
+      copyTarget={tableMenu ? undefined : contextCopyTarget} copyTable={tableMenu ? copyTable : undefined}
+      pasteOptions={preview => setMenu(current => {
+        if (current?.at !== menu.at || current.name !== menu.name) return current
+        const { content } = preview.slice
+        if (content.childCount === 1 && content.firstChild?.type.spec.tableRole === 'table')
+          return { ...current, name: 'Colar tabela' }
+        return { ...current, name: 'Opções de colagem', paste: preview }
+      })} />
+    <hr />
+  </>
   const pasteBackLabel = menu?.tableTrigger ? t('Voltar à tabela') : t('Voltar à nota')
   function backFromPaste() {
     setMenu(current => current && { ...current, name: current.tableTrigger ? 'Opções da tabela' : 'Opções da nota', paste: undefined })
@@ -3332,7 +3396,16 @@ export function App({ api }: { api: DesktopAPI }) {
     card.node.type.name === 'documentFile' && documentFormat(card.node.attrs.src) === 'pdf') ? card : undefined
   const contextMedia = editor && mediaItems.length === 1 && menu?.mediaElement ? mediaAtTarget(editor.view, menu.mediaElement) : undefined
   const contextImage = contextMedia?.node.type.name === 'image' ? contextMedia : undefined
-  const lastVisit = linkVisits.findLast(visit => visit.destination === session?.id && items.some(item => item.id === visit.source))
+  const previousNote = useMemo(() => items.find(item => item.id === navigation.previousAccessId),
+    [items, navigation.previousAccessId])
+  const linkOrigin = useMemo(() => {
+    for (let i = linkVisits.length - 1; i >= 0; i--) {
+      const visit = linkVisits[i]
+      if (visit.destination !== session?.id) continue
+      const source = items.find(item => item.id === visit.source)
+      if (source) return { visit, name: source.name }
+    }
+  }, [items, linkVisits, session?.id])
   const item = targets.length === 1 ? targets[0] : undefined
   const favoriteOccurrences = useMemo(() => {
     if (!item || !prefs?.favorites.length) return []
@@ -3416,6 +3489,11 @@ export function App({ api }: { api: DesktopAPI }) {
     prefer({ plugins: { ...current, [id]: { ...plugin.config, values } } })
   })
   const keyHint = (id: ShortcutId) => shortcutHint(id, prefs.shortcuts) || undefined
+  const recentLabel = t('Voltar à última nota acessada')
+  const recentKey = keyHint('toggleRecentTab')
+  const originAction = linkOrigin && {
+    label: t('Voltar ao trecho de origem'), name: linkOrigin.name, run: () => returnFromLink(linkOrigin.visit),
+  }
   const modeLabel = readOnly ? t('Editar nota') : t('Modo somente leitura')
   const modeIcon = readOnly ? <Pencil /> : <BookOpen />
   const modeCommand = page && <MenuItem label={modeLabel} icon={modeIcon} shortcut={keyHint('toggleReadOnly')}
@@ -3475,8 +3553,10 @@ export function App({ api }: { api: DesktopAPI }) {
       toggleNightMode, 'toggleNightMode', t('night mode leitura noturna') + ' ' + (prefs.nightMode ? 'desativar' : 'ativar'))
     if (prefs.recentlyClosedPageIds.length) add(<RotateCcw />, t('Reabrir última aba fechada'), t('Abas'), reopenTab, 'reopenTab')
     for (const key of ['navigateBack', 'navigateForward', 'toggleRecentTab'] as const) {
-      if (pageHistory.current.destination(key)) add(<CornerUpLeft />, actionLabels[key], t('Navegação'), () => navigate(key), key)
+      if (pageHistory.current.destination(key)) add(<CornerUpLeft />, actionLabels[key], t('Navegação'), () => navigate(key), key,
+        key === 'toggleRecentTab' ? recentLabel : undefined)
     }
+    if (originAction) add(<Link2 />, originAction.label, originAction.name, originAction.run, undefined, t('Voltar à nota de origem'))
     if (!session || !editor || !page) return commands
     const note = page.name
     add(modeIcon, modeLabel, note, toggleReadOnly, 'toggleReadOnly',
@@ -3518,7 +3598,11 @@ export function App({ api }: { api: DesktopAPI }) {
     add(<Link />, t('Inserir link'), note, () => showForm({ type: 'link' }), 'link', t('vínculo URL'))
     if (prefs.enableMath && mathDraft(editor.state))
       add(<Sigma />, t('Inserir fórmula'), note, () => showMath(), 'insertMath', t('TeX LaTeX matemática gráfico equação'))
-    add(<Files />, t('Inserir arquivos'), note, () => showForm({ type: 'insertFiles', pageId: session.id }), undefined, t('anexar anexo PDF'))
+    if (!editor.state.selection.$head.parent.type.spec.code)
+      add(<Files />, t('Inserir arquivos'), note, () => {
+        attachmentPosition.current = editor.state.selection.head
+        showForm({ type: 'insertFiles', pageId: session.id })
+      }, undefined, t('anexar anexo PDF'))
     add(<ImageDown />, t('Inserir imagem'), note, () => void insertFiles(api.pickImages), undefined, 'foto')
     add(<Globe />, t('Inserir imagem da internet'), note, () => showForm({ type: 'webImage' }), undefined, 'URL web')
     add(<SquarePlay />, t('Inserir áudio ou vídeo'), note, () => void insertFiles(api.pickMedia), undefined, t('mídia'))
@@ -3551,8 +3635,9 @@ export function App({ api }: { api: DesktopAPI }) {
   const tagPage = form?.type === 'tagEntry' ? items.find(item => item.id === form.pageId) : undefined
   const viewedTag = form?.type === 'tagNotes' ? tags.find(tag => tag.id === form.id) : undefined
   function noteTags(pageId: string, launcher = false, grip?: React.ReactNode, headerOptions?: React.ReactNode) {
-    const editor = (launcher ? session : primary)?.editor
-    const readOnly = !editor?.isEditable
+    const tab = launcher ? session : primary
+    const editor = tab?.editor
+    const readOnly = switchingPage ? tab?.readOnly : !editor?.isEditable
     return editor && <PageTags key={'tags-' + pageId} readOnly={readOnly} tags={tags} pageId={pageId} show={showForm} editor={editor} counts={prefs!.showTagCounts}
       tagStyle={prefs!.tagStyle} launcher={launcher} grip={grip} headerOptions={headerOptions} shortcut={keyHint('addTag')} assign={(id, assigned) => {
         void tagLibrary.run({ type: 'assign', id, pageId, assigned }).catch(notify)
@@ -3610,6 +3695,9 @@ export function App({ api }: { api: DesktopAPI }) {
     ? <HeaderPanel key={primaryPage.id} readOnly={primary.readOnly} handle={headerHandle} state={headers.state} values={headers.index?.get(primaryPage.id) ?? []}
         pageId={primaryPage.id} hidden={prefs.hidePageHeader} visible={showProperties} actions={headerPlugin.config.values.actions !== false}
         editor={primary.editor} builtin={builtin} update={headers.run} notify={notify}
+        editLinkedMarkdown={prefs.previewMarkdown ? (src, name) => {
+          if (!locked.current) setMarkdownTarget({ pageId: primaryPage.id, pos: null, src, name, convert: false })
+        } : undefined}
         api={api} items={items} open={openMaterial} selectors={showSelectors} toggleSelectors={() => togglePropertySetting('selectors')}
         search={header => openSearch('library', emptyNotebook, { header })} />
     : !prefs.hidePageHeader && builtinKinds.map(kind => <Fragment key={kind}>{builtin(kind)}</Fragment>)
@@ -3641,25 +3729,57 @@ export function App({ api }: { api: DesktopAPI }) {
   const outlineTableItem = outlineTable && session && <MenuItem label={t('Converter em tabela…')} icon={<Table2 />}
     disabled={!outlineTable.source} title={outlineTable.error}
     onClick={() => outlineTable.source && showForm({ type: 'outlineTable', pageId: session.id, source: outlineTable.source })} />
-  const foldAction = editor?.isEditable && (menu?.name === 'Editar' || menu?.name === 'Opções da nota')
-    ? paragraphFoldAction(editor.state) : null
-  const removeFold = foldAction === 'remove'
-  const foldDisabled = !removeFold && !prefs.showListFoldControls
-  const paragraphFoldItem = (menu?.name === 'Editar' || foldAction !== null) && choice(
-    removeFold ? t('Remover recolhimento do trecho') : t('Tornar trecho recolhível'),
-    () => {
-      if (!editor?.isEditable || paragraphFoldAction(editor.state) !== foldAction) return
-      if (applyParagraphFold(editor.view)) editor.view.focus()
-    },
-    removeFold ? <ChevronsUpDown /> : <ChevronsDownUp />, undefined, !foldAction || foldDisabled,
-    foldDisabled ? t('Ative “Expandir ou recolher listas e trechos” em Preferências.')
-      : !foldAction ? t('Selecione dois ou mais parágrafos comuns consecutivos.') : undefined,
-  )
   const insertMathItem = prefs.enableMath && <MenuItem label={t('Inserir fórmula…')} icon={<Sigma aria-hidden="true" />}
     shortcut={keyHint('insertMath')} disabled={!editor?.isEditable || !mathDraft(editor.state)} onClick={() => showMath()} />
   const insertFootnoteItem = prefs.enableFootnotes && <MenuItem label={t('Inserir nota de rodapé…')} icon={<FootnoteIcon aria-hidden="true" />}
     shortcut={keyHint('insertFootnote')}
     disabled={!editor?.isEditable || !canInsertFootnote(editor.state)} onClick={() => showFootnote()} />
+  const markdownPage = markdownTarget && sessions.current.get(markdownTarget.pageId)
+  const mainToolbar = (
+    <Toolbar
+      key={readOnly ? 'reading' : 'editing'}
+      switchingPage={switchingPage}
+      reading={readOnly ? <div className="reading-tools">
+        <span role="status"><BookOpen aria-hidden="true" />{t('Somente leitura')}</span>
+        <button type="button" disabled={activity === 'busy'} title={keyHint('toggleReadOnly')} onClick={toggleReadOnly}>
+          <Pencil aria-hidden="true" />{t('Editar nota')}
+        </button>
+        <Tool label={t('Pesquisar na nota')} onClick={() => openSearch('page')}><Search /></Tool>
+        <Tool label={t('Sumário da nota')} onClick={() => setOutlinePage(session.id)}><ListTree /></Tool>
+      </div> : undefined}
+      properties={headerPlugin && headers.state && page ? {
+        visible: showProperties, selectors: showSelectors,
+        toggle: togglePropertySetting,
+        open: mode => headerHandle.current?.open(mode),
+      } : undefined}
+      openTableDialog={showTableDialog}
+      tableColors={showTableColors}
+      tableMenuOpen={!!menu?.tableTrigger}
+      toggleTableMenu={trigger => setMenu(menu?.tableTrigger === trigger ? null : {
+        name: 'Opções da tabela', at: anchorAt(trigger), tableTrigger: trigger,
+      })}
+      editor={editor}
+      prefs={prefs}
+      zoom={zoom}
+      ownZoom={!!page && Object.hasOwn(prefs.pageZoomOverrides, page.id)}
+      layout={layout}
+      changeZoom={changePageZoom}
+      setOwnZoom={setOwnZoom}
+      prefer={preferView}
+      includeListDescendants={includeListDescendants}
+      onIndentLimit={onIndentLimit}
+      link={() => showForm({ type: 'link' })}
+      math={() => showMath()}
+      image={() => void insertFiles(api.pickImages)}
+      mediaFile={() => void insertFiles(api.pickMedia)}
+      webImage={() => showForm({ type: 'webImage' })}
+      video={() => showForm({ type: 'video' })}
+      otherMediaPages={kind => setFormatOperation({ kind, choice: 'minWidth' })}
+      onTextCase={mode => setFormatOperation({ kind: 'case', mode })}
+      onTextColor={colorText}
+      onOrganizeLines={showOrganizeLines}
+    />
+  )
   return (
     <LibraryAppearance.Provider value={prefs}>
     <StorageProvider read={api.attachmentLocations} mode={prefs.storageIndicators}>
@@ -3736,7 +3856,7 @@ export function App({ api }: { api: DesktopAPI }) {
         <Tool
           label={keyHint('find') ? t('Pesquisar ({0})', keyHint('find')!) : t('Pesquisar')}
           expanded={!!find}
-          onClick={() => find ? setFind(null) : openSearch('preferred', emptyNotebook)}
+          onClick={() => find && !findBar.current?.paused ? setFind(null) : openSearch('preferred', emptyNotebook)}
         >
           <Search />
         </Tool>
@@ -3745,48 +3865,11 @@ export function App({ api }: { api: DesktopAPI }) {
           {prefs.theme === 'dark' ? <Sun /> : <Moon />}
         </Tool>
       </header>
-      <Toolbar
-        key={readOnly ? 'reading' : 'editing'}
-        reading={readOnly ? <div className="reading-tools">
-          <span role="status"><BookOpen aria-hidden="true" />{t('Somente leitura')}</span>
-          <button type="button" disabled={busy} title={keyHint('toggleReadOnly')} onClick={toggleReadOnly}>
-            <Pencil aria-hidden="true" />{t('Editar nota')}
-          </button>
-          <Tool label={t('Pesquisar na nota')} onClick={() => openSearch('page')}><Search /></Tool>
-          <Tool label={t('Sumário da nota')} onClick={() => setOutlinePage(session.id)}><ListTree /></Tool>
-        </div> : undefined}
-        properties={headerPlugin && headers.state && page ? {
-          visible: showProperties, selectors: showSelectors,
-          toggle: togglePropertySetting,
-          open: mode => headerHandle.current?.open(mode),
-        } : undefined}
-        openTableDialog={showTableDialog}
-        tableColors={showTableColors}
-        tableMenuOpen={!!menu?.tableTrigger}
-        toggleTableMenu={trigger => setMenu(menu?.tableTrigger === trigger ? null : {
-          name: 'Opções da tabela', at: anchorAt(trigger), tableTrigger: trigger,
-        })}
-        editor={editor}
-        prefs={prefs}
-        zoom={zoom}
-        ownZoom={!!page && Object.hasOwn(prefs.pageZoomOverrides, page.id)}
-        layout={layout}
-        changeZoom={changePageZoom}
-        setOwnZoom={setOwnZoom}
-        prefer={preferView}
-        includeListDescendants={includeListDescendants}
-        onIndentLimit={onIndentLimit}
-        link={() => showForm({ type: 'link' })}
-        math={() => showMath()}
-        image={() => void insertFiles(api.pickImages)}
-        mediaFile={() => void insertFiles(api.pickMedia)}
-        webImage={() => showForm({ type: 'webImage' })}
-        video={() => showForm({ type: 'video' })}
-        otherMediaPages={kind => setFormatOperation({ kind, choice: 'minWidth' })}
-        onTextCase={mode => setFormatOperation({ kind: 'case', mode })}
-        onTextColor={colorText}
-        onOrganizeLines={showOrganizeLines}
-      />
+      <MarkdownToolbarHost>{mainToolbar}</MarkdownToolbarHost>
+      {markdownTarget && markdownPage && <MarkdownFileEditor
+        api={api} prefs={prefs} page={markdownPage} target={markdownTarget} guard={markdownGuard}
+        toolbar={markdown => cloneElement(mainToolbar, { editor: null, properties: undefined, reading: undefined, markdown })}
+        close={() => setMarkdownTarget(undefined)} created={openRecoveredCopy} />}
       <div className="workspace" data-panel-reopened={panelWasCollapsed ? '' : undefined}>
         {!prefs.panelCollapsed && (
           <>
@@ -3823,6 +3906,7 @@ export function App({ api }: { api: DesktopAPI }) {
               expandAll={(expanded, leafPagesCollapsed) => {
                 prefer({ expanded, leafPagesCollapsed, collapsedNotebooks: [] })
               }}
+              trashItemCount={trashHistory.itemCount}
               openTrash={() => {
                 setMenu(null)
                 setTrashOpen(true)
@@ -3888,9 +3972,11 @@ export function App({ api }: { api: DesktopAPI }) {
                 <PanelLeftOpen />
               </Tool>
             )}
-            <NavigationControls items={items} {...navigation} navigate={navigate} shortcuts={prefs.shortcuts} />
-            <Tool label={t('Voltar à nota de origem')} disabled={busy || !lastVisit}
-              onClick={() => { if (lastVisit) returnFromLink(lastVisit) }}><CornerUpLeft /></Tool>
+            <NavigationControls items={items} {...navigation} navigate={navigate} shortcuts={prefs.shortcuts}
+              origin={busy ? undefined : originAction} />
+            <Tool label={recentLabel} disabled={!previousNote || activity === 'busy'}
+              hint={[recentLabel, previousNote?.name, recentKey].filter(Boolean).join(' · ')}
+              onClick={() => navigate('toggleRecentTab')}><CornerUpLeft aria-hidden="true" /></Tool>
             <TabStrip ids={prefs.openPageIds ?? []} items={items} activeId={primary?.id} onCopyLink={copyNoteLink}
               split={{ panels, limit: splitLimit, open: splitPage, closeNote: closeNotePanels, closeAll: () => closePanels(),
                 isolatedPageId: isolation?.pageId, isolate: isolatePanels,
@@ -3904,7 +3990,7 @@ export function App({ api }: { api: DesktopAPI }) {
               recentlyClosed={prefs.recentlyClosedPageIds} readOnlyPageIds={prefs.readOnlyPageIds} shortcuts={prefs.shortcuts} />
             {prefs.showSelectionIndicator && page && editor && <SelectionIndicator key={page.id} editor={editor}
               source={page} items={items} context={linkEditContext} notice={notifyLibraryAction} notify={notify} />}
-            {page && !readOnly && <Tool label={t('Modo somente leitura')} disabled={busy}
+            {page && !readOnly && <Tool label={t('Modo somente leitura')} disabled={activity === 'busy'}
               hint={[t('Modo somente leitura'), keyHint('toggleReadOnly')].filter(Boolean).join(' · ')}
               onClick={toggleReadOnly}><BookOpen /></Tool>}
             {page && noteTags(page.id, true)}
@@ -4052,6 +4138,7 @@ export function App({ api }: { api: DesktopAPI }) {
                         ? event.target.closest('.math-expression') : null
                     }}
                     onContextMenuCapture={event => {
+                      if (event.target instanceof Element && event.target.closest('.markdown-inline')) return
                       const expression = mathContextTarget.current ??
                         (event.target instanceof Element && event.target.closest('.math-expression'))
                       mathContextTarget.current = null
@@ -4075,9 +4162,14 @@ export function App({ api }: { api: DesktopAPI }) {
                         const at = { x: event.clientX, y: event.clientY }
                         const { view } = editor
                         const markerHead = clickedMarker(event.nativeEvent)
-                        contextCopyTarget.current = copyTargetAt(view, event.target)
                         attachmentPosition.current = markerHead ? view.posAtDOM(markerHead, 0)
                           : view.posAtCoords({ left: at.x, top: at.y })?.pos ?? view.state.selection.head
+                        // A read-only right click leaves the caret in its previous line or cell.
+                        // Capture the clicked target without moving it or losing a selection.
+                        const cell = event.target instanceof Element && event.target.closest('td,th')
+                        const pos = cell ? view.posAtDOM(cell, 0) : attachmentPosition.current
+                        contextCopyTarget.current = copyTargetAt(view, event.target)
+                          ?? Selection.near(view.state.doc.resolve(pos)).getBookmark()
                         setMenu({ name: 'Opções da nota', at, ...contextLinks(tab, event.target) })
                         return
                       }
@@ -4260,18 +4352,8 @@ export function App({ api }: { api: DesktopAPI }) {
           {menu.expansion && <TableExpandActions target={menu.expansion} close={() => setMenu(null)} />}
           {tableMenu && editor?.isEditable && <>
             <TableParagraphActions editor={editor} reference={menu.tableReference} close={() => setMenu(null)} />
-            <NoteClipboardActions api={api} view={editor.view} at={menu.at} copyTable={copyTable}
-              close={() => setMenu(null)} notify={notify} />
+            {contextClipboard}
           </>}
-          {(menu.name === 'Opções da nota' || tableMenu) && editor?.isEditable &&
-            <NotePasteActions api={api} view={editor.view} at={menu.at} close={() => setMenu(null)} notify={notify}
-              options={preview => setMenu(current => {
-                if (current?.at !== menu.at || current.name !== menu.name) return current
-                const { content } = preview.slice
-                if (content.childCount === 1 && content.firstChild?.type.spec.tableRole === 'table')
-                  return { ...current, name: 'Colar tabela' }
-                return { ...current, name: 'Opções de colagem', paste: preview }
-              })} />}
           {menu.name === 'Opções de colagem' && menu.paste && session && editor?.isEditable &&
             <PasteOptionsMenu view={editor.view} slice={menu.paste.slice}
               paste={options => pasteWithOptions(menu.paste!, options)}
@@ -4489,10 +4571,10 @@ export function App({ api }: { api: DesktopAPI }) {
               openMatches={showTableMatches}
               pointer={menu.tableReference && !menu.keyboard ? menu.at : undefined}
               onIndent={action => runEditorAction(editor, action, { includeListDescendants, onIndentLimit })} />}
+          {!tableMenu && contextClipboard}
           {menu.name === 'Opções da nota' && editor?.isEditable && <>
             {!tableMenu && !hasSelection(editor.state) && choice(t('Inserir tabela…'), showTableDialog, <Table2 />)}
             {outlineTableItem}
-            {paragraphFoldItem}
             {!tableMenu && <TaskCheckboxAction editor={editor} close={() => setMenu(null)} />}
           </>}
           {menu.name === 'Opções da nota' && editor?.isEditable && !contextLink && !mediaItems.length &&
@@ -4620,7 +4702,6 @@ export function App({ api }: { api: DesktopAPI }) {
               )}
               {organizeLinesItem}
               {outlineTableItem}
-              {paragraphFoldItem}
               {choice(t('Apagar linhas em branco…'), () => setFormatOperation({ kind: 'blankLines' }), <Eraser />,
                 undefined, busy || !items.some(item => item.kind === 'page'))}
               {insertMathItem}
@@ -4650,8 +4731,8 @@ export function App({ api }: { api: DesktopAPI }) {
                 hint={prefs.nightMode ? t('Ativado') : t('Desativado')} pressed={prefs.nightMode} onClick={toggleNightMode} />
               {openMediaCommand()}
               {choice(t('Sumário da nota'), () => setOutlinePage(session!.id), <ListTree />, undefined, !session)}
-              {choice(t('Expandir ou recolher títulos'), () => setMenu({ name: 'Expandir ou recolher títulos', at: menu.at }), <ListTree />,
-                undefined, !prefs.showHeadingFoldControls || !editor || !headingSectionsFromLevel(editor.state, 1).length)}
+              {prefs.showHeadingFoldControls && choice(t('Expandir ou recolher títulos'), () => setMenu({ name: 'Expandir ou recolher títulos', at: menu.at }), <ListTree />,
+                undefined, !editor || !headingSectionsFromLevel(editor.state, 1).length)}
               {positions.map(([pageAlignment, label, Icon]) => layout.value.pageAlignment !== pageAlignment &&
                 <Fragment key={pageAlignment}>{choice(label, () => layout.change({ pageAlignment }), <Icon />)}</Fragment>)}
               {choice(
@@ -4668,16 +4749,16 @@ export function App({ api }: { api: DesktopAPI }) {
           )}
           {menu.name === 'Expandir ou recolher títulos' && prefs.showHeadingFoldControls && editor && <>
             {choice(t('Expandir todas as seções'), () => {
-              restoreHeadingFolds(editor.view, closedNonHeadingFolds(editor.state))
+              restoreHeadingFolds(editor.view, [])
               editor.view.focus()
-            }, undefined, undefined, readHeadingFolds(editor.state).length === closedNonHeadingFolds(editor.state).length)}
+            }, undefined, undefined, !readHeadingFolds(editor.state).length)}
             <hr />
             {[1, 2, 3, 4, 5, 6].map(level => {
               const positions = headingSectionsFromLevel(editor.state, level)
               return <MenuItem key={level} label={t('Recolher a partir de H') + level} disabled={!positions.length}
                 onClick={() => {
                   setMenu(null)
-                  restoreHeadingFolds(editor.view, [...closedNonHeadingFolds(editor.state), ...positions])
+                  restoreHeadingFolds(editor.view, positions)
                   editor.view.focus()
                 }} />
             })}
@@ -4769,9 +4850,12 @@ export function App({ api }: { api: DesktopAPI }) {
               />
             </>
           )}
-          {menu.name === 'Opções da nota' && (!tableMenu || readOnly) && editor && <NoteClipboardActions api={api} view={editor.view}
-            at={menu.at} copyTarget={contextCopyTarget} close={() => setMenu(null)} notify={notify} />}
-          {menu.name === 'Opções da nota' && readOnly && modeCommand}
+          {menu.name === 'Opções da nota' && readOnly && editor && <>
+            <NoteClipboardActions api={api} view={editor.view} at={menu.at} copyTarget={contextCopyTarget}
+              close={() => setMenu(null)} notify={notify} />
+            <hr />
+            {modeCommand}
+          </>}
         </Popup>
       )}
       {libraries.overlay()}
@@ -4832,6 +4916,7 @@ export function App({ api }: { api: DesktopAPI }) {
         }} />}
       {trashOpen && (
         <TrashDialog
+          onItemCountChange={updateTrashCount}
           api={api}
           items={items}
           focusEntryId={trashFocus}
@@ -4851,10 +4936,10 @@ export function App({ api }: { api: DesktopAPI }) {
       {form?.type === 'ocr' ? (
         <OcrManager scope={form.scope} api={api} sessions={sessions.current} prefs={prefs} enable={commitPreferences} close={closeEditorForm} />
       ) : form?.type === 'insertFiles' ? (
-        <InsertFilesDialog rules={prefs.fileAssociations} choose={formats => {
+        <InsertFilesDialog rules={prefs.fileAssociations} choose={(formats, mode) => {
           const pos = attachmentPosition.current
           setForm(null)
-          if (active.current?.id === form.pageId && pos !== null) void insertFiles(() => api.pickFiles(formats), pos)
+          if (active.current?.id === form.pageId && pos !== null) void insertFiles(() => api.pickFiles(formats, mode), pos)
         }} close={() => {
           setForm(null)
           requestAnimationFrame(() => { if (active.current?.id === form.pageId) active.current.editor.view.focus() })
@@ -4870,6 +4955,25 @@ export function App({ api }: { api: DesktopAPI }) {
           paste={options => pasteWithOptions(form.preview, options)} />
       ) : form?.type === 'tableText' ? editor && session?.id === form.pageId && (
         <TableTextDialog table={form.table} close={closeEditorForm} insert={blocks => insertTableText(editor.view, blocks)} />
+      ) : form?.type === 'createPendingNote' ? (
+        <Dialog title={t('Criar nota?')} close={closeEditorForm} keepMarkerSelection>
+          <div className="pending-note-details">
+            <p>{t('Deseja criar e abrir a nota “{0}”?', form.name)}</p>
+            <p><strong>{t('Destino')}:</strong> {form.destination}</p>
+          </div>
+          <label className="pref-check">
+            <input type="checkbox" checked={form.skipNext ?? false}
+              onChange={event => setForm({ ...form, skipNext: event.target.checked })} />
+            {t('Não perguntar novamente')}
+          </label>
+          <div className="dialog-actions">
+            <button type="button" className="cancel" data-initial-focus onClick={closeEditorForm}>{t('Cancelar')}</button>
+            <button type="button" className="primary" onClick={() => {
+              setForm(null)
+              form.confirm(!!form.skipNext)
+            }}>{t('Criar e abrir')}</button>
+          </div>
+        </Dialog>
       ) : form?.type === 'removeObjects' ? editor && session?.id === form.pageId && (
         <Dialog title={form.title} close={closeEditorForm} keepMarkerSelection>
           <p>{form.summary} {keyHint('undo') && t('Você pode desfazer esta ação com {0}.', keyHint('undo')!)}</p>

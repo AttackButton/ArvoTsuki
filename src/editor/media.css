@@ -217,6 +217,12 @@
 .media-file video { width: min(32rem, 100%); max-height: 60vh; background: #141414 }
 .media-file audio { width: min(22rem, 100%) }
 .media-file:has(video) { width: min(32rem, 100%) }
+/* Chromium measures the played and buffered segments in screen pixels, then
+   scales them again with the note. Keep only the native timeline at 1:1. */
+video[controls]::-webkit-media-controls-timeline {
+  zoom: calc(1 / var(--page-zoom, 1));
+  filter: url('./video-timeline.svg?no-inline#progress');
+}
 /* A drag starting on the player belongs to its native controls. Otherwise
    Chromium drags the enclosing figure and cancels the seek. */
 .media-file:has(> video:active) { -webkit-user-drag: none }

@@ -80,22 +80,20 @@ for (const cut of [false, true]) for (const otherNote of [false, true]) {
   })
 }
 
-test('colar o título em outro recuo mantém a lista interna fechada e adapta só os marcadores automáticos', async ({ page }) => {
+test('colar a seção fechada em outro recuo adapta só os marcadores automáticos da lista interna', async ({ page }) => {
   await page.evaluate(async () => {
     const api = window.desktop
     const source = ['## Compras', '<ol><li><p>Material</p><ul><li><p>Papel</p></li>' +
       '<li data-marker-style="hollow-spade"><p>Tinta</p></li></ul></li></ol>',
       '## Destino', '<p data-indent="1"></p>', '## Fim']
     const id = (await api.preferences()).lastPageId!
-    await api.setPreferences({ showListFoldControls: true })
     await api.savePage(id, source.join('\n\n'), (await api.readPage(id)).revision)
   })
   await page.reload()
   const note = editor(page)
   const markers = () => note.locator('li').evaluateAll(items => items.map(item => item.getAttribute('data-list-marker')))
   await expect.poll(markers).toEqual(['1.', '◦', '♤'])
-  for (const label of ['item: Material', 'seção: Compras'])
-    await note.getByRole('button', { name: 'Recolher ' + label, exact: true }).click()
+  await note.getByRole('button', { name: 'Recolher seção: Compras', exact: true }).click()
   await note.locator('h2').first().click()
   await page.keyboard.press('Control+t')
   await page.keyboard.press('Control+c')
@@ -104,8 +102,6 @@ test('colar o título em outro recuo mantém a lista interna fechada e adapta s�
   await expect.poll(markers).toEqual(['1.', '◦', '♤', 'a.', '▪', '♤'])
   await expect(visible(note)).toHaveText(['Compras', 'Destino', 'Compras', 'Fim'])
   await note.getByRole('button', { name: 'Expandir seção: Compras' }).last().click()
-  await expect(note.locator('li:visible > p')).toHaveText(['Material'])
-  await note.getByRole('button', { name: 'Expandir item: Material' }).click()
   await expect(note.locator('li:visible > p')).toHaveText(['Material', 'Papel', 'Tinta'])
 })
 

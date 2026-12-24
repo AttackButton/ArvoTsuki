@@ -1,10 +1,12 @@
-import type { Page } from '@playwright/test'
-import { expect, test } from './studyFixture'
+import type { ElectronApplication, Page } from '@playwright/test'
+import { closeTestApp } from './electronFixture'
+import { expect, launch, test } from './studyFixture'
 import { openTreeNoteInNewTab, trashViaContextMenu, treeRow } from './tree'
 
 const article = 'Artigo 5º'
 const project = 'ArcoVerde'
 const historyTitle = 'Abas recentemente acessadas'
+const recentTitle = 'Voltar à última nota acessada'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function addNotes(page: Page, names: string[]) {
@@ -16,6 +18,68 @@ async function addNotes(page: Page, names: string[]) {
   await page.reload()
   await expect(page.getByRole('tab', { selected: true })).toHaveText(article)
 }
+
+async function afterRestart(app: ElectronApplication, dataDir: string, check: (page: Page) => Promise<void>) {
+  await closeTestApp(app)
+  const reopened = await launch(dataDir)
+  try {
+    const page = await reopened.firstWindow()
+    await expect(page.getByRole('textbox', { name: 'Conteúdo da nota' })).toBeVisible()
+    await check(page)
+  } finally {
+    await closeTestApp(reopened)
+  }
+}
+
+test('ao reiniciar, a seta e Ctrl+Tab retomam a dupla visitada sem restaurar Voltar e Avançar', async ({ page, app, dataDir }) => {
+  await addNotes(page, ['Resumo'])
+  await openTreeNoteInNewTab(page, project)
+  await treeRow(page, 'Resumo').click({ button: 'middle' })
+  await expect(page.getByRole('tab')).toHaveText([article, project, 'Resumo'])
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(project)
+  await afterRestart(app, dataDir, async win => {
+    const current = win.getByRole('tab', { selected: true })
+    const recent = button(win, recentTitle)
+    await expect(win.getByRole('tab')).toHaveText([article, project, 'Resumo'])
+    await expect(current).toHaveText(project)
+    await expect(button(win, 'Voltar')).toBeDisabled()
+    await expect(button(win, 'Avançar')).toBeDisabled()
+    await expect(recent).toHaveAttribute('title', recentTitle + ' · ' + article + ' · Ctrl+Tab')
+    await recent.click()
+    await expect(current).toHaveText(article)
+    await win.keyboard.press('Control+Tab')
+    await expect(current).toHaveText(project)
+    await expect(win.getByRole('tab')).toHaveText([article, project, 'Resumo'])
+  })
+})
+
+test('ao reiniciar sem a aba anterior da dupla, a seta não escolhe uma visita mais antiga', async ({ page, app, dataDir }) => {
+  await addNotes(page, ['Resumo'])
+  await openTreeNoteInNewTab(page, project)
+  await page.getByRole('tab', { name: article, exact: true }).click()
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(article)
+  await openTreeNoteInNewTab(page, 'Resumo')
+  await page.getByRole('tab', { name: article, exact: true }).click({ button: 'middle' })
+  await expect(page.getByRole('tab')).toHaveText([project, 'Resumo'])
+  await afterRestart(app, dataDir, async win => {
+    await expect(win.getByRole('tab', { selected: true })).toHaveText('Resumo')
+    await expect(button(win, recentTitle)).toBeDisabled()
+    await win.keyboard.press('Control+Tab')
+    await expect(win.getByRole('tab')).toHaveText([project, 'Resumo'])
+    await expect(win.getByRole('tab', { selected: true })).toHaveText('Resumo')
+  })
+})
+
+test('ao reiniciar, a aba aberta em segundo plano só entra na dupla depois de selecionada', async ({ page, app, dataDir }) => {
+  await treeRow(page, project).click({ button: 'middle' })
+  await expect(page.getByRole('tab')).toHaveText([article, project])
+  await afterRestart(app, dataDir, async win => {
+    await expect(win.getByRole('tab', { selected: true })).toHaveText(article)
+    await expect(button(win, recentTitle)).toBeDisabled()
+    await win.getByRole('tab', { name: project, exact: true }).click()
+    await expect(button(win, recentTitle)).toHaveAttribute('title', recentTitle + ' · ' + article + ' · Ctrl+Tab')
+  })
+})
 
 test('os atalhos percorrem o histórico com foco na árvore e no editor e alternam as duas últimas notas', async ({ page }) => {
   await addNotes(page, ['Resumo', 'Agenda'])
@@ -48,6 +112,171 @@ test('os atalhos percorrem o histórico com foco na árvore e no editor e altern
   await expect(forward).toBeEnabled()
   await page.keyboard.press('Alt+Shift+ArrowUp')
   await expect(page.getByRole('tab')).toHaveText([article, 'Resumo', 'Agenda'])
+})
+
+test('Ctrl+Tab e a seta mantêm os botões da barra estáveis entre duas notas editáveis', async ({ page }) => {
+  await openTreeNoteInNewTab(page, project)
+  const current = page.getByRole('tab', { selected: true })
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  const recent = button(page, recentTitle)
+  const color = button(page, 'Aplicar cor do texto')
+  await editor.press('Control+End')
+  await color.click()
+  await page.keyboard.type(' Edição pendente')
+  await expect(color).toHaveAttribute('aria-pressed', 'true')
+  const labels = [recentTitle, 'Aplicar cor do texto', 'Cor do texto', 'Aplicar marca-texto',
+    'Cores do marca-texto', 'Alinhamento', 'Organizar linhas…', 'Modo somente leitura']
+  for (const name of labels) await expect(button(page, name)).toBeEnabled()
+  await expect(button(page, 'Adicionar tag')).toBeVisible()
+  // A button can be disabled and re-enabled between Playwright's two checks.
+  const observe = await page.evaluateHandle(labels => {
+    const controls = labels.map(label => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!)
+    const nav = document.querySelector('.doc-nav')!
+    const changed = new Set<string>()
+    const observer = new MutationObserver(records => {
+      for (const { type, target } of records) if (type === 'attributes') changed.add((target as HTMLButtonElement).ariaLabel!)
+      // The tag button belongs to each note and may be replaced in the same render.
+      if (!nav.querySelector('button[aria-label="Adicionar tag"]')) changed.add('Adicionar tag')
+    })
+    observer.observe(nav, { childList: true, subtree: true })
+    for (const control of controls) observer.observe(control, { attributeFilter: ['disabled'] })
+    return () => {
+      observer.disconnect()
+      for (const control of controls) if (!control.isConnected) changed.add(control.ariaLabel!)
+      return [...changed]
+    }
+  }, labels)
+  await page.keyboard.press('Control+Tab')
+  await expect(current).toHaveText(article)
+  await expect(editor).toBeFocused()
+  await expect(color).toHaveAttribute('aria-pressed', 'false')
+  await expect(recent).toHaveAttribute('title', recentTitle + ' · ' + project + ' · Ctrl+Tab')
+  await recent.click()
+  await expect(current).toHaveText(project)
+  await expect(editor).toBeFocused()
+  await expect(editor).toContainText('Edição pendente')
+  await expect(color).toHaveAttribute('aria-pressed', 'true')
+  await expect(recent).toHaveAttribute('title', recentTitle + ' · ' + article + ' · Ctrl+Tab')
+  for (const name of labels) await expect(button(page, name)).toBeEnabled()
+  expect(await observe.evaluate(stop => stop())).toEqual([])
+})
+
+test('durante uma leitura lenta a seta aceita outra troca e a barra protege a nota de saída', async ({ page, app }) => {
+  const snapshot = await page.evaluate(async () => {
+    const api = window.desktop
+    return api.readPage((await api.preferences()).lastPageId!)
+  })
+  await openTreeNoteInNewTab(page, project)
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  const current = page.getByRole('tab', { selected: true })
+  const arrow = button(page, recentTitle)
+  await app.evaluate(({ BrowserWindow, ipcMain }, snapshot) => {
+    BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce('notes:readPage', () =>
+      new Promise(resolve => ipcMain.once('test:finishRead', () => resolve(snapshot))))
+  }, snapshot)
+  try {
+    await page.keyboard.press('Control+Tab')
+    await expect.poll(() => app.evaluate(({ ipcMain }) => ipcMain.listenerCount('test:finishRead'))).toBe(1)
+    await expect(editor).toHaveAttribute('contenteditable', 'false')
+    await button(page, 'Cor do texto').click()
+    await expect(page.getByRole('group', { name: 'Cor do texto', exact: true })).toHaveCount(0)
+    await button(page, 'Adicionar tag').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await arrow.click()
+    await expect(current).toHaveText(project)
+  } finally {
+    await app.evaluate(({ ipcMain }) => ipcMain.emit('test:finishRead'))
+  }
+  await expect(editor).toBeEditable()
+  await expect(current).toHaveText(project)
+  await expect(arrow).toHaveAttribute('title', recentTitle + ' · ' + article + ' · Ctrl+Tab')
+  await button(page, 'Cor do texto').click()
+  await expect(page.getByRole('group', { name: 'Cor do texto', exact: true })).toBeVisible()
+})
+
+test('a barra acompanha o modo somente leitura ao alternar com Ctrl+Tab e a seta', async ({ page }) => {
+  await openTreeNoteInNewTab(page, project)
+  const current = page.getByRole('tab', { selected: true })
+  const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+  await button(page, 'Modo somente leitura').click()
+  await expect(editor).toHaveAttribute('aria-readonly', 'true')
+  await page.keyboard.press('Control+Tab')
+  await expect(current).toHaveText(article)
+  await expect(editor).toBeEditable()
+  await expect(button(page, 'Cor do texto')).toBeEnabled()
+  await button(page, recentTitle).click()
+  await expect(current).toHaveText(project)
+  await expect(editor).toHaveAttribute('aria-readonly', 'true')
+  await expect(page.getByRole('toolbar', { name: 'Leitura' })).toBeVisible()
+  await expect(button(page, 'Cor do texto')).toHaveCount(0)
+})
+
+test('a seta curva alterna como Ctrl+Tab e a origem do link continua disponível depois de outras visitas', async ({ page }) => {
+  await page.evaluate(async project => {
+    const api = window.desktop
+    const source = (await api.preferences()).lastPageId!
+    const target = (await api.list()).find(item => item.name === project)!
+    await api.savePage(source, 'Veja a [Aula](arvotsuki://note/' + target.id + ')', (await api.readPage(source)).revision)
+    await api.create('page', target.parentId, 'Exercícios')
+  }, project)
+  await page.reload()
+  const recent = button(page, recentTitle)
+  const current = page.getByRole('tab', { selected: true })
+  const link = page.getByRole('link', { name: 'Aula', exact: true })
+  await expect(recent).toBeDisabled()
+  await link.click({ modifiers: ['Control'] })
+  await expect(current).toHaveText(project)
+  await expect(recent).toHaveAttribute('title', recentTitle + ' · ' + article + ' · Ctrl+Tab')
+  await openTreeNoteInNewTab(page, 'Exercícios')
+  await page.getByRole('tab', { name: project, exact: true }).click()
+  await expect(recent).toHaveAttribute('title', recentTitle + ' · Exercícios · Ctrl+Tab')
+  await recent.click()
+  await expect(current).toHaveText('Exercícios')
+  await expect(button(page, 'Voltar')).toHaveAttribute('title', new RegExp(project))
+  await page.keyboard.press('Control+Tab')
+  await expect(current).toHaveText(project)
+  await button(page, historyTitle).click()
+  const source = page.getByRole('menuitem', { name: 'Voltar ao trecho de origem', exact: true })
+  await expect(source).toHaveAccessibleDescription(article)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+p')
+  const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
+  await palette.getByRole('combobox').fill('Voltar à nota de origem')
+  await expect(palette.getByRole('option', { selected: true })).toContainText('Voltar ao trecho de origem')
+  await page.keyboard.press('Enter')
+  await expect(current).toHaveText(article)
+  await expect(link).toBeInViewport()
+  await recent.click()
+  await expect(current).toHaveText(project)
+  await button(page, historyTitle).click()
+  await expect(source).toHaveCount(0)
+})
+
+test('a seta respeita o atalho configurado, a troca na mesma aba e a última visita após Voltar', async ({ page }) => {
+  await page.evaluate(() => window.desktop.setPreferences({ shortcuts: { toggleRecentTab: 'Ctrl+F8' } }))
+  await addNotes(page, ['Resumo', 'Agenda'])
+  const recent = button(page, recentTitle)
+  const tabs = page.getByRole('tab')
+  await treeRow(page, project).click()
+  await expect(recent).toHaveAttribute('title', recentTitle + ' · ' + article + ' · Ctrl+F8')
+  await recent.click()
+  await expect(tabs).toHaveText([article])
+  await page.keyboard.press('Control+F8')
+  await expect(tabs).toHaveText([project])
+  await treeRow(page, 'Resumo').click()
+  await treeRow(page, 'Agenda').click({ button: 'middle' })
+  await expect(tabs).toHaveText(['Resumo', 'Agenda'])
+  await button(page, 'Voltar').click()
+  await expect(tabs).toHaveText([project, 'Agenda'])
+  await expect(button(page, 'Voltar')).toHaveAttribute('title', new RegExp(article))
+  await expect(recent).toHaveAttribute('title', recentTitle + ' · Resumo · Ctrl+F8')
+  await recent.click()
+  await expect(tabs).toHaveText(['Resumo', 'Agenda'])
+  await expect(page.getByRole('textbox', { name: 'Conteúdo da nota' })).toBeFocused()
+  await button(page, historyTitle).click()
+  await page.keyboard.press('Control+F8')
+  await expect(tabs).toHaveText([project, 'Agenda'])
+  await expect(page.getByRole('menu', { name: historyTitle })).toBeHidden()
 })
 
 test('navega entre abas e dentro da mesma aba, preserva o grupo e descarta o avanço ao mudar de rumo', async ({ page }) => {
@@ -155,6 +384,7 @@ test('o histórico reabre abas fechadas, atualiza o caminho de notas movidas e p
   await trashViaContextMenu(page, article)
   await expect(tabs).toHaveText([project])
   await expect(back).toBeDisabled()
+  await expect(button(page, recentTitle)).toBeDisabled()
   await button(page, historyTitle).click()
   await expect(page.getByRole('menuitem')).toHaveCount(1)
   await page.keyboard.press('Escape')

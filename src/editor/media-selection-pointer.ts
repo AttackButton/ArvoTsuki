@@ -14,7 +14,7 @@ export function trackMediaSelection(view: EditorView, previousSpans: (state: Edi
     const target = event.target
     if (!canSelect(view) || event.button !== 0 || event.altKey || !(event.ctrlKey || event.metaKey || event.shiftKey) ||
       !(target instanceof Element) ||
-      target.closest('input, textarea, select, .object-handles, .website-nav, .document-pdf-nav, .popup, [data-fullscreen], :fullscreen'))
+      target.closest('input, textarea, select, [data-markdown-visual], .object-handles, .website-nav, .document-pdf-nav, .popup, [data-fullscreen], :fullscreen'))
       return false
     if (target.closest('.pdf-pages[data-pdf-tool=objects], .pdf-note-pin')) return false
     if (!event.shiftKey) {

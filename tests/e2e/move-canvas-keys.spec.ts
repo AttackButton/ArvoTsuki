@@ -8,7 +8,6 @@ async function open(page: Page, markdown: string) {
   await page.evaluate(async source => {
     const api = window.desktop
     const id = (await api.preferences()).lastPageId!
-    await api.setPreferences({ showListFoldControls: true })
     await api.savePage(id, source, (await api.readPage(id)).revision)
   }, markdown)
   await page.reload()
@@ -26,8 +25,8 @@ function selection(note: Locator) {
 
 test('Alt+↓ desloca o único título numerado fechado e preserva as dobras internas ao reabrir', async ({ page, app, dataDir }) => {
   const note = await open(page, '7. # Plano\n\nTexto\n\n## Etapa\n\n- Pai\n  - Filho')
-  for (const label of ['item: Pai', 'seção: Etapa', 'seção: Plano'])
-    await note.getByRole('button', { name: 'Recolher ' + label, exact: true }).click()
+  for (const label of ['Etapa', 'Plano'])
+    await note.getByRole('button', { name: 'Recolher seção: ' + label, exact: true }).click()
   async function check(current: Locator, count: number) {
     const blanks = Array<string>(count).fill('')
     await expect(current.locator(':scope > :visible')).toHaveText([...blanks, 'Plano'])
@@ -55,8 +54,6 @@ test('Alt+↓ desloca o único título numerado fechado e preserva as dobras int
     await loaded.getByRole('button', { name: 'Expandir seção: Plano' }).click()
     await expect(loaded.locator(':scope > :visible')).toHaveText(['', 'Plano', 'Texto', 'Etapa'])
     await loaded.getByRole('button', { name: 'Expandir seção: Etapa' }).click()
-    await expect(loaded.locator('ul li:visible > p')).toHaveText(['Pai'])
-    await loaded.getByRole('button', { name: 'Expandir item: Pai' }).click()
     await expect(loaded.locator('ul li:visible > p')).toHaveText(['Pai', 'Filho'])
   } finally { await closeTestApp(reopened) }
 })

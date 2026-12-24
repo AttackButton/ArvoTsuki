@@ -6,7 +6,6 @@ const editor = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da n
 async function open(page: Page, markdown: string) {
   await page.evaluate(async source => {
     const api = window.desktop
-    await api.setPreferences({ showListFoldControls: true })
     const id = (await api.preferences()).lastPageId!
     await api.savePage(id, source, (await api.readPage(id)).revision)
   }, markdown)
@@ -15,10 +14,10 @@ async function open(page: Page, markdown: string) {
   return editor(page)
 }
 
-test('Alt+↓ leva seção, subtítulo e lista recolhidos juntos e conserva os três ao reabrir', async ({ page, app, dataDir }) => {
+test('Alt+↓ leva a lista com a seção e o subtítulo recolhidos e conserva a numeração ao reabrir', async ({ page, app, dataDir }) => {
   const note = await open(page, '## Plano\n\nTexto\n\n### Etapa\n\n7. Pai\n   - Filho\n\n## Outra\n\nCorpo\n\n## Fim')
-  for (const label of ['item: Pai', 'seção: Etapa', 'seção: Plano'])
-    await note.getByRole('button', { name: 'Recolher ' + label, exact: true }).click()
+  for (const label of ['Etapa', 'Plano'])
+    await note.getByRole('button', { name: 'Recolher seção: ' + label, exact: true }).click()
   await note.locator('h2').first().click()
   await page.keyboard.press('Home')
   await page.keyboard.press('ArrowRight')
@@ -36,17 +35,16 @@ test('Alt+↓ leva seção, subtítulo e lista recolhidos juntos e conserva os t
   try {
     const loaded = editor(await reopened.firstWindow())
     await expect(loaded.locator(':scope > :visible')).toHaveText(['Outra', 'Plano', 'Corpo', 'Fim'])
-    for (const label of ['seção: Plano', 'seção: Etapa', 'item: Pai'])
-      await loaded.getByRole('button', { name: 'Expandir ' + label, exact: true }).click()
+    for (const label of ['Plano', 'Etapa'])
+      await loaded.getByRole('button', { name: 'Expandir seção: ' + label, exact: true }).click()
     await expect(loaded.locator('li:visible > p')).toHaveText(['Pai', 'Filho'])
     await expect(loaded.locator('ol > li')).toHaveAttribute('data-list-marker', '7.')
   } finally { await closeTestApp(reopened) }
 })
 
-test('a guia de arraste pula o corpo invisível sem separar o trecho recolhido', async ({ page }) => {
-  const passage = ['Tema', 'Um', 'Dois'].map(s => '<p data-fold-group="c1a2cd97-2d7a-408b-9f0c-33d7b40f0451">' + s + '</p>')
-  const note = await open(page, ['Antes', '<table><tr><td>Grade</td></tr></table>', ...passage, 'Fim'].join('\n\n'))
-  await note.getByRole('button', { name: 'Recolher trecho: Tema' }).click()
+test('a guia de arraste da tabela pula o corpo invisível sem separar a seção recolhida', async ({ page }) => {
+  const note = await open(page, ['Antes', '<table><tr><td>Grade</td></tr></table>', '## Tema', 'Um', 'Dois', '## Fim'].join('\n\n'))
+  await note.getByRole('button', { name: 'Recolher seção: Tema' }).click()
   const title = (await note.getByText('Tema', { exact: true }).boundingBox())!
   const table = (await note.locator('.tableWrapper').boundingBox())!
   await note.locator('td').hover()
@@ -57,12 +55,13 @@ test('a guia de arraste pula o corpo invisível sem separar o trecho recolhido',
   const dy = title.y + title.height - table.y - table.height
   await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2 + dy, { steps: 6 })
   await expect(page.locator('.note-move-guide')).toBeVisible()
-  await expect(note.locator('p:visible')).toHaveText(['Antes', 'Grade', 'Tema', 'Fim'])
+  const visible = note.locator('p:visible, h2:visible')
+  await expect(visible).toHaveText(['Antes', 'Grade', 'Tema', 'Fim'])
   await page.mouse.up()
-  await expect(note.locator('p')).toHaveText(['Antes', 'Tema', 'Um', 'Dois', 'Grade', 'Fim'])
-  await expect(note.locator('p:visible')).toHaveText(['Antes', 'Tema', 'Grade', 'Fim'])
+  await expect(note.locator('p, h2')).toHaveText(['Antes', 'Tema', 'Um', 'Dois', 'Grade', 'Fim'])
+  await expect(visible).toHaveText(['Antes', 'Tema', 'Grade', 'Fim'])
   await page.keyboard.press('Control+z')
-  await expect(note.locator('p:visible')).toHaveText(['Antes', 'Grade', 'Tema', 'Fim'])
+  await expect(visible).toHaveText(['Antes', 'Grade', 'Tema', 'Fim'])
 })
 
 test('dois títulos iguais levam seus próprios textos ao mudar de ordem e reabrir', async ({ page, app, dataDir }) => {

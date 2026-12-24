@@ -69,6 +69,32 @@ it('guarda cores e símbolos das divisões separadamente e recupera a última co
   expect(await damaged('split-preferences')).toEqual(Buffer.from(invalid))
 })
 
+it('separa as escolhas de edição Markdown da prévia e só grava originais automaticamente quando autorizado', async () => {
+  const initial = { markdownAutoEdit: true, markdownAutoSaveLinked: false }
+  expect(await lib.preferences()).toMatchObject(initial)
+  await lib.setPreferences({ previewText: false, theme: 'light' })
+  const previews = await readFile(file('document-previews'))
+  const general = await readFile(file('preferences'))
+  await lib.setPreferences({ markdownAutoSaveLinked: true })
+  await restart()
+  expect(await lib.preferences()).toMatchObject({ markdownAutoEdit: true, markdownAutoSaveLinked: true })
+  await lib.setPreferences({ markdownAutoEdit: false })
+  const choices = { markdownAutoEdit: false, markdownAutoSaveLinked: true }
+  expect(JSON.parse(await readFile(file('markdown-editing'), 'utf8'))).toEqual(choices)
+  expect(await readFile(file('document-previews'))).toEqual(previews)
+  expect(await readFile(file('preferences'))).toEqual(general)
+  for (const key of Object.keys(choices)) await expect(lib.setPreferences({ [key]: 'true' })).rejects.toThrow(key)
+  await restart()
+  expect(await lib.preferences()).toMatchObject({ ...choices, previewText: false })
+  await unlink(file('markdown-editing'))
+  await restart()
+  expect(await lib.preferences()).toMatchObject({ ...initial, previewText: false })
+  await writeFile(file('markdown-editing'), '{"markdownAutoSaveLinked":true}')
+  await restart()
+  expect(lib.preferenceWarning).toBeNull()
+  expect(await lib.preferences()).toMatchObject({ markdownAutoEdit: true, markdownAutoSaveLinked: true, previewText: false })
+})
+
 it('valida e recupera as configurações do histórico sem reativar a captura automática', async () => {
   expect(await lib.preferences()).toMatchObject({
     versionHistoryEnabled: true, versionIntervalMinutes: 5, versionRetentionDays: 90, versionStorageMB: 256,

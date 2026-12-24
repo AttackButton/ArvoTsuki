@@ -22,7 +22,7 @@ export interface Section {
 }
 
 export function foldTextStart(section: Section) {
-  return section.pos + (section.node.type.name === 'listItem' ? 2 : 1)
+  return section.pos + 1
 }
 
 export type HeadingEnds = Record<number, number>

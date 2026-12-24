@@ -954,7 +954,7 @@ describe('colagem de hierarquias', () => {
     expect(headingSectionEnd(target.state, 0)).toBe(position(target, 'Vizinho') - 1)
   })
 
-  it('cola trechos internos fechados de forma independente sem alterar o texto simples', () => {
+  it('ao colar uma seção antiga, somente o título controla a visibilidade dos parágrafos', () => {
     const id = 'b9eae600-8fa9-4666-a3f1-ce878bb942fe'
     const source = open('<h1>Plano</h1><p data-fold-group="' + id + '">Parte</p><p data-fold-group="' + id + '">Texto</p>')
     restoreHeadingFolds(source.view, [0, position(source, 'Parte') - 1])
@@ -962,10 +962,11 @@ describe('colagem de hierarquias', () => {
     expect(data.get('text/plain')!.split(/\n+/)).toEqual(['Plano', 'Parte', 'Texto'])
     const target = open('<p></p><p>Vizinho</p>')
     clipboard(target, 'paste', data)
-    expect(readHeadingFolds(target.state)).toEqual([0, position(target, 'Parte') - 1])
+    expect(readHeadingFolds(target.state)).toEqual([0])
     expect(target.state.doc.child(1).attrs.foldGroup).not.toBe(id)
     restoreHeadingFolds(target.view, [position(target, 'Parte') - 1])
-    expect(target.view.dom.querySelector('.heading-fold-hidden')?.textContent).toBe('Texto')
+    expect(readHeadingFolds(target.state)).toEqual([])
+    expect(target.view.dom.querySelector('.heading-fold-hidden')).toBeNull()
   })
 
   it('ignora os limites de recolhimento incompatíveis com a seleção colada', () => {

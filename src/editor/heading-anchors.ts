@@ -67,8 +67,9 @@ export const HeadingAnchors = Extension.create({
     return [new Plugin({
       view(view) {
         const dom = view.dom
-        const clear = () => cut.clear()
-        const rememberCut = () => {
+        const clear = (event: ClipboardEvent) => { if (event.target === dom) cut.clear() }
+        const rememberCut = (event: ClipboardEvent) => {
+          if (event.target !== dom) return
           cut.clear()
           view.state.selection.content().content.descendants(node => {
             const key = anchorKey(node)

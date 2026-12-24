@@ -1,0 +1,8 @@
+.markdown-sync:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  color: light-dark(#226342, var(--green));
+  font-weight: 600;
+}
+.markdown-sync svg { width: 16px; height: 16px; flex: none }
+.markdown-external-update:not(:empty) { margin-inline-start: .4rem }

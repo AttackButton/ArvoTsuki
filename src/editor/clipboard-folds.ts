@@ -20,13 +20,13 @@ function blocks(doc: PMNode, from: number, to: number) {
   return rows
 }
 
-function selected(state: EditorState, selection: Selection, pos: number) {
-  const start = pos + (state.doc.nodeAt(pos)?.type.name === 'listItem' ? 2 : 1)
+function selected(selection: Selection, pos: number) {
+  const start = pos + 1
   return selection.ranges.some(({ $from, $to }) => $from.pos <= start && $to.pos > start)
 }
 
 export function includesFold(state: EditorState, selection: Selection) {
-  return readHeadingFolds(state).some(pos => selected(state, selection, pos))
+  return readHeadingFolds(state).some(pos => selected(selection, pos))
 }
 
 // Store the end of every closed heading, even when it is the natural end
@@ -46,7 +46,7 @@ export function writeClipboardFolds(state: EditorState, selection: Selection, do
         $from.parentOffset === $from.parent.content.size) rows.shift()
     if (!serialized.openEnd && $to.parent.isTextblock && !$to.parentOffset) rows.pop()
     for (const [i, row] of rows.entries()) {
-      if (!row.kind || !closed.has(row.pos) || !selected(state, selection, row.pos)) continue
+      if (row.kind !== 'h' || !closed.has(row.pos) || !selected(selection, row.pos)) continue
       const end = headingSectionEnd(state, row.pos)!
       let after = i + 1
       while (after < rows.length && rows[after].pos < end) after++
@@ -60,7 +60,7 @@ export function writeClipboardFolds(state: EditorState, selection: Selection, do
 export function recordCutFolds(state: EditorState, selection: Selection, tr: Transaction) {
   const ends: HeadingEnds = {}
   for (const pos of readHeadingFolds(state)) {
-    if (selected(state, selection, pos)) ends[pos] = headingSectionEnd(state, pos)!
+    if (selected(selection, pos)) ends[pos] = headingSectionEnd(state, pos)!
   }
   recordFoldTransfer(tr, ends, false)
 }
@@ -79,6 +79,8 @@ export function pasteClipboardFolds(tr: Transaction, from: number, to: number, h
     const index = Number(match[2]), after = Number(match[3])
     const row = rows[index]
     if (row?.kind !== match[1] || after <= index + 1 || after > rows.length) return
+    // Older copies can mix heading, list and passage entries.
+    if (row.kind !== 'h') continue
     // Include closing tokens of a last list, quote or table. Stop before
     // any existing children attached to the last inserted item.
     let end = rows[after - 1].end

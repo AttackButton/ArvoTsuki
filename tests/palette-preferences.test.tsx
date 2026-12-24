@@ -82,6 +82,36 @@ test('a busca por Shorts permite desligar a consulta de título sem mudar a mini
   expect(submit.mock.calls[0][1].preferences).toMatchObject({ fetchYoutubeTitleOnInsert: false, pasteYoutubeCards: true })
 })
 
+test('edição e salvamento de Markdown são independentes e preservam as escolhas ao desligar a prévia', async () => {
+  const submit = vi.fn()
+  await open('Markdown', submit)
+  const preview = host.querySelector<HTMLInputElement>('#pref-preview-markdown')!
+  const edit = host.querySelector<HTMLInputElement>('[aria-describedby="markdown-auto-edit-hint"]')!
+  const save = host.querySelector<HTMLInputElement>('[aria-describedby="markdown-auto-save-hint"]')!
+  expect(edit.checked).toBe(true)
+  expect(save.checked).toBe(false)
+  await act(() => edit.click())
+  expect(save.disabled).toBe(false)
+  await act(() => save.click())
+  await act(() => preview.click())
+  expect(edit.disabled).toBe(true)
+  expect(save.disabled).toBe(true)
+  await act(() => preview.click())
+  await act(() => host.querySelector<HTMLButtonElement>('button.primary')!.click())
+  expect(submit.mock.calls[0][1].preferences).toMatchObject({
+    previewMarkdown: true, markdownAutoEdit: false, markdownAutoSaveLinked: true,
+  })
+})
+
+test('a busca por salvamento de arquivos vinculados mostra o alcance e a permissão de abrir Markdown', async () => {
+  await open(preferenceFields.markdownAutoSaveLinked.query)
+  const preview = host.querySelector<HTMLInputElement>('#pref-preview-markdown')!
+  expect(preview.closest('label')!.hasAttribute('data-preference-filtered')).toBe(false)
+  const hint = host.querySelector('#markdown-auto-save-hint')!
+  expect(hint.hasAttribute('data-preference-filtered')).toBe(false)
+  expect(hint.textContent).toContain('arquivo original')
+})
+
 test('a busca por colar www encontra os links automáticos e explica a diferença para a digitação', async () => {
   await open('colar www.')
   const control = host.querySelector<HTMLInputElement>('label:not([data-preference-filtered]) [aria-describedby="web-url-linking-hint"]')!

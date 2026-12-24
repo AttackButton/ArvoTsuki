@@ -54,6 +54,7 @@ window.YT = {
     seekTo(seconds) { this.seconds = seconds; this.change(this.state) }
     change(state) {
       this.state = state
+      this.transitions?.push(state)
       document.body.dataset.playback = String(state)
       document.body.dataset.seconds = String(this.seconds)
       this.events.onStateChange({ target: this, data: state })
@@ -68,6 +69,8 @@ window.onYouTubeIframeAPIReady()
 interface Simulator {
   seconds: number
   instanceTag?: string
+  transitions?: number[]
+  getPlayerState(): number
   playVideo(): void
   seekTo(seconds: number): void
   setPlaybackRate(rate: number): void
@@ -531,6 +534,92 @@ test('inserir linhas acima mantém a reprodução e fechar a aba encerra o playe
   await expect(floating).toHaveCount(0)
   await expect(page.locator('iframe')).toHaveCount(0)
 })
+
+for (const paused of [false, true]) {
+  test(`editar linhas vizinhas mantém o YouTube ${paused ? 'pausado' : 'tocando'} sem recarregar`, async ({ page }) => {
+    await page.route(/^https?:/, route => route.abort('internetdisconnected'))
+    await seed(page, ['Antes', cardMarkdown, 'Depois'].join('\n\n'))
+    const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+    const card = cards(page).first()
+    const rows = editor.locator(':scope > p')
+    let seconds = 87.25
+    await play(card, 0)
+    await changePlayback(page, card, 'seek', seconds)
+    if (paused) await changePlayback(page, card, 'pause', seconds)
+    await playerBody(card).evaluate(() => {
+      window.simulatedPlayer!.instanceTag = 'original'
+      window.simulatedPlayer!.transitions = []
+    })
+    const provider = player(card).contentFrame().locator('iframe').contentFrame().getByRole('link', { name: 'Assistir no YouTube' })
+    await provider.evaluate(link => { link.dataset.session = 'original' })
+    const checkPlayer = async () => {
+      await expect(provider).toHaveAttribute('data-session', 'original')
+      // Advance the simulated clock by one tick only while the SDK is playing.
+      // A pause/restart or compensating seek would also leave a transition.
+      if (!paused) seconds++
+      expect(await playerBody(card).evaluate(() => {
+        const mock = window.simulatedPlayer!
+        const state = mock.getPlayerState()
+        if (state === 1) mock.seconds++
+        return { instanceTag: mock.instanceTag, seconds: mock.seconds, transitions: mock.transitions, state }
+      })).toEqual({ instanceTag: 'original', seconds, transitions: [], state: paused ? 2 : 1 })
+    }
+    for (const line of ['Antes', 'Depois']) {
+      const index = line === 'Antes' ? 0 : 1
+      const atEnd = async () => {
+        await editor.getByText(line, { exact: true }).click()
+        await page.keyboard.press('End')
+      }
+      await atEnd()
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+      await expect(rows).toHaveCount(5)
+      await checkPlayer()
+      await page.keyboard.press('Backspace')
+      await expect(rows).toHaveCount(4)
+      await checkPlayer()
+      await atEnd()
+      await page.keyboard.press('Delete')
+      await expect(rows).toHaveCount(3)
+      await checkPlayer()
+      await page.keyboard.press('Delete')
+      await expect(rows).toHaveText(['Antes', 'Depois'])
+      await checkPlayer()
+      for (const content of ['Um', 'Dois', 'Três']) {
+        await page.keyboard.press('Enter')
+        await page.keyboard.insertText(content)
+      }
+      await expect(rows.nth(index + 3)).toHaveText('Três')
+      await checkPlayer()
+      // End the selection inside the last paragraph, before the card boundary.
+      await rows.evaluateAll((paragraphs, index) => {
+        const first = paragraphs[index].firstChild!
+        const last = paragraphs[index + 3].firstChild!
+        getSelection()!.setBaseAndExtent(first, first.textContent!.length, last, last.textContent!.length)
+      }, index)
+      await page.keyboard.press('Backspace')
+      await expect(rows).toHaveText(['Antes', 'Depois'])
+      await checkPlayer()
+    }
+  })
+}
+
+for (const [kind, prefix] of [['lista', '- Antes\n- '], ['citação', '> Antes\n>\n> ']]) {
+  test(`reconstruir a ${kind} ao editar acima do cartão preserva o player do YouTube`, async ({ page }) => {
+    await page.route(/^https?:/, route => route.abort('internetdisconnected'))
+    await seed(page, prefix + cardMarkdown + '\n\nDepois')
+    const editor = page.getByRole('textbox', { name: 'Conteúdo da nota' })
+    const card = cards(page).first()
+    await play(card, 0)
+    await changePlayback(page, card, 'seek', 42.5)
+    await playerBody(card).evaluate(() => { window.simulatedPlayer!.instanceTag = 'original' })
+    await editor.getByText('Antes', { exact: true }).click()
+    for (const key of ['End', 'Enter', 'A', 'Enter', 'B', 'Enter', 'Backspace', 'Control+z', 'Control+y'])
+      await page.keyboard.press(key)
+    await expect(playerBody(card)).toHaveAttribute('data-seconds', '42.5')
+    await expect(playerBody(card)).toHaveAttribute('data-playback', '1')
+    expect(await playerBody(card).evaluate(() => window.simulatedPlayer!.instanceTag)).toBe('original')
+  })
+}
 
 test('minimizar pausa o YouTube sem recarregar o vídeo na nota ou no player flutuante', async ({ page, app }) => {
   await seed(page)

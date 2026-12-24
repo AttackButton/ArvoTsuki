@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { backupManifest, copyBackup } from '../electron/backup-copy'
 import { findNativeLibrary, inspectBackup, isBackupFolder, restoreBackup } from '../electron/backup-restore'
 import { importAttachment } from '../electron/document-file'
-import { settingsFileName } from '../electron/settings-file'
+import { parseSettings, settingsFileName } from '../electron/settings-file'
 import { Library } from '../electron/storage'
 import { noteLink } from '../src/shared/note-link'
 import { pdfHref } from '../src/shared/pdf-link'
@@ -61,6 +61,35 @@ it('distingue notas avulsas, uma biblioteca aberta e uma cópia datada ou renome
   expect(old).toMatchObject({ settings: false, trashGroups: 0, trash: 0 })
   await restoreBackup(renamed, target, old.fingerprint, signal)
   expect(await readFile(join(target, 'pages', id + '.md'))).toEqual(await readFile(join(renamed, 'pages', id + '.md')))
+})
+
+it('restaura um backup com a opção antiga de recolher listas sem alterar a cópia datada', async () => {
+  const prefs = { theme: 'light', showHeadingFoldControls: false, foldControlsOnHover: false } as const
+  await lib.setPreferences(prefs)
+  const legacy = JSON.stringify({ showListFoldControls: true, foldControlsOnHover: false })
+  const captured = await lib.captureBackup(signal)
+  let source: string
+  try {
+    await writeFile(join(captured.directory, 'fold-controls.json'), legacy)
+    const path = join(captured.directory, settingsFileName)
+    const file = JSON.parse(await readFile(path, 'utf8'))
+    file.settings.showListFoldControls = true
+    await writeFile(path, JSON.stringify(file))
+    source = await copyBackup(captured.directory, tmp, signal)
+  } finally { await captured.dispose() }
+  const preview = await inspectBackup(source)
+  const exported = await readFile(join(source, settingsFileName), 'utf8')
+  expect(parseSettings(exported, ['por', 'eng']).settings).toMatchObject(prefs)
+  await restoreBackup(source, target, preview.fingerprint, signal)
+  const restored = await Library.open(target)
+  try {
+    expect(restored.preferenceWarning).toBeNull()
+    expect(await restored.preferences()).toMatchObject(prefs)
+    expect(await restored.portableSettings()).not.toContain('showListFoldControls')
+    expect(JSON.parse(await readFile(join(target, 'fold-controls.json'), 'utf8'))).toEqual({ foldControlsOnHover: false })
+  } finally { await restored.close() }
+  expect(await readFile(join(source, 'fold-controls.json'), 'utf8')).toBe(legacy)
+  expect(await readFile(join(source, settingsFileName), 'utf8')).toBe(exported)
 })
 
 it('recupera duas vezes títulos, UUIDs, links, histórico, Lixeira, configurações e duas leituras do mesmo PDF', async () => {

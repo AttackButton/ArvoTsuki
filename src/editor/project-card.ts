@@ -50,7 +50,7 @@ function projectIcon(ldtk: boolean, aseprite: boolean) {
   return svg
 }
 
-export function projectCard(src: string, name: string, options: DocumentViewOptions): NodeView {
+export function projectCard(src: string, name: string, options: DocumentViewOptions): NodeView & { dom: HTMLElement } {
   const extension = projectExtension(src)
   const ldtk = extension === 'ldtk'
   const aseprite = extension === 'ase' || extension === 'aseprite'

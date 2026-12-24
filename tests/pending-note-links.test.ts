@@ -78,6 +78,22 @@ it.each([false, true])('insere após a origem e conserva posições contíguas, 
   expect((await siblings()).map(item => item.position)).toEqual(ids.map((_, i) => i))
 })
 
+it('pede confirmação por padrão e lembra a escolha sem alterar o destino salvo por versões anteriores', async () => {
+  expect((await lib.preferences()).confirmPendingNoteCreation).toBe(true)
+  const folder = join(root, 'link-note-folder.json')
+  const legacy = JSON.stringify({ linkNoteFolder: 'after' })
+  await writeFile(folder, legacy)
+  await reopen()
+  expect(await lib.preferences()).toMatchObject({ linkNoteFolder: 'after', confirmPendingNoteCreation: true })
+  await expect(lib.setPreferences({ confirmPendingNoteCreation: 'false' as never })).rejects.toThrow('confirmPendingNoteCreation')
+  await lib.setPreferences({ confirmPendingNoteCreation: false, theme: 'light' })
+  expect(await readFile(folder, 'utf8')).toBe(legacy)
+  expect(JSON.parse(await readFile(join(root, 'preferences.json'), 'utf8'))).not.toHaveProperty('confirmPendingNoteCreation')
+  expect(JSON.parse(await readFile(join(root, 'pending-link-confirmation.json'), 'utf8'))).toEqual({ confirmPendingNoteCreation: false })
+  await reopen()
+  expect(await lib.preferences()).toMatchObject({ linkNoteFolder: 'after', confirmPendingNoteCreation: false })
+})
+
 it('usa caderno fixo por UUID ou raiz e retorna ao caderno de origem se o destino sair da árvore', async () => {
   const custom = await lib.create('notebook', null, 'Caixa de entrada')
   await expect(lib.setPreferences({ linkNoteFolder: '../pasta' })).rejects.toThrow('linkNoteFolder')

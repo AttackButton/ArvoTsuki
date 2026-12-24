@@ -63,6 +63,23 @@ it('mantém a seleção quando o texto não aceita marca-texto', () => {
   expect(editor.state.selection.eq(selection)).toBe(true)
 })
 
+it('o marca-texto ignora objetos isolados e só altera o texto formatável da seleção mista', () => {
+  open('<p>a<img src="https://example.org/a.png"><code>b</code>c</p>')
+  const before = editor.state.doc
+  editor.commands.setNodeSelection(2)
+  expect(editor.can().toggleHighlight()).toBe(false)
+  expect(editor.commands.toggleHighlight()).toBe(false)
+  expect(applyContextHighlight(editor, null)).toBe(false)
+  expect(editor.state.doc.eq(before)).toBe(true)
+  editor.commands.selectAll()
+  expect(editor.can().toggleHighlight()).toBe(true)
+  expect(editor.commands.toggleHighlight({ color: green })).toBe(true)
+  for (const pos of [1, 4]) expect(editor.state.doc.nodeAt(pos)!.marks[0].attrs.color).toBe(green)
+  for (const pos of [2, 3]) expect(editor.state.doc.nodeAt(pos)!.eq(before.nodeAt(pos)!)).toBe(true)
+  expect(editor.commands.toggleHighlight({ color: green })).toBe(true)
+  expect(editor.state.doc.eq(before)).toBe(true)
+})
+
 it('o menu completa o realce parcial da linha e reaplicar remove só o fundo', () => {
   open('<p><strong>abc</strong> d</p>')
   editor.commands.setTextSelection({ from: 1, to: 4 })

@@ -46,10 +46,12 @@ function type(text: string) {
   return event.defaultPrevented
 }
 
-const passage = ['Plano', 'Detalhe'].map(s =>
-  '<p data-fold-group="c1a2cd97-2d7a-408b-9f0c-33d7b40f0451">' + s + '</p>').join('\n\n')
+const sections = [
+  '- ## Plano\n  - Detalhe', '8. ## Plano\n   - Detalhe',
+  '## Plano\n\nDetalhe', '## Plano\n\n<p data-indent="2">Detalhe</p>',
+]
 
-it.each(['- Plano\n  - Detalhe', '8. ## Plano\n   - Detalhe', '## Plano\n\nDetalhe', passage])(
+it.each(sections)(
   'copiar a primeira linha inteira inclui o ramo, sem levar o próximo título de %s', source => {
     const view = open(source + '\n\n# Fora\n\nÚltima', 'Plano', 'Fora')
     const { doc } = view.state
@@ -82,7 +84,7 @@ it('cópia de linhas avulsas e intervalos separados inclui o ramo fechado uma ú
   expect(readHeadingFolds(view.state)).toHaveLength(2)
 })
 
-it.each(['- Plano\n  - Detalhe', '8. ## Plano\n   - Detalhe', '## Plano\n\nDetalhe', passage])(
+it.each(sections)(
   'recortar a primeira linha fechada prepara uma remoção completa sem abrir %s', source => {
     const view = open('Antes\n\n' + source + '\n\n# Fora\n\nÚltima', 'Plano', 'Fora')
     const { doc } = view.state
@@ -198,8 +200,8 @@ it('copiar o título inclui o último objeto fechado e preserva o título vizinh
   expect(html).not.toContain('Fora')
 })
 
-it.each(['- Plano\n  - Detalhe', '8. ## Plano\n   - Detalhe', '## Plano\n\nDetalhe', passage])(
-  'digitação e colagem sobre seleção invertida preservam o trecho fechado em %s', source => {
+it.each(sections)(
+  'digitação e colagem sobre seleção invertida preservam a seção fechada em %s', source => {
     const view = open(source + '\n\n# Fora\n\nÚltima', 'Plano', 'Fora')
     const { doc } = view.state
     const selection = TextSelection.create(doc, at('Detalhe') + 7, at('Plano'))

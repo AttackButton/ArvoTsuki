@@ -11,7 +11,7 @@ async function openNote(page: Page, markdown: string) {
     const api = window.desktop
     const id = (await api.preferences()).lastPageId!
     await api.savePage(id, markdown, (await api.readPage(id)).revision)
-    await api.setPreferences({ showHeadingFoldControls: true, showListFoldControls: true })
+    await api.setPreferences({ showHeadingFoldControls: true })
     return { id, revision: (await api.readPage(id)).revision }
   }, markdown)
   await page.reload()
@@ -67,14 +67,12 @@ test('o nível exato muda dentro do H1 recolhido, mantém o botão no lugar e pe
   } finally { await closeTestApp(reopened) }
 })
 
-test('os comandos globais funcionam pelo teclado em leitura e preservam listas e trechos recolhidos', async ({ page }) => {
+test('em leitura, expandir todos pelo teclado revela a lista e o trecho antigo sem alterar a nota', async ({ page }) => {
   const group = '0edba6a3-d4bf-499e-8791-000000000009'
   const markdown = ['# Guia', '## Material', 'Texto comum', '- Lista\n  - Filho',
     '<p data-fold-group="' + group + '">Resumo</p>', '<p data-fold-group="' + group + '">Extra</p>'].join('\n\n')
   const { id, revision } = await openNote(page, markdown)
   const editor = note(page)
-  await editor.locator('.list-fold-toggle').click()
-  await editor.locator('.paragraph-fold-toggle').click()
   await page.getByRole('button', { name: 'Modo somente leitura', exact: true }).click()
   await expect(editor).toHaveAttribute('aria-readonly', 'true')
   await trigger(page).press('Enter')
@@ -88,12 +86,13 @@ test('os comandos globais funcionam pelo teclado em leitura e preservam listas e
   await page.keyboard.press('Enter')
   await expect(editor.getByText('Material')).toBeVisible()
   await expect(editor.getByText('Texto comum')).toBeHidden()
-  await action(page, 'Expandir todos').press('Space')
-  await expect(editor.getByText('Texto comum')).toBeVisible()
-  await expect(editor.locator('.list-fold-toggle')).toHaveAttribute('aria-expanded', 'false')
-  await expect(editor.locator('.paragraph-fold-toggle')).toHaveAttribute('aria-expanded', 'false')
   await expect(editor.getByText('Filho')).toBeHidden()
   await expect(editor.getByText('Extra')).toBeHidden()
+  await action(page, 'Expandir todos').press('Space')
+  await expect(editor.getByText('Texto comum')).toBeVisible()
+  await expect(editor.locator('.list-fold-toggle, .paragraph-fold-toggle')).toHaveCount(0)
+  await expect(editor.getByText('Filho')).toBeVisible()
+  await expect(editor.getByText('Extra')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
   await expect(trigger(page)).toBeFocused()

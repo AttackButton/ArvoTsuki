@@ -13,7 +13,8 @@ async function openPreferences(page: Page) {
 
 test('os avisos da lixeira contam a subárvore uma só vez e aparecem após a confirmação', async ({ page }) => {
   const dialog = page.getByRole('dialog')
-  const openTrash = page.getByRole('button', { name: 'Lixeira', exact: true })
+  const openTrash = page.getByRole('button', { name: /^Lixeira · / })
+  const count = openTrash.locator('.library-trash-count')
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   await treeRow(page, 'Direito').click()
   await treeRow(page, 'Constitucional').click({ modifiers: ['Control', 'Shift'] })
@@ -22,10 +23,15 @@ test('os avisos da lixeira contam a subárvore uma só vez e aparecem após a co
   await expect(dialog).toHaveCount(0)
   await expect(dismiss(page)).toHaveCount(0)
   await expect(treeRow(page, 'Direito')).toBeVisible()
+  await expect(openTrash).toHaveAccessibleName('Lixeira · 0 itens')
+  await expect(count).toBeHidden()
 
   await trashViaContextMenu(page, 'Direito')
   await dialog.getByRole('button', { name: 'Enviar para a lixeira', exact: true }).click()
   await expect(notices(page)).toContainText(/3 cadernos e 1 nota enviados para a lixeira/i)
+  await expect(openTrash).toHaveAccessibleName('Lixeira · 4 itens')
+  await expect(count).toBeVisible()
+  await expect(count).toHaveText('4')
   await dismiss(page).click()
   await expect(dismiss(page)).toHaveCount(0)
 
@@ -36,6 +42,8 @@ test('os avisos da lixeira contam a subárvore uma só vez e aparecem após a co
   await expect(notices(page)).toContainText(/3 cadernos e 1 nota restaurados/i)
   await dismiss(page).click()
   await trash.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(openTrash).toHaveAccessibleName('Lixeira · 0 itens')
+  await expect(count).toBeHidden()
 
   await trashViaContextMenu(page, 'Direito')
   await dialog.getByRole('button', { name: 'Enviar para a lixeira', exact: true }).click()
@@ -51,6 +59,9 @@ test('os avisos da lixeira contam a subárvore uma só vez e aparecem após a co
   await expect(notices(page)).toContainText(/lixeira esvaziada/i)
   await expect(notices(page)).toContainText(/3 cadernos e 1 nota excluídos permanentemente/i)
   await expect(trash.getByText('Lixeira vazia.', { exact: true })).toBeVisible()
+  await trash.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(openTrash).toHaveAccessibleName('Lixeira · 0 itens')
+  await expect(count).toBeHidden()
 })
 
 test('mover uma nota informa o destino e o aviso expira automaticamente', async ({ page }) => {
@@ -168,7 +179,7 @@ test('o aviso do lote confirmado localiza as raízes na ordem do arraste e mant�
 
 test('soltar na Lixeira ou sem alterar a posição não move nem gera aviso', async ({ page }) => {
   const before = await page.evaluate(() => window.desktop.list())
-  const trash = page.getByRole('button', { name: 'Lixeira', exact: true })
+  const trash = page.getByRole('button', { name: 'Lixeira · 0 itens', exact: true })
   for (const name of ['ArcoVerde', 'Direito']) await treeRow(page, name).dragTo(trash)
   await treeRow(page, 'ArcoVerde').dragTo(treeRow(page, 'Projetos'))
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -193,7 +204,7 @@ test('dois avisos de exclusão permanente deixam o botão Lixeira acessível ao 
   await expect(dismiss(page)).toHaveCount(2)
   await expect(notices(page)).toContainText('1 nota excluída permanentemente.')
   await expect(notices(page)).toContainText('3 cadernos e 1 nota excluídos permanentemente.')
-  const openTrash = page.getByRole('button', { name: 'Lixeira', exact: true })
+  const openTrash = page.getByRole('button', { name: 'Lixeira · 0 itens', exact: true })
   const centerIsClickable = await openTrash.evaluate(button => {
     const { x, y, width, height } = button.getBoundingClientRect()
     return button.contains(document.elementFromPoint(x + width / 2, y + height / 2))

@@ -1,11 +1,23 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './studyFixture'
+import { returnToSource } from './navigation'
 
 const body = (page: Page) => page.getByRole('textbox', { name: 'Conteúdo da nota' })
 const notes = (page: Page) => page.evaluate(() => window.desktop.list())
 const selected = (page: Page) => page.getByRole('tab', { selected: true })
 const createButton = (page: Page, name: string) =>
   body(page).getByRole('button', { name: 'Criar e abrir nota · ' + name, exact: true })
+const confirmation = (page: Page) => page.getByRole('dialog', { name: 'Criar nota?', exact: true })
+const confirmCreation = (page: Page) =>
+  confirmation(page).getByRole('button', { name: 'Criar e abrir', exact: true }).click()
+
+async function linkPreferences(page: Page) {
+  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
+  await page.getByRole('button', { name: 'Preferências', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Preferências' })
+  await dialog.getByRole('searchbox').fill('pendente')
+  return dialog
+}
 
 async function prepare(page: Page, options = { showLinkCounts: false, openLinksOnClick: false }) {
   const result = await page.evaluate(async preferences => {
@@ -61,13 +73,14 @@ test('clique simples edita o link pendente e Ctrl+clique cria uma única nota no
   })).toBe(true)
   expect(await notes(page)).toEqual(before)
   await links.first().click({ modifiers: ['Control'] })
+  await confirmCreation(page)
   await expect(selected(page)).toHaveText('Nova pauta')
   const after = await notes(page)
   expect(after).toHaveLength(before.length + 1)
   expect(after.filter(item => item.name === 'Nova pauta')).toMatchObject([{
     id: href.split('/').at(-1), parentId: source.parentId, position: 2,
   }])
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(links).toHaveCount(2)
   await expect(body(page).locator('[data-link-state]')).toHaveCount(0)
   await expect(createButton(page, 'Nova pauta')).toHaveCount(0)
@@ -75,7 +88,7 @@ test('clique simples edita o link pendente e Ctrl+clique cria uma única nota no
   await links.last().click({ modifiers: ['Control'] })
   await expect(selected(page)).toHaveText('Nova pauta')
   expect(await notes(page)).toHaveLength(after.length)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(links).toHaveCount(2)
   await page.evaluate(id => window.desktop.removeMany([id], true), href.split('/').at(-1)!)
   await page.reload()
@@ -94,15 +107,81 @@ test('o glifo cria a nota e a abertura por clique simples vale para o link já r
   await link.click()
   await expect(link).toHaveCSS('cursor', 'text')
   await expect(create).toHaveCSS('cursor', 'pointer')
+  const glyph = await create.evaluate(async button => {
+    const image = new Image()
+    image.src = getComputedStyle(button, '::before').maskImage.match(/^url\("(.+)"\)$/)![1]
+    await image.decode()
+    const context = document.createElement('canvas').getContext('2d')!
+    context.drawImage(image, 0, 0, 100, 100)
+    const ink = (x: number, y: number, w: number, h: number) =>
+      context.getImageData(x, y, w, h).data.some((value, i) => i % 4 === 3 && value > 127)
+    // At 132% the two arcs reach the outer 7% of the mask, leaving the middle open.
+    return { lowerLeft: ink(0, 50, 7, 50), upperRight: ink(93, 0, 7, 50), center: ink(45, 45, 10, 10) }
+  })
+  expect(glyph).toEqual({ lowerLeft: true, upperRight: true, center: false })
   expect(await notes(page)).toEqual(before)
   await create.click()
+  await confirmCreation(page)
   await expect(selected(page)).toHaveText('Estudo novo')
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(count).toHaveAttribute('data-count', '1')
   await expect(create).toHaveCount(0)
   await link.click()
   await expect(selected(page)).toHaveText('Estudo novo')
   expect(await notes(page)).toHaveLength(before.length + 1)
+})
+
+test('dispensar a confirmação exige criar a nota, persiste e pode ser revertido em Links', async ({ page }) => {
+  const source = await prepare(page)
+  const before = await notes(page)
+  const asks = () => page.evaluate(async () => (await window.desktop.preferences()).confirmPendingNoteCreation)
+  const dialog = confirmation(page)
+  const skip = dialog.getByRole('checkbox', { name: 'Não perguntar novamente' })
+  await page.keyboard.type('[[Roteiro]] e [[Exemplos]] e [[Exercícios]]')
+  await expect(body(page).locator('[data-link-state=pending]')).toHaveCount(3)
+  const href = (await body(page).getByRole('link', { name: 'Exercícios' }).getAttribute('href'))!
+  await body(page).press('Control+s')
+  await expect.poll(() => page.evaluate(async id => (await window.desktop.readPage(id)).markdown, source.id)).toContain(href)
+  const snapshot = await page.evaluate(id => window.desktop.readPage(id), source.id)
+  expect(await asks()).toBe(true)
+  for (const cancel of ['Cancelar', 'Escape']) {
+    await createButton(page, 'Roteiro').click()
+    await expect(dialog).toContainText('Roteiro')
+    await expect(skip).not.toBeChecked()
+    await skip.check()
+    if (cancel === 'Escape') await page.keyboard.press('Escape')
+    else await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    expect(await asks()).toBe(true)
+    expect(await notes(page)).toEqual(before)
+    await expect(selected(page)).toHaveText(source.name)
+    expect(await page.evaluate(id => window.desktop.readPage(id), source.id)).toEqual(snapshot)
+  }
+  await createButton(page, 'Roteiro').click()
+  await skip.check()
+  await confirmCreation(page)
+  await expect(selected(page)).toHaveText('Roteiro')
+  await expect.poll(asks).toBe(false)
+  await returnToSource(page)
+  await expect.poll(() => page.evaluate(async () => (await window.desktop.preferences()).lastPageId)).toBe(source.id)
+  await page.reload()
+  await createButton(page, 'Exemplos').click()
+  await expect(selected(page)).toHaveText('Exemplos')
+  await expect(dialog).toBeHidden()
+  await returnToSource(page)
+  await expect(selected(page)).toHaveText(source.name)
+  const preferences = await linkPreferences(page)
+  const ask = preferences.getByLabel('Pedir confirmação antes de criar uma nota por um link pendente')
+  await expect(ask).not.toBeChecked()
+  await ask.check()
+  await preferences.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(preferences).toBeHidden()
+  await expect.poll(asks).toBe(true)
+  await createButton(page, 'Exercícios').click()
+  await expect(dialog).toContainText('Exercícios')
+  await expect(skip).not.toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })
 
 test('as preferências encaminham um link pendente para um caderno fixo, inclusive após reiniciar', async ({ page }) => {
@@ -113,10 +192,7 @@ test('as preferências encaminham um link pendente para um caderno fixo, inclusi
   const link = body(page).getByRole('link', { name: 'Planejamento', exact: true })
   await expect(link).toBeVisible()
   await body(page).press('Control+s')
-  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click()
-  await page.getByRole('button', { name: 'Preferências', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Preferências' })
-  await dialog.getByRole('searchbox').fill('pendentes')
+  const dialog = await linkPreferences(page)
   const location = dialog.getByRole('combobox', { name: 'Destino das notas de links pendentes' })
   await expect(location).toHaveValue('current')
   await location.selectOption(folder.id)
@@ -126,6 +202,7 @@ test('as preferências encaminham um link pendente para um caderno fixo, inclusi
   await expect(link.locator('[data-link-state=pending]')).toHaveAttribute('title', /Projetos/)
   await link.click({ button: 'right' })
   await page.getByRole('button', { name: 'Criar e abrir nota', exact: true }).click()
+  await confirmCreation(page)
   await expect(selected(page)).toHaveText('Planejamento')
   expect((await notes(page)).find(item => item.name === 'Planejamento')?.parentId).toBe(folder.id)
 })
@@ -149,11 +226,13 @@ test('Ctrl+K cria um link pendente, respeita o rótulo e não recria notas na Li
   await create.focus()
   await expect(create).toBeFocused()
   await page.keyboard.press('Enter')
+  await expect(confirmation(page)).toContainText('Outro exemplo')
+  await confirmCreation(page)
   await expect(selected(page)).toHaveText('Outro exemplo')
   const after = await notes(page)
   expect(after.find(item => item.name === 'Outro exemplo')?.position).toBe(1)
   expect(after.find(item => item.name === 'Última irmã')?.position).toBe(2)
-  await page.getByRole('button', { name: 'Voltar à nota de origem', exact: true }).click()
+  await returnToSource(page)
   await expect(link).toBeVisible()
   await page.evaluate(id => window.desktop.removeMany([id], true), href.split('/').at(-1)!)
   await page.reload()
@@ -168,7 +247,7 @@ test('Ctrl+K cria um link pendente, respeita o rótulo e não recria notas na Li
   await expect(selected(page)).toHaveText('Artigo 5º')
   expect(await notes(page)).toHaveLength(after.length - 1)
 
-  await page.getByRole('button', { name: 'Lixeira', exact: true }).click()
+  await page.getByRole('button', { name: 'Lixeira · 1 item', exact: true }).click()
   const trash = page.getByRole('dialog', { name: 'Lixeira', exact: true })
   const entry = trash.getByRole('listitem', { name: 'Outro exemplo', exact: true })
   await entry.getByRole('button', { name: 'Restaurar', exact: true }).click()

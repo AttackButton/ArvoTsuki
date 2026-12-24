@@ -5,16 +5,15 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type
 import { ReplaceStep, Step, StepResult, type Mappable } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { Preferences } from '../shared/api'
-import { firstBlankOutlineLine, isList, isMovableHead, visitMarkerLines } from './list-depth'
+import { firstBlankOutlineLine, isList } from './list-depth'
 import { extendAcrossFold, foldPointerSelection } from './fold-navigation'
 import { anchorFoldButton } from './fold-scroll'
 import { bounded, foldTextStart, headingLimits, insertBesideHeading, isHeadingSeparator, mapLimits,
   type HeadingEnds, type Section } from './heading-boundary'
 
-export type FoldPreferences = Pick<Preferences, 'showHeadingFoldControls' | 'showListFoldControls' | 'foldControlsOnHover'>
+export type FoldPreferences = Pick<Preferences, 'showHeadingFoldControls' | 'foldControlsOnHover'>
 interface FoldControls {
   headings: boolean
-  lists: boolean
   hover: boolean
 }
 
@@ -28,12 +27,6 @@ interface Folds {
 
 const folds = new PluginKey<Folds>('folioHeadingFolds')
 const empty: number[] = []
-
-// Keep the full index and the persisted closed positions even for disabled
-// controls. Only active folds hide text or affect editing and navigation.
-function enabled(section: Section, controls: FoldControls) {
-  return section.node.type.name === 'heading' ? controls.headings : controls.lists
-}
 
 export function movementState(state: EditorState) {
   const plugin = folds.get(state)
@@ -86,41 +79,6 @@ export function remapClosedFolds(tr: Transaction, before: readonly number[], aft
   return tr.step(new FoldMove(before, after)).setSelection(selection).setStoredMarks(storedMarks)
 }
 
-// Use the same visual columns, blank lines and scope boundaries as numbering.
-// A marker occupies the first step of its line. A continuation paragraph
-// starts one step beyond that marker even when aligned with the item's text.
-function indexListBranches(doc: PMNode, sections: Map<number, Section>) {
-  const stack: { level: number; section: Section }[] = []
-  let lastEnd = 0
-  function close(level = 0) {
-    let end: number | undefined
-    while (stack.length && stack.at(-1)!.level >= level) {
-      const { section } = stack.pop()!
-      if (section.body >= lastEnd) continue
-      if (end === undefined) {
-        // Include closing tokens so whole nested lists can be hidden at once.
-        const at = doc.resolve(lastEnd)
-        end = lastEnd
-        for (let d = at.depth; d > 0 && at.end(d) === end; d--) end = at.after(d)
-      }
-      section.end = end
-      sections.set(section.pos, section)
-    }
-  }
-  visitMarkerLines(doc, 0, doc.content.size, (pos, level, marker) => {
-    close(level + Number(!marker))
-    if (marker && marker.list.type.name !== 'taskList') {
-      const node = marker.list.child(marker.index)
-      const caret = pos + node.firstChild!.nodeSize - 1
-      lastEnd = caret + 1 + (isMovableHead(node, 1) ? node.child(1).nodeSize : 0)
-      // Heading levels take precedence even when the next row is a peer.
-      if (node.firstChild!.type.name !== 'heading')
-        stack.push({ level, section: { node, pos: pos - 1, caret, body: lastEnd, end: lastEnd } })
-    } else if (stack.length) lastEnd = pos + doc.nodeAt(pos)!.nodeSize
-  }, close)
-  close()
-}
-
 function outlineWrapper(kind: string) {
   return isList(kind) || kind === 'listItem' || kind === 'taskItem' || kind === 'unmarkedItem'
 }
@@ -129,7 +87,6 @@ function outlineWrapper(kind: string) {
  * wrappers share the surrounding outline. Quotes and cells keep their own. */
 function indexSections(doc: PMNode) {
   const sections = new Map<number, Section>()
-  let lists = false
   function visit(scope: PMNode, from: number) {
     const stack: Section[] = []
     let lastBlockEnd = from
@@ -143,7 +100,6 @@ function indexSections(doc: PMNode) {
       }
     }
     function scan(parent: PMNode, start: number, first: number) {
-      let passage: Section | undefined
       parent.forEach((node, offset) => {
         const pos = start + offset
         const kind = node.type.name
@@ -155,17 +111,11 @@ function indexSections(doc: PMNode) {
           return
         }
         if (outlineWrapper(kind)) {
-          if (kind === 'listItem') lists = true
           scan(node, pos + 1, boundary)
           return
         }
         const end = pos + node.nodeSize
-        if (node.attrs.foldGroup && parent.type.name !== 'listItem' && parent.type.name !== 'taskItem') {
-          if (passage?.end === pos && passage.node.attrs.foldGroup === node.attrs.foldGroup) {
-            passage.end = end
-            sections.set(passage.pos, passage)
-          } else passage = { node, pos, caret: end - 1, body: end, end }
-        } else if (kind === 'heading') {
+        if (kind === 'heading') {
           close(boundary, node.attrs.level)
           const section = { node, pos, caret: end - 1, body: end, end }
           sections.set(pos, section)
@@ -179,9 +129,7 @@ function indexSections(doc: PMNode) {
     close(from + scope.content.size)
   }
   visit(doc, 0)
-  if (!lists) return sections
-  indexListBranches(doc, sections)
-  return new Map([...sections].sort(([a], [b]) => a - b))
+  return sections
 }
 
 function samePositions(a: readonly number[], b: readonly number[]) {
@@ -201,13 +149,12 @@ export function headingSectionEnd(state: EditorState, pos: number) {
   return current?.ends?.[pos] ?? current?.sections.get(pos)?.end
 }
 
-// A list can end before a heading in its last item does. When the outer
-// branch is closed, its hidden controls must not affect visible text past
-// that branch. Keep their saved positions for when the branch reopens.
+// A saved end can leave text outside a closed parent. A nested heading
+// must not hide that text until its own control becomes visible again.
 function activeSections(index: Map<number, Section>, closed: number[], controls: FoldControls, ends?: HeadingEnds) {
+  if (!controls.headings) return []
   let coveredUntil = -1
   return closed.map(pos => bounded(index.get(pos)!, ends)).filter(section => {
-    if (!enabled(section, controls)) return false
     if (section.pos < coveredUntil) return section.end <= coveredUntil
     coveredUntil = section.end
     return true
@@ -222,7 +169,7 @@ export function hiddenHeadingSections(state: EditorState) {
 export function headingSectionsFromLevel(state: EditorState, minLevel: number): number[] {
   const sections = folds.getState(state)?.sections
   return sections ? [...sections.values()]
-    .filter(({ node }) => node.type.name === 'heading' && node.attrs.level >= minLevel)
+    .filter(({ node }) => node.attrs.level >= minLevel)
     .map(section => section.pos) : []
 }
 
@@ -236,7 +183,6 @@ export function headingFoldLevels(state: EditorState): HeadingFoldLevel[] {
   const levels = new Map<number, HeadingFoldLevel>()
   const closed = new Set(current.closed)
   for (const { node, pos } of current.sections.values()) {
-    if (node.type.name !== 'heading') continue
     const level = node.attrs.level
     const counts = levels.get(level) ?? { level, total: 0, closed: 0 }
     counts.total++
@@ -251,7 +197,7 @@ export function setHeadingFolds(view: EditorView, level: number | 'all', collaps
   if (!current?.controls.headings) return
   const closed = new Set(current.closed)
   for (const { node, pos } of current.sections.values()) {
-    if (node.type.name !== 'heading' || (level !== 'all' && node.attrs.level !== level)) continue
+    if (level !== 'all' && node.attrs.level !== level) continue
     if (collapse) closed.add(pos)
     else closed.delete(pos)
   }
@@ -264,7 +210,7 @@ export function setHeadingFolds(view: EditorView, level: number | 'all', collaps
 export function subheadingFolds(state: EditorState, pos: number) {
   const current = folds.getState(state)
   const parent = current?.sections.get(pos)
-  if (!current?.controls.headings || parent?.node.type.name !== 'heading') return
+  if (!current?.controls.headings || !parent) return
   const { body, end } = bounded(parent, current.ends)
   const children: Section[] = []
   let hasSubheading = false
@@ -304,11 +250,6 @@ export function setSubheadingFolds(view: EditorView, pos: number, collapse: bool
   if (updated instanceof HTMLElement) anchor?.(updated)
 }
 
-// The heading menu leaves closed list branches and passages alone.
-export function closedNonHeadingFolds(state: EditorState) {
-  return readHeadingFolds(state).filter(pos => state.doc.nodeAt(pos)?.type.name !== 'heading')
-}
-
 function containsBody(section: Section, pos: number) {
   return pos >= section.body && pos < section.end
 }
@@ -336,11 +277,11 @@ function changeFolds(view: EditorView, current: Folds, closed: number[], control
 export function setHeadingFoldingEnabled(view: EditorView, preferences: FoldPreferences | boolean) {
   const current = folds.getState(view.state)
   if (!current) return
-  const { headings, lists, hover } = typeof preferences === 'boolean'
-    ? { headings: preferences, lists: preferences, hover: current.controls.hover }
-    : { headings: preferences.showHeadingFoldControls, lists: preferences.showListFoldControls, hover: preferences.foldControlsOnHover }
-  if (current.controls.headings !== headings || current.controls.lists !== lists || current.controls.hover !== hover)
-    changeFolds(view, current, current.closed, { headings, lists, hover })
+  const { headings, hover } = typeof preferences === 'boolean'
+    ? { headings: preferences, hover: current.controls.hover }
+    : { headings: preferences.showHeadingFoldControls, hover: preferences.foldControlsOnHover }
+  if (current.controls.headings !== headings || current.controls.hover !== hover)
+    changeFolds(view, current, current.closed, { headings, hover })
 }
 
 export function restoreHeadingFolds(view: EditorView, positions: readonly number[], ends?: HeadingEnds) {
@@ -357,21 +298,16 @@ export function revealHeadingPosition(view: EditorView, pos: number) {
   if (current?.closed.length && hiddenHeadingSections(view.state).some(section => containsBody(section, pos))) {
     const closed = current.closed.filter(head => {
       const section = bounded(current.sections.get(head)!, current.ends)
-      return !enabled(section, current.controls) || !containsBody(section, pos)
+      return !containsBody(section, pos)
     })
     if (closed.length !== current.closed.length) restoreHeadingFolds(view, closed)
   }
 }
 
 function toggleWidget(section: Section, closed: boolean, name: string) {
-  const item = section.node.type.name === 'listItem'
-  const paragraph = section.node.type.name === 'paragraph'
-  const className = item ? 'list-fold-toggle' : paragraph ? 'paragraph-fold-toggle' : 'heading-fold-toggle'
-  const label = item ? (closed ? t('Expandir item:') : t('Recolher item:'))
-    : paragraph ? (closed ? t('Expandir trecho:') : t('Recolher trecho:'))
-    : (closed ? t('Expandir seção:') : t('Recolher seção:'))
-  const anchor = item ? section.pos + section.node.nodeSize - 1 : section.caret
-  return Decoration.widget(anchor, (view, getPos) => {
+  const className = 'heading-fold-toggle'
+  const label = closed ? t('Expandir seção:') : t('Recolher seção:')
+  return Decoration.widget(section.caret, (view, getPos) => {
     const button = view.dom.ownerDocument.createElement('button')
     button.type = 'button'
     button.className = className
@@ -392,13 +328,11 @@ function toggleWidget(section: Section, closed: boolean, name: string) {
       const anchorButton = anchorFoldButton(button)
       restoreHeadingFolds(view, previous.includes(head) ? previous.filter(pos => pos !== head) : [...previous, head])
       const host = view.nodeDOM(head)
-      const selector = item ? ':scope > .list-fold-toggle' : '.' + className
-      const replacement = host instanceof Element && host.querySelector<HTMLElement>(selector)
+      const replacement = host instanceof Element && host.querySelector<HTMLElement>('.' + className)
       if (!replacement) return
       if (focused) replacement.focus({ preventScroll: true })
       anchorButton?.(replacement)
     })
-    if (item) return button
     // Keep an inline box for caret coordinates beside the absolute button.
     // Let ProseMirror make the whole widget non-editable. Otherwise Chromium
     // can type into this ignored span instead of the empty heading.
@@ -409,18 +343,14 @@ function toggleWidget(section: Section, closed: boolean, name: string) {
 }
 
 function decorations(doc: PMNode, sections: Map<number, Section>, closed: number[], controls: FoldControls, ends?: HeadingEnds) {
-  if (!controls.headings && !controls.lists) return DecorationSet.empty
+  if (!controls.headings) return DecorationSet.empty
   const hidden = new Set(closed)
   const result: Decoration[] = []
   let coveredUntil = -1
   for (const section of sections.values()) {
-    if (section.pos < coveredUntil || !enabled(section, controls)) continue
-    const item = section.node.type.name === 'listItem'
-    const paragraph = section.node.type.name === 'paragraph'
-    const name = item ? section.node.firstChild!.textContent.trim() || t('Item sem texto')
-      : section.node.textContent.trim() || (paragraph ? t('Trecho sem texto') : t('Título sem texto'))
-    if (paragraph) result.push(Decoration.node(section.pos, section.body, { class: 'paragraph-fold-section' }))
-    else if (!item) result.push(Decoration.node(section.pos, section.body, { class: 'heading-fold-section', 'aria-label': name }))
+    if (section.pos < coveredUntil) continue
+    const name = section.node.textContent.trim() || t('Título sem texto')
+    result.push(Decoration.node(section.pos, section.body, { class: 'heading-fold-section', 'aria-label': name }))
     result.push(toggleWidget(section, hidden.has(section.pos), name))
     if (!hidden.has(section.pos)) continue
     // A visual branch can end inside a list, or continue outside its item.
@@ -441,22 +371,16 @@ function decorations(doc: PMNode, sections: Map<number, Section>, closed: number
 
 // Most keystrokes only shift existing boundaries in the note. Let the view
 // map its decorations without revisiting every unrelated block and table.
-function inlineBodyEdit(tr: Transaction, previous: Folds) {
+function inlineBodyEdit(tr: Transaction) {
   return tr.steps.every((step, i) => {
     if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd ||
       !step.slice.content.content.every(node => node.isInline)) return false
     const from = tr.docs[i].resolve(step.from)
     if (!from.parent.inlineContent || from.parent.type.name === 'heading' || !from.sameParent(tr.docs[i].resolve(step.to))) return false
-    // Refresh the control's accessible label when editing a parent. Typing
-    // within a leaf only affects the outline if a blank line appears or goes.
-    const parent = from.node(-1)
-    const index = from.index(-1)
-    if (from.parent.attrs.foldGroup && (i > 0 || previous.sections.has(from.before()))) return false
-    if (index === 0 && parent.type.name === 'listItem' &&
-        (i > 0 || previous.sections.has(from.before(-1)))) return false
     const after = (tr.docs[i + 1] ?? tr.doc).resolve(step.from)
     if (!from.parent.content.size || !after.parent.content.size) return false
-    return firstBlankOutlineLine(from.parent, parent, index) === firstBlankOutlineLine(after.parent, after.node(-1), index)
+    return firstBlankOutlineLine(from.parent, from.node(-1), from.index(-1)) ===
+      firstBlankOutlineLine(after.parent, after.node(-1), after.index(-1))
   })
 }
 
@@ -468,7 +392,7 @@ function updateFolds(tr: Transaction, previous: Folds): Folds {
     return { ...previous, ...requested, ends,
       decorations: decorations(tr.doc, previous.sections, requested.closed, requested.controls, ends) }
   }
-  if (inlineBodyEdit(tr, previous)) {
+  if (inlineBodyEdit(tr)) {
     if (!previous.sections.size) return previous
     const sections = new Map<number, Section>()
     for (const section of previous.sections.values()) {
@@ -524,31 +448,20 @@ export function mapFoldPositions(tr: Transaction, closed: readonly number[], sec
   let movedHeads: Map<PMNode, number> | undefined
   return closed.map(pos => {
     if (pos < 0 || pos >= tr.before.content.size) return -1
+    const source = tr.before.nodeAt(pos)
+    // Ignore positions saved by older versions for lists and passages.
+    if (source?.type.name !== 'heading') return -1
     const movedPos = movedPositions.get(pos)
     if (movedPos !== undefined && sections.has(movedPos)) return movedPos
     const target = tr.mapping.mapResult(pos, 1)
     if (!target.deleted && sections.has(target.pos)) return target.pos
     // Sorting or moving a range replaces whole blocks. Follow the actual
     // immutable head, even when another line has identical text.
-    const source = tr.before.nodeAt(pos)
-    if (!source || !['heading', 'listItem', 'paragraph'].includes(source.type.name)) return -1
-    movedHeads ??= new Map([...sections.values()].map(({ node, pos }) =>
-      [node.type.name === 'listItem' ? node.firstChild! : node, pos]))
-    const moved = movedHeads.get(source.type.name === 'listItem' ? source.firstChild! : source)
+    movedHeads ??= new Map([...sections.values()].map(({ node, pos }) => [node, pos]))
+    const moved = movedHeads.get(source)
     if (moved !== undefined) return moved
     const renamed = sections.get(target.pos)
     if (renamed?.node.content === source.content) return renamed.pos
-    // A list item and its leading heading share one arrow. Changing the
-    // block type can transfer the arrow to the other node, one token away.
-    if (source.type.name === 'heading') {
-      const item = sections.get(target.pos - 1)
-      if (item?.node.type.name === 'listItem' && item.node.firstChild?.content === source.content)
-        return item.pos
-    } else if (source.type.name === 'listItem') {
-      const heading = sections.get(target.pos + 1)
-      if (heading?.node.type.name === 'heading' && heading.node.content === source.firstChild?.content)
-        return heading.pos
-    }
     return -1
   })
 }
@@ -582,7 +495,7 @@ export const HeadingFolding = Extension.create({
     state: {
       init: (_, state) => {
         const sections = indexSections(state.doc)
-        const controls = { headings: true, lists: true, hover: false }
+        const controls = { headings: true, hover: false }
         return { controls, sections, closed: empty, decorations: decorations(state.doc, sections, empty, controls) }
       },
       apply: updateFolds,
@@ -627,7 +540,7 @@ export const HeadingFolding = Extension.create({
         const correction = foldPointerSelection(state, hidden)
         if (correction !== undefined) return correction
       }
-      // A list inside a closed heading can extend past its parent's saved
+      // A subheading inside a closed heading can extend past its parent's saved
       // end after a diagonal move. Its inactive fold must survive undo.
       const active = new Map(hidden.map(section => [section.pos, section]))
       const closed = current.closed.filter(head => {

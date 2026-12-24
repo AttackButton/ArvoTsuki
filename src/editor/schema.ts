@@ -44,7 +44,8 @@ import type { MediaPlaybackOptions } from './media-file-view'
 import type { YoutubePlayback } from './youtube-playback'
 import { youtubeResize } from './youtube-resize'
 import { LineSelection } from './line-selection'
-import { finishHighlight } from './highlight-selection'
+import { normalizeTextColor as hexColor } from '../shared/text-colors'
+import { highlightCommand } from './text-color'
 import { withSelectionHistory } from './selection-history'
 import { ClipboardIndentHighlight } from './clipboard-indent'
 import StarterKit from '@tiptap/starter-kit'
@@ -62,6 +63,7 @@ import { linkPastedWebAddresses, linkSelectedLabel } from './pasted-web-links'
 import { webAutoLinkEnabled } from './plain-web-links'
 import { HIGHLIGHTS, OCR_HIGHLIGHTS, preferredHighlight } from '../shared/highlights'
 import { isLibraryId, libraryDestination } from '../shared/note-link'
+export { hexColor }
 export { HIGHLIGHTS, preferredHighlight } from '../shared/highlights'
 
 export const FONT_FAMILIES = ['Inter', 'Arial', 'Georgia', 'Verdana', 'Times New Roman', 'Courier New']
@@ -108,28 +110,6 @@ export function youtubeThumbnailId(source: string) {
 
 export const DEFAULT_TEXT_COLOR = '#708af4'
 
-export function hexColor(value: string) {
-  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase()
-  if (/^#[0-9a-f]{3}$/i.test(value))
-    return (
-      '#' +
-      [...value.slice(1)]
-        .map((c) => c + c)
-        .join('')
-        .toLowerCase()
-    )
-  const rgb = /^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/.exec(value)
-  if (rgb && rgb.slice(1).every((n) => Number(n) <= 255)) {
-    return (
-      '#' +
-      rgb
-        .slice(1)
-        .map((n) => Number(n).toString(16).padStart(2, '0'))
-        .join('')
-    )
-  }
-  return ''
-}
 export function allowedStyle(property: string, value: string, tableCell = false): string {
   const trimmed = value.trim().replace(/^['"]|['"]$/g, '')
   switch (property) {
@@ -869,14 +849,7 @@ export function editorExtensions(typingPreferences?: TypingPreferences, playback
       addCommands() {
         return {
           ...this.parent?.(),
-          toggleHighlight: (attrs = { color: preferredHighlight(getHighlightColor?.()) }) =>
-            ({ commands, tr }) => {
-              const { selection } = tr
-              const firstStep = tr.steps.length
-              const result = commands.toggleMark(this.name, attrs)
-              if (result) finishHighlight(tr, selection, firstStep)
-              return result
-            },
+          toggleHighlight: attrs => highlightCommand(attrs?.color ?? preferredHighlight(getHighlightColor?.())),
         }
       },
       addAttributes() {

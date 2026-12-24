@@ -1,12 +1,14 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { t } from '../i18n'
 import { searchMatches } from '../shared/search-text'
+import { registerDocumentSearch, setInternalSearch, type DocumentOccurrence } from './document-search'
 import { onOcrCleared } from './ocr-events'
 import { pdfButton } from './pdf-icon'
 import { readPdfPageText, type PdfPageText } from './pdf-ocr'
 import { pdfWorkspace } from './pdf-workspace'
 
-interface Result extends PdfPageText { page: number; count: number }
+interface PageText extends PdfPageText { page: number }
+interface Result extends PageText { count: number }
 interface Match { from: number; to: number }
 
 // A line break separates words when searching, but PDF.js renders it as a
@@ -69,7 +71,7 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
   let records: Result[] = []
   let total = 0, index = 0, timer = 0
   let scanning: AbortController | undefined
-  let active: { record: Result; match: Match } | undefined
+  let active: { record: PageText; match: Match; note?: AbortSignal } | undefined
   let query = ''
   let cacheKey = ''
   const cache = new Map<number, PdfPageText>()
@@ -105,6 +107,8 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
     pages.querySelectorAll('.pdf-search-hit').forEach(hit => hit.remove())
   }
   function open() {
+    if (noteSearch) setInternalSearch(root, true)
+    clearActive()
     panel.hidden = false
     toggle.setAttribute('aria-expanded', 'true')
     input.focus({ preventScroll: true })
@@ -123,6 +127,7 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
     panel.hidden = true
     toggle.setAttribute('aria-expanded', 'false')
     input.value = query = ''
+    if (noteSearch) setInternalSearch(root, false)
     if (focus) root.focus({ preventScroll: true })
     return true
   }
@@ -163,6 +168,20 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
     }
   }
   let pendingPage: number | undefined
+  function clearActive() {
+    if (!active?.note) return
+    active = undefined
+    pendingPage = undefined
+    clearHits()
+  }
+  function select(record: PageText, match: Match, jump: boolean, note?: AbortSignal) {
+    if (signal.aborted || note?.aborted) return
+    active = { record, match, note }
+    clearHits()
+    pendingPage = jump ? record.page : undefined
+    if (jump) show(record.page, undefined, false)
+    if (pages.querySelector('[data-page="' + record.page + '"][data-rendered]')) rendered(record.page)
+  }
   function move(delta: number) {
     if (!total) return
     index = (index + delta + total) % total
@@ -172,11 +191,7 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
       if (offset >= record.count) { offset -= record.count; continue }
       for (const match of matches(record.text, query)) {
         if (offset-- > 0) continue
-        active = { record, match }
-        clearHits()
-        pendingPage = record.page
-        show(record.page, undefined, false)
-        if (pages.querySelector('[data-page="' + record.page + '"][data-rendered]')) rendered(record.page)
+        select(record, match, true)
         return
       }
     }
@@ -186,53 +201,97 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
     if (pendingPage === page) pendingPage = undefined
   }
   function ready() {
+    noteSearch?.changed()
     if (!panel.hidden && query && !total) {
       window.clearTimeout(timer)
       void run()
     }
   }
-  async function run(firstPage = 1) {
-    const file = documentFile()
-    if (!file || !query || signal.aborted) return
-    scanning?.abort()
-    scanning = new AbortController()
-    const request = scanning.signal
+  // Both scopes use the already-open PDF and its bounded page cache.
+  async function* scan(file: PDFDocumentProxy, request: AbortSignal, firstPage: number,
+    progress?: (page: number) => void): AsyncGenerator<PageText> {
     const { api: ocr, key } = ocrOptions()
     if (key !== cacheKey) {
       cache.clear()
       cacheKey = key
     }
-    let hasText = false, failed = false
     // When following a library result, start with that page so an earlier
     // scan cannot delay navigation. Continue in page order, wrapping once.
     for (let i = 0; i < file.numPages; i++) {
+      if (request.aborted) return
       const page = (firstPage - 1 + i) % file.numPages + 1
       let data = cache.get(page)
       if (!data) {
         try {
           const source = await file.getPage(page)
           try {
-            data = await readPdfPageText(source, ocr, request, () => {
-              progress.hidden = false
-              progress.textContent = 'OCR ' + (i + 1) + ' / ' + file.numPages
-            })
+            if (request.aborted) return
+            data = await readPdfPageText(source, ocr, request, () => progress?.(i + 1))
           } finally {
             if (!pages.querySelector('.document-pdf-page[data-page="' + page + '"]')) source.cleanup?.()
           }
           if (request.aborted) return
-          if (data.partial) failed = true
-          else {
+          if (!data.partial) {
             if (cache.size >= 96) cache.delete(cache.keys().next().value!)
             cache.set(page, data)
           }
         } catch {
           if (request.aborted) return
-          failed = true
-          data = { text: '' }
+          data = { text: '', partial: true }
         }
       }
+      yield { page, ...data }
+      // Yield even if every page is cached, so later queries can supersede us.
+      if (i % 24 === 23) await new Promise(resolve => setTimeout(resolve, 0))
+    }
+  }
+  const noteSearch = root.closest('figure.document-file') && registerDocumentSearch(root, {
+    kind: 'pdf',
+    clearActive,
+    closeLocal() { close(false) },
+    async search(term, cancel, partial) {
+      const file = documentFile()
+      if (!file || !term || !panel.hidden || signal.aborted || cancel.aborted) return []
+      const request = AbortSignal.any([signal, cancel])
+      request.addEventListener('abort', () => {
+        if (active?.note === request) clearActive()
+      }, { once: true })
+      const results: DocumentOccurrence[] = []
+      let failed = false
+      for await (const record of scan(file, request, 1)) {
+        if (request.aborted) return []
+        if (record.partial) failed = true
+        for (const match of matches(record.text, term)) {
+          results.push({
+            get snippet() {
+              const excerpt = record.text.slice(Math.max(0, match.from - 28), match.to + 48).replace(/\s+/g, ' ')
+              return t('Pág.') + ' ' + record.page + ' · ' + excerpt
+            },
+            show(jump) { if (panel.hidden) select(record, match, jump, request) },
+          })
+        }
+      }
+      if (request.aborted) return []
+      if (failed) partial()
+      return results
+    },
+  })
+  async function run(firstPage = 1) {
+    const file = documentFile()
+    if (!file || !query || signal.aborted) return
+    scanning?.abort()
+    scanning = new AbortController()
+    const request = scanning.signal
+    let hasText = false, failed = false, scanned = 0
+    for await (const data of scan(file, request, firstPage, n => {
+      progress.hidden = false
+      progress.textContent = 'OCR ' + n + ' / ' + file.numPages
+    })) {
+      if (request.aborted) return
+      scanned++
+      if (data.partial) failed = true
       progress.hidden = true
-      const { text } = data
+      const { text, page } = data
       if (text.trim()) hasText = true
       const start = total
       let example = ''
@@ -241,7 +300,7 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
         total++
       }
       if (total > start) {
-        records.push({ page, count: total - start, ...data })
+        records.push({ count: total - start, ...data })
         const item = results.appendChild(document.createElement('button'))
         item.type = 'button'
         item.textContent = t('Pág.') + ' ' + page + ' · ' + example
@@ -249,12 +308,9 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
         if (!start) move(0)
         update()
       }
-      if (!total) count.textContent = (i + 1) + ' / ' + file.numPages + '…'
-      // A cached document can have thousands of pages. Yield even if all
-      // text is already in memory, so a new query can supersede this one.
-      if (i % 24 === 23) await new Promise(resolve => setTimeout(resolve, 0))
-      if (request.aborted) return
+      if (!total) count.textContent = scanned + ' / ' + file.numPages + '…'
     }
+    if (request.aborted) return
     scanning = undefined
     if (total && failed) {
       progress.textContent = t('Não foi possível ler todas as páginas.')
@@ -282,18 +338,34 @@ export function pdfSearch(root: HTMLElement, pages: HTMLElement, tools: HTMLElem
   }
   input.onclick = () => expand(true)
   root.closest('figure')?.addEventListener('document-preferences', () => {
-    if (panel.hidden || !query || ocrOptions().key === cacheKey) return
+    const { key } = ocrOptions()
+    if (key === cacheKey) return
+    cache.clear()
+    cacheKey = key
+    noteSearch?.changed()
+    if (panel.hidden || !query) return
     reset()
     void run()
   }, { signal })
   root.ownerDocument.addEventListener('pointerdown', event => {
     if (!results.hidden && !panel.contains(event.target as Node)) expand(false)
   }, { signal, capture: true })
-  if (local) onOcrCleared(pdfs => { if (pdfs && cacheKey) close(false) }, signal)
-  signal.addEventListener('abort', () => { window.clearTimeout(timer); scanning?.abort(); cache.clear() })
+  if (local) onOcrCleared(pdfs => {
+    if (!pdfs || !cacheKey) return
+    cache.clear()
+    close(false)
+  }, signal)
+  signal.addEventListener('abort', () => {
+    window.clearTimeout(timer)
+    scanning?.abort()
+    cache.clear()
+    if (noteSearch && !panel.hidden) setInternalSearch(root, false)
+    noteSearch?.destroy()
+  })
   reset()
   function refresh(page: number) {
     cache.delete(page)
+    noteSearch?.changed()
     if (panel.hidden || !query) return
     reset()
     void run(page)

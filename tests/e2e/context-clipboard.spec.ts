@@ -13,9 +13,17 @@ async function openNote(page: Page, markdown: string) {
   const menu = page.getByRole('group', { name: 'Opções da nota', exact: true })
   return {
     editor,
+    menu,
     copy: menu.getByRole('button', { name: 'Copiar', exact: true }),
     paste: menu.getByRole('button', { name: 'Colar', exact: true }),
+    options: menu.getByRole('button', { name: 'Opções de colagem', exact: true }),
   }
+}
+
+async function expectClipboardGroup(copy: Locator) {
+  // No separator or alternative copy command may split the three actions.
+  await expect(copy.locator('xpath=following-sibling::*[1]')).toHaveAccessibleName('Colar')
+  await expect(copy.locator('xpath=following-sibling::*[2]')).toHaveAccessibleName('Opções de colagem')
 }
 
 async function textPoint(line: Locator, offset: number) {
@@ -40,6 +48,54 @@ async function importFigure(page: Page) {
   })
 }
 
+test('o menu da nota mantém Copiar, Colar e Opções de colagem juntos mesmo com Copiar com recuo', async ({ page, app }) => {
+  const { editor, menu, copy, paste, options } = await openNote(page, '<p data-indent="2">Antes palavra depois</p>')
+  await app.evaluate(({ clipboard }) => clipboard.writeText('trecho'))
+  const line = editor.locator('p')
+  await line.click()
+  await line.evaluate(async paragraph => {
+    const text = paragraph.firstChild!
+    getSelection()!.setBaseAndExtent(text, 6, text, 13)
+    await new Promise(requestAnimationFrame)
+  })
+  const point = await textPoint(line, 8)
+  await page.mouse.click(point.x, point.y, { button: 'right' })
+  await expect(menu.getByRole('button', { name: 'Copiar com recuo', exact: true })).toBeEnabled()
+  await expectClipboardGroup(copy)
+  await expect(paste).toBeEnabled()
+  await copy.press('Tab')
+  await expect(paste).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(options).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('button', { name: 'Colar como copiado', exact: true }).click()
+  await expect(line).toHaveText('Antes trecho depois')
+})
+
+test('em somente leitura o menu copia a linha ou célula clicada sem oferecer colagem', async ({ page, app }) => {
+  const { editor, menu, copy, paste, options } = await openNote(page,
+    'Linha protegida\n\n<table><tr><td>História</td><td>Sexta</td></tr></table>')
+  await app.evaluate(({ clipboard }) => clipboard.writeText('Outro texto'))
+  await editor.getByText('História', { exact: true }).click()
+  await page.getByRole('button', { name: 'Modo somente leitura', exact: true }).click()
+  await expect(editor).toHaveAttribute('aria-readonly', 'true')
+  await editor.getByText('Linha protegida', { exact: true }).click({ button: 'right' })
+  const unmarked = menu.getByRole('button', { name: 'Copiar conteúdo sem marcadores', exact: true })
+  await expect(unmarked).toHaveCount(0)
+  await expect(copy).toBeEnabled()
+  await expect(paste).toHaveCount(0)
+  await expect(options).toHaveCount(0)
+  await copy.click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Linha protegida')
+  await editor.getByText('Sexta', { exact: true }).click({ button: 'right' })
+  await expect(unmarked).toBeEnabled()
+  await expect(paste).toHaveCount(0)
+  await expect(options).toHaveCount(0)
+  await copy.click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Sexta')
+  await expect(editor.locator('p')).toHaveText(['Linha protegida', 'História', 'Sexta'])
+})
+
 test('sem seleção, Copiar pela linha clicada inclui seu número e imagem e Colar respeita o destino', async ({ page, app }) => {
   const src = await importFigure(page)
   const { editor, copy, paste } = await openNote(page,
@@ -50,6 +106,7 @@ test('sem seleção, Copiar pela linha clicada inclui seu número e imagem e Col
   await editor.getByText('Legenda', { exact: true }).click({ button: 'right' })
   await expect(copy).toBeEnabled()
   await expect(paste).toBeDisabled()
+  await expectClipboardGroup(copy)
   await expect(copy.locator('svg')).toBeVisible()
   await expect(paste.locator('svg')).toBeVisible()
   await copy.click()
@@ -70,13 +127,16 @@ test('sem seleção, Copiar pela linha clicada inclui seu número e imagem e Col
 
 test('Copiar uma imagem selecionada pelo rodapé grava seus pixels e cola somente a imagem', async ({ page, app }) => {
   const src = await importFigure(page)
-  const { editor, copy, paste } = await openNote(page,
+  const { editor, menu, copy, paste } = await openNote(page,
     '<p>Antes <img src="' + src + '" alt="Figura" width="32"> depois</p>\n\nABCD')
   await app.evaluate(({ clipboard }) => clipboard.clear())
   const images = editor.getByRole('img', { name: 'Figura' })
   const imageURL = (await images.getAttribute('src'))!
   await images.click()
   await images.click({ button: 'right' })
+  await expect(menu.getByRole('button', { name: 'Copiar imagem', exact: true })).toBeEnabled()
+  await expect(menu.getByRole('button', { name: 'Copiar arquivo de imagem', exact: true })).toBeEnabled()
+  await expectClipboardGroup(copy)
   await copy.click()
   await expect.poll(() => app.evaluate(async ({ clipboard, nativeImage }) => {
     const item = (await clipboard.read()).find(item => item.types.includes('image/png'))
@@ -193,6 +253,7 @@ test('Copiar pelo cartão de PDF e Colar conservam o anexo como documento da not
   const cards = editor.locator('figure.document-file')
   await editor.getByText('Fim', { exact: true }).click()
   await cards.locator('figcaption strong').click({ button: 'right' })
+  await expectClipboardGroup(copy)
   await copy.click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.has('text/html'))).toBe(true)
   await editor.locator(':scope > p').first().click({ button: 'right' })

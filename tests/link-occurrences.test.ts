@@ -56,6 +56,12 @@ it('distingue o arquivo da miniatura, a página que envolve uma imagem e o víde
     expect(button.dataset.count).toBe('1')
     button.click()
     expect(onClick.mock.calls[0][0].detail).toEqual(card)
+    const anchor = button.style.getPropertyValue('position-anchor')
+    editor.view.dispatch(editor.state.tr.insertText('Texto anterior ', 1))
+    const moved = editor.view.dom.querySelector<HTMLButtonElement>('.link-card-count')!
+    expect(moved.style.getPropertyValue('position-anchor')).toBe(anchor)
+    moved.click()
+    expect(onClick.mock.calls[1][0].detail.from).toBe(card.from + 'Texto anterior '.length)
     setLinkCount(editor.view, null)
     expect(editor.view.dom.querySelector('.link-card-count')).toBeNull()
   } finally { editor.destroy() }

@@ -54,14 +54,17 @@ test('explica exclusão física pendente quando o sistema ainda retém arquivos'
     purgeTrash: vi.fn().mockResolvedValue(2),
   }
   const onNotice = vi.fn()
+  const onItemCountChange = vi.fn()
   await act(async () => root.render(<TrashDialog api={api} items={[]} sessions={new Map()} visit={vi.fn()}
-    close={() => {}} onRestore={async () => {}} onNotice={onNotice} />))
+    close={() => {}} onRestore={async () => {}} onNotice={onNotice} onItemCountChange={onItemCountChange} />))
+  expect(onItemCountChange).toHaveBeenLastCalledWith(3)
   expect(container.querySelector('.trash-count')?.textContent).toBe('1 grupo · 3 itens')
   expect(container.querySelector('.trash-details')?.textContent).toContain('1 caderno e 2 notas')
   await press('Excluir permanentemente')
   expect(api.purgeTrash).not.toHaveBeenCalled()
   await press('Confirmar exclusão permanente')
   expect(api.purgeTrash).toHaveBeenCalledWith(entry.id)
+  expect(onItemCountChange).toHaveBeenLastCalledWith(0)
   expect(container.querySelector('li')).toBeNull()
   expect(container.querySelector('[role="status"]')?.textContent).toMatch(/exclusão física de 2 arquivos está pendente/i)
   expect(container.querySelector('[role="status"]')?.textContent).toContain('próxima abertura')
@@ -81,8 +84,9 @@ test('uma falha parcial conserva o item pendente marcado e os itens fora da sele
     }),
   }
   const onNotice = vi.fn()
+  const onItemCountChange = vi.fn()
   await act(async () => root.render(<TrashDialog api={api} items={[]} sessions={new Map()} visit={vi.fn()}
-    close={() => {}} onRestore={async () => {}} onNotice={onNotice} />))
+    close={() => {}} onRestore={async () => {}} onNotice={onNotice} onItemCountChange={onItemCountChange} />))
   const checkbox = (name: string) => container.querySelector<HTMLInputElement>(`input[aria-label="Selecionar ${name}"]`)
   await act(() => checkbox('Concluído')!.click())
   await act(() => checkbox('Pendente')!.click())
@@ -98,6 +102,7 @@ test('uma falha parcial conserva o item pendente marcado e os itens fora da sele
   expect(checkbox('Concluído')).toBeNull()
   expect(checkbox('Pendente')?.checked).toBe(true)
   expect(checkbox('Intocado')?.checked).toBe(false)
+  expect(onItemCountChange).toHaveBeenLastCalledWith(6)
   expect(container.querySelector('.trash-controls .trash-count')?.textContent).toBe('2 grupos · 6 itens')
   expect(container.querySelector('.trash-selection-actions .trash-count')?.textContent).toBe('Seleção · 1 grupo · 3 itens')
   await press('Esvaziar lixeira')

@@ -1,0 +1,48 @@
+.markdown-search:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text);
+  font: .8rem/1.5 Inter, sans-serif;
+}
+.markdown-search input[type=search] {
+  flex: 1 1 12em;
+  min-width: 7em;
+  max-width: min(24em, 100%);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  user-select: text;
+}
+.markdown-search [role=status] {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+.markdown-search button, button.markdown-search-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  min-height: 27px;
+  padding: 4px;
+  border-radius: 5px;
+  color: var(--text);
+}
+.markdown-search button:enabled:hover, button.markdown-search-toggle:enabled:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+button.markdown-search-toggle[aria-expanded=true] { color: var(--accent); background: var(--accent-soft) }
+.markdown-search button:disabled { opacity: .45 }
+.markdown-reading-bar .markdown-search { flex: 1 1 22rem }
+.markdown-reading-bar:has(> .markdown-search:only-child[hidden]) { display: none }
+::highlight(markdown-results) { background-color: #ffde7577 }
+::highlight(markdown-current) { background-color: #f6be5e; color: #261b0a }

@@ -526,28 +526,41 @@ describe('biblioteca local', () => {
     expect(external.headingFoldEnds).toBeUndefined()
   })
 
-  it('preserva a preferência antiga dos títulos e salva listas e exibição ao passar o mouse separadamente', async () => {
+  it('preserva as preferências dos títulos ao retirar a antiga opção de listas', async () => {
     const general = join(root, 'preferences.json')
+    const controls = join(root, 'fold-controls.json')
     const previous = JSON.stringify({ theme: 'light' })
     await writeFile(general, previous)
     await restart()
-    expect(await lib.preferences()).toMatchObject({
-      showHeadingFoldControls: true, showListFoldControls: false, foldControlsOnHover: true,
-    })
+    expect(await lib.preferences()).toMatchObject({ showHeadingFoldControls: true, foldControlsOnHover: true })
     await lib.setPreferences({ showHeadingFoldControls: false })
+    await writeFile(controls, JSON.stringify({ showListFoldControls: true, foldControlsOnHover: false }))
     await restart()
-    expect(await lib.preferences()).toMatchObject({
-      showHeadingFoldControls: false, showListFoldControls: false, foldControlsOnHover: true,
-    })
-    const options = { showListFoldControls: true, foldControlsOnHover: false }
-    await lib.setPreferences(options)
-    for (const key of ['showHeadingFoldControls', 'showListFoldControls', 'foldControlsOnHover'])
+    expect(lib.preferenceWarning).toBeNull()
+    expect(await lib.preferences()).toMatchObject({ theme: 'light', showHeadingFoldControls: false, foldControlsOnHover: false })
+    expect(await lib.preferences()).not.toHaveProperty('showListFoldControls')
+    expect(await lib.portableSettings()).not.toContain('showListFoldControls')
+    expect(JSON.parse(await readFile(controls, 'utf8'))).toEqual({ foldControlsOnHover: false })
+    await lib.setPreferences({ foldControlsOnHover: true })
+    for (const key of ['showHeadingFoldControls', 'foldControlsOnHover'])
       await expect(lib.setPreferences({ [key]: 1 })).rejects.toThrow(key)
+    await expect(lib.setPreferences({ showListFoldControls: true } as never)).rejects.toThrow('showListFoldControls')
     expect(JSON.parse(await readFile(join(root, 'heading-folds.json'), 'utf8'))).toEqual({ showHeadingFoldControls: false })
-    expect(JSON.parse(await readFile(join(root, 'fold-controls.json'), 'utf8'))).toEqual(options)
+    expect(JSON.parse(await readFile(controls, 'utf8'))).toEqual({ foldControlsOnHover: true })
     expect(await readFile(general, 'utf8')).toBe(previous)
     await restart()
-    expect(await lib.preferences()).toMatchObject({ theme: 'light', showHeadingFoldControls: false, ...options })
+    expect(await lib.preferences()).toMatchObject({ theme: 'light', showHeadingFoldControls: false, foldControlsOnHover: true })
+  })
+
+  it('migra a antiga opção de listas embutida nas preferências gerais sem restaurar padrões', async () => {
+    const general = join(root, 'preferences.json')
+    const settings = { theme: 'light', showHeadingFoldControls: false, foldControlsOnHover: false }
+    await writeFile(general, JSON.stringify({ ...settings, showListFoldControls: false }))
+    await restart()
+    expect(lib.preferenceWarning).toBeNull()
+    expect(await readFile(general, 'utf8')).not.toContain('showListFoldControls')
+    await restart()
+    expect(await lib.preferences()).toMatchObject(settings)
   })
 
   it('libera o antigo Ctrl+T do rodapé e mantém os atalhos personalizados ou removidos', async () => {
@@ -1848,18 +1861,19 @@ describe('biblioteca local', () => {
     const [first, second] = (await lib.list()).filter(item => item.kind === 'page')
     const deleted = randomUUID()
     const openPageIds = [second.id, deleted, first.id]
-    await lib.setPreferences({ openPageIds, lastPageId: deleted })
+    await lib.setPreferences({ openPageIds, lastPageId: deleted, previousPageId: first.id })
+    await expect(lib.setPreferences({ previousPageId: 'inválida' })).rejects.toThrow('previousPageId')
     const previous = await readFile(join(root, 'preferences.json'), 'utf8')
     await lib.setPreferences({ restoreTabsOnStartup: false })
     expect(await readFile(join(root, 'preferences.json'), 'utf8')).toBe(previous)
     await restart()
-    expect((await lib.preferences()).restoreTabsOnStartup).toBe(false)
+    expect(await lib.preferences()).toMatchObject({ restoreTabsOnStartup: false, previousPageId: first.id })
     vi.mocked(rename).mockRejectedValueOnce(new Error('disco cheio'))
     await expect(lib.beginTabSession()).rejects.toThrow('disco cheio')
     expect(await readFile(join(root, 'preferences.json'), 'utf8')).toBe(previous)
     expect(await lib.beginTabSession()).toEqual({ pageIds: [second.id, first.id], activePageId: second.id })
     await restart()
-    expect(await lib.preferences()).toMatchObject({ openPageIds: [], lastPageId: null })
+    expect(await lib.preferences()).toMatchObject({ openPageIds: [], lastPageId: null, previousPageId: null })
     expect(await lib.beginTabSession()).toEqual({ pageIds: [], activePageId: null })
   })
 

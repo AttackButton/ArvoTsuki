@@ -12,7 +12,7 @@ import { importMediaFile, type MediaInput } from './av-file'
 import { checkedDownload, fetchWithMediaRedirects } from './media-fetch'
 import { storeAsset } from './asset-store'
 
-function decodeText(bytes: Buffer, partial = false) {
+export function decodeDocumentText(bytes: Buffer, partial = false) {
   let encoding = 'utf-8'
   if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = 'utf-16le'
   else if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = 'utf-16be'
@@ -22,21 +22,22 @@ function decodeText(bytes: Buffer, partial = false) {
   } catch {
     if (encoding !== 'utf-8' || bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])))
       throw Error(t('Codificação de texto inválida.'))
-    text = new TextDecoder('windows-1252').decode(bytes)
+    encoding = 'windows-1252'
+    text = new TextDecoder(encoding).decode(bytes)
   }
   if (/[\u0000-\u0008\u000e-\u001f\u007f-\u009f]/.test(text))
     throw Error(t('O arquivo contém dados binários em vez de texto.'))
-  return text
+  return { text, encoding }
 }
 
 export function checkHeader(bytes: Buffer, size: number, format: DocumentFormat) {
   if (format === 'pdf') {
     if (!/^%PDF-\d\.\d/.test(bytes.toString('latin1', 0, 8)))
       throw Error(t('O conteúdo do arquivo não corresponde ao formato PDF.'))
-  } else decodeText(bytes, size > bytes.length)
+  } else decodeDocumentText(bytes, size > bytes.length)
 }
 
-function checkPreviewSize(size: number, format: DocumentFormat) {
+export function checkPreviewSize(size: number, format: DocumentFormat) {
   const limit = format === 'pdf' ? 128 : 2
   if (size > limit * 1024 * 1024)
     throw Error(t('A prévia de {0} aceita até {1} MB. Abra o documento no aplicativo padrão para ler o arquivo inteiro.', (format === 'pdf' ? 'PDF' : t('texto')), limit))
@@ -124,7 +125,7 @@ async function preview(root: string, src: string, signal: AbortSignal, fetcher: 
   }
   signal.throwIfAborted()
   return format === 'pdf' ? { format, bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) } :
-    { format, text: decodeText(bytes) }
+    { format, text: decodeDocumentText(bytes).text }
 }
 
 export class DocumentReads {
